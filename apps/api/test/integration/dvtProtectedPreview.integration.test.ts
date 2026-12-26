@@ -111,7 +111,7 @@ describeIfPostgres('protected DVT Preview integration', () => {
     await rm(artifactRoot, { recursive: true, force: true });
   });
 
-  function planPreview(draft: WorkspaceGraphAuthoringDraft) {
+  function submitPreview(draft: WorkspaceGraphAuthoringDraft) {
     const preview = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
     const context = buildDvtPreviewIntegrationContext(scope);
     return async (
@@ -125,7 +125,14 @@ describeIfPostgres('protected DVT Preview integration', () => {
         provenance: { kind: 'dvt-protected-workspace-graph' as const, canvasId: draft.canvas.id! },
       };
       expect(command).not.toHaveProperty('graphSource');
-      const result = await preview.execute(command, context);
+      return preview.execute(command, context);
+    };
+  }
+
+  function planPreview(draft: WorkspaceGraphAuthoringDraft) {
+    const submit = submitPreview(draft);
+    return async (nodeIds: string[], concurrency?: DvtPreviewConcurrency) => {
+      const result = await submit(nodeIds, concurrency);
       if (result.kind === 'selection-rejected') {
         throw new Error(JSON.stringify(result.rejection));
       }
@@ -145,6 +152,40 @@ describeIfPostgres('protected DVT Preview integration', () => {
     };
   }
 
+  it('persists one typed source as a single table publication', async () => {
+    const draft = await sharedDraft();
+    const model = draft.nodes.find((node) => node.role === 'transform')!;
+    const result = await planPreview(draft)([model.id]);
+    expect(result.plan.steps).toHaveLength(1);
+    const workload = DvtOperationalRunWorkloadV1Schema.parse(result.plan.steps[0]!.stepTypeConfig);
+    expect(workload.graph.selectedNodeIds).toEqual([...draft.nodeIds].sort());
+    expect(workload.graph.selectedEdgeIds).toEqual(draft.edges.map((edge) => edge.id).sort());
+    expect(workload.targetProjection.sourceSchemas).toMatchObject([
+      { schema: 'raw', table: 'orders' },
+    ]);
+    expect(workload.output).toMatchObject({ disposition: 'table', nodeId: model.id });
+  });
+
+  it('rejects the whole selection when a required edge closes and restores it when reopened', async () => {
+    const draft = instanceDraft(await sharedDraft(), 'gc');
+    const original = draft.nodes.find((node) => node.role === 'transform' && !node.definitionId)!;
+    const roots = [original.id, 'gc'];
+    const baseline = await planPreview(draft)(roots);
+    const edge = draft.edges.find((item) => item.targetId === original.id)!;
+    const open = edge.metadata;
+    edge.metadata = { ...open, executionGate: 'closed' };
+    const closed = globalThis.structuredClone(draft);
+    const blocked = await submitPreview(draft)(roots);
+    expect(blocked).toMatchObject({ kind: 'selection-rejected' });
+    expect(blocked).not.toHaveProperty('planRef');
+    expect(draft).toEqual(closed);
+    edge.metadata = open;
+    const reopened = await planPreview(draft)([...roots].reverse());
+    expect(reopened.planRef).toEqual(baseline.planRef);
+    expect(reopened.planRecord.canonicalHash).toBe(baseline.planRecord.canonicalHash);
+    expect(reopened.plan.steps).toEqual(baseline.plan.steps);
+  });
+
   it('reports a cycle between physical publications before plan persistence', async () => {
     const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
     for (const [producer, consumer] of [
@@ -162,16 +203,7 @@ describeIfPostgres('protected DVT Preview integration', () => {
         },
       };
     }
-    const preview = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
-    const result = await preview.execute(
-      {
-        targetAdapter: 'temporal',
-        selection: parseExecutionSelection({ mode: 'upstream', nodeIds: ['gc', 'tf'] }),
-        concurrency: { kind: 'sequential' },
-        provenance: { kind: 'dvt-protected-workspace-graph', canvasId: draft.canvas.id! },
-      },
-      buildDvtPreviewIntegrationContext(scope)
-    );
+    const result = await submitPreview(draft)(['gc', 'tf']);
     expect(result).toMatchObject({
       kind: 'selection-rejected',
       rejection: { cause: 'dvt_run_dependent_target' },
@@ -269,6 +301,7 @@ describeIfPostgres('protected DVT Preview integration', () => {
 
   it.each([
     [1, 'preview'],
+    [3, 'run'],
     [2, 'preview'],
     [3, 'preview'],
     [2, 'run'],

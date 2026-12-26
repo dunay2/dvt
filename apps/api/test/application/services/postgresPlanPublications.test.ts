@@ -1,4 +1,5 @@
 import {
+  ConnectedSourceRefSchema,
   DvtOperationalRunWorkloadV1Schema,
   parseExecutionSelection,
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
@@ -8,6 +9,7 @@ import { PlannerFacade } from '@dvt/planner';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DvtOperationalWorkloadProjector } from '../../../src/application/services/dvtOperationalWorkloadProjector.js';
+import { publicationTopology } from '../../../src/application/services/postgres/postgresPublicationTopology.js';
 import { ResolveAuthorizedDvtPreviewSelectionService } from '../../../src/application/services/resolveAuthorizedDvtPreviewSelection.js';
 import { ResolveAuthorizedExecutableSubgraphService } from '../../../src/application/services/resolveAuthorizedExecutableSubgraph.js';
 import {
@@ -129,6 +131,38 @@ describe('PostgreSQL Flow projection', () => {
   it('does not silently drop a source selected as a result', async () => {
     const subject = new Selection(await example());
     expect(await subject.execute(['tf', 'source-tf'])).toMatchObject({ ok: false });
+  });
+
+  it('rejects a different connection for an instance without dropping its sibling', async () => {
+    const draft = await example();
+    const source = draft.nodes.find((node) => node.id === 'source-tf')!;
+    const ref = ConnectedSourceRefSchema.parse(source.metadata?.['connectedSourceRef']);
+    const connectionRef = { ...ref.connectionRef, connectionId: 'other-postgres' };
+    source.metadata = { ...source.metadata, connectedSourceRef: { ...ref, connectionRef } };
+    const subject = new Selection(draft);
+    expect(await subject.execute(['gc'])).toMatchObject({ ok: true });
+    const rejected = await subject.execute(['gc', 'tf']);
+    expect(rejected).toMatchObject({ ok: false });
+    expect(rejected).not.toHaveProperty('value');
+  });
+
+  it('rejects valid independent workloads with different connection identities', async () => {
+    const result = await new Selection(await example()).execute(['gc', 'tf']);
+    if (!result.ok) throw new Error(JSON.stringify(result.rejection));
+    const [gc, tf] = result.value.graphSource.nodes.map((node) =>
+      DvtOperationalRunWorkloadV1Schema.parse(node.stepTypeConfig)
+    );
+    if (tf?.output.disposition !== 'table') throw new Error('Expected table publication');
+    const connectionRef = { ...tf.connectionRef, connectionId: 'other-postgres' };
+    const other = DvtOperationalRunWorkloadV1Schema.parse({
+      ...tf,
+      connectionRef,
+      output: { ...tf.output, target: { ...tf.output.target, connectionRef } },
+    });
+    expect(publicationTopology([gc!, other])).toMatchObject({
+      ok: false,
+      cause: 'dvt_run_connection_unavailable',
+    });
   });
 
   it('rejects a repeated physical target before offering a runnable plan', async () => {
