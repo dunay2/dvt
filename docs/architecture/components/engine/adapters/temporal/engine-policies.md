@@ -306,6 +306,34 @@ require separate measurements. Workflow-task and local-activity slots keep
 their independent SDK settings. Step retry handling and activity timeouts are
 owned by the workflow code in section 4.
 
+#### Publication interval proof
+
+[Flow capacity cases](https://github.com/dunay2/dvt/issues/4357#issuecomment-8094704852)
+use a unique queue, isolated targets and real worker hosts. Each host reports
+its capacity before dispatch. The fixture briefly holds an exclusive lock on
+one input relation and waits for the expected number of PostgreSQL readers.
+Release the lock in all cases. A timeout is a failed proof.
+
+The Temporal history provides the scheduled, started and completed events
+for each `executeStep` activity. Join those events by scheduled event ID and
+verify the step, worker identity, attempt, task queue and matching receipt.
+Use half-open intervals from activity start to completion. The engine can
+record step completions after draining a layer, so those events alone cannot
+establish actual overlap.
+
+| Worker slots | Plan limits | Peak across the queue | Peak per Run |
+| ------------ | ----------- | --------------------- | ------------ |
+| 3            | 2           | 2                     | 2            |
+| 3            | 1           | 1                     | 1            |
+| 1 + 1        | 2           | 2                     | 2            |
+| 1            | 2           | 1                     | 1            |
+| 2            | 1 and 1     | 2                     | 1            |
+
+Every Run must reopen three distinct physical targets. A single worker must
+never exceed its configured activity slots. These cases cover admission and
+capacity for independent publications. The dependent closure remains a
+separate test of publication ordering.
+
 ### 7.2 Client manager
 
 - Lazy-connect with connection de-dup (`connect()` memoizes in-flight promise).

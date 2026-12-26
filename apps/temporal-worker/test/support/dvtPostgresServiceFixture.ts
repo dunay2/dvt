@@ -5,8 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveContentAddressedArtifactRuntime } from '@dvt/artifacts';
 import {
-  DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY,
-  DvtPostgresPublicationEvidenceSchema,
+  DvtPostgresPublicationsSchema,
   DvtOperationalRunWorkloadV1Schema,
   createDvtPostgresRunBindings,
   type DvtOperationalRunWorkloadV1,
@@ -18,178 +17,198 @@ import {
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Client } from 'pg';
 
-import { runTemporalWorkerHost } from '../../src/host/runTemporalWorkerHost.js';
-import { createOperationalServer } from '../../src/ops/OperationalServer.js';
-import { TemporalWorkerMonitor } from '../../src/ops/TemporalWorkerMonitor.js';
-import { loadEnv } from '../../src/plugins/env.js';
-
 import { createDvtPostgresExecutionPlan, digest } from './dvtPostgresPlanFixture.js';
+import { createPublicationBarrier } from './dvtPublicationBarrier.js';
+import { startPublicationWorkers } from './dvtPublicationWorkers.js';
 import {
   bootstrapRunMetadata,
   storeValidPlanArtifact,
   waitForRunCompleted,
 } from './temporalWorkerServiceTestSupport.js';
 
-type PublicationEvidence = ReturnType<typeof DvtPostgresPublicationEvidenceSchema.parse>;
+const scope = {
+  tenantId: 'tenant-dvt-service',
+  projectId: 'project-dvt-service',
+  environmentId: 'test',
+};
+export type PublicationCase = Readonly<{
+  slots: readonly number[];
+  limits: readonly number[];
+  overlap: number;
+  outputCount: number;
+}>;
 
-export interface DvtPostgresServiceResult {
-  readonly evidence: PublicationEvidence;
-  readonly rows: readonly { order_id: string; status: string }[];
-}
+type Run = Readonly<{
+  runId: string;
+  relations: readonly string[];
+  maxInFlight: number;
+}>;
 
-export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresServiceResult> {
+type Fixture = Readonly<{
+  connectionString: string;
+  taskQueue: string;
+  workspaceRoot: string;
+  temporal: TestWorkflowEnvironment;
+  postgres: Client;
+  sql: string;
+}>;
+
+type PreparedRun = Pick<Fixture, 'temporal' | 'taskQueue'> & {
+  runId: string;
+  planRef: Awaited<ReturnType<typeof storeValidPlanArtifact>>;
+  runContextRef: RunExecutionContextRef;
+};
+type Handle = Awaited<ReturnType<TestWorkflowEnvironment['client']['workflow']['start']>>;
+type Result = Readonly<{
+  run: Run;
+  receipts: ReturnType<typeof DvtPostgresPublicationsSchema.parse>;
+  rows: readonly { order_id: string; status: string }[][];
+  history: Awaited<ReturnType<Handle['fetchHistory']>>;
+}>;
+type Proof = Readonly<{
+  workers: Awaited<ReturnType<typeof startPublicationWorkers>>['identities'];
+  queue: string;
+  results: readonly Result[];
+}>;
+
+export async function executeDvtPostgresServiceVertical(example: PublicationCase): Promise<Proof> {
   const connectionString =
     process.env['DVT_PG_URL'] ??
     process.env['DATABASE_URL'] ??
     'postgresql://dvt:dvt@localhost:5432/dvt';
   const temporalAddress = process.env['DVT_HET1_TEMPORAL_ADDRESS'] ?? '127.0.0.1:7233';
   const suffix = `${process.pid}_${Date.now()}`;
-  const relation = `dvt_orders_${suffix}`.slice(0, 63);
-  const taskQueue = `dvt-postgres-${suffix}`;
-  const runId = `run-dvt-postgres-${suffix}`;
+  const taskQueue = 'dvt-postgres-' + suffix;
+  const runs = example.limits.map((maxInFlight, index) => ({
+    runId: 'run-' + taskQueue + '-' + index,
+    relations: Array.from(
+      { length: example.outputCount },
+      (_, step) => 'dvt_orders_' + suffix + '_' + index + '_' + step
+    ),
+    maxInFlight,
+  }));
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'dvt-postgres-service-'));
-  const artifactRoot = join(workspaceRoot, '.dvt', 'run-context-artifacts');
   const postgres = new Client({ connectionString });
-  const shutdown = new globalThis.AbortController();
   let temporal: TestWorkflowEnvironment | undefined;
-  let workerRun: Promise<void> | undefined;
-
-  let connected = false;
   try {
-    await mkdir(artifactRoot, { recursive: true });
-    const sqlBytes = Buffer.from("SELECT 7::bigint AS order_id, 'ready'::text AS status", 'utf8');
-    const store = resolveContentAddressedArtifactRuntime(
-      { NODE_ENV: 'development' },
-      workspaceRoot
-    );
-    if (!store) throw new Error('DVT_SQL_ARTIFACT_RUNTIME_MISSING');
-    const identity = { tenantId: 'tenant-dvt-service', sha256: digest(sqlBytes) };
-    const storageUri = store.locateArtifact(identity);
-    await store.artifactStore.publish({
-      ...identity,
-      storageUri,
-      mediaType: 'text/plain',
-      sizeBytes: sqlBytes.byteLength,
-      bytes: sqlBytes,
-    });
-    const plan = createDvtPostgresExecutionPlan({
-      tenantId: 'tenant-dvt-service',
-      projectId: 'project-dvt-service',
-      environmentId: 'test',
-      relation,
-      sqlArtifact: {
-        storageUri,
-        sha256: digest(sqlBytes),
-        sizeBytes: sqlBytes.byteLength,
-      },
-    });
-    const planRef = await storeValidPlanArtifact({
-      connectionString,
-      schema: 'dvt',
-      plan,
-      tenantId: 'tenant-dvt-service',
-      projectId: 'project-dvt-service',
-      environmentId: 'test',
-    });
-    const runContextRef = await writeRunContextArtifact({
-      artifactRoot,
-      planRef,
-      runId,
-      workload: DvtOperationalRunWorkloadV1Schema.parse(plan.steps[0]!.stepTypeConfig),
-    });
-    await bootstrapRunMetadata({
-      connectionString,
-      schema: 'dvt',
-      tenantId: 'tenant-dvt-service',
-      projectId: 'project-dvt-service',
-      environmentId: 'test',
-      namespace: 'default',
-      taskQueue,
-      runId,
-      planRef,
-    });
-
+    await postgres.connect();
     temporal = await TestWorkflowEnvironment.createFromExistingServer({
       address: temporalAddress,
       namespace: 'default',
     });
-    const env = loadEnv({
-      NODE_ENV: 'development',
-      LOG_LEVEL: 'silent',
-      DATABASE_URL: connectionString,
-      DVT_PG_SCHEMA: 'dvt',
-      DVT_TEMPORAL_WORKER_RUN_MIGRATIONS: 'true',
-      TEMPORAL_ADDRESS: temporal.address,
-      TEMPORAL_NAMESPACE: 'default',
-      TEMPORAL_TASK_QUEUE: taskQueue,
-      DVT_TEMPORAL_ACTIVITY_SLOTS: '3',
-      DVT_TEMPORAL_ADMIN_HOST: '127.0.0.1',
-      DVT_TEMPORAL_ADMIN_PORT: String(9800 + Math.floor(Math.random() * 100)),
-      DVT_TEMPORAL_DVT_POSTGRES_ENABLED: 'true',
-      DVT_POSTGRES_CREDENTIAL_BINDINGS: JSON.stringify({
-        'postgres:warehouse-a': connectionString,
-      }),
-      DVT_WORKSPACE_FILES_ROOT: workspaceRoot,
-    });
-    const monitor = new TemporalWorkerMonitor({
-      serviceName: env.SERVICE_NAME,
-      activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
-      logger: { info() {}, error() {} },
-      enabledCapabilities: [DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY],
-    });
-    workerRun = runTemporalWorkerHost({
-      env,
-      logger: { info() {}, error() {} },
-      monitor,
-      operationalServer: createOperationalServer({
-        host: env.DVT_TEMPORAL_ADMIN_HOST,
-        port: env.DVT_TEMPORAL_ADMIN_PORT,
-        logger: { info() {} },
-        monitor,
-      }),
-      shutdownSignal: shutdown.signal,
-    });
-    await waitUntilReady(env.DVT_TEMPORAL_ADMIN_PORT, env.DVT_TEMPORAL_ACTIVITY_SLOTS);
-
-    await postgres.connect();
-    connected = true;
-    const evidence = await executeWorkflow({
-      temporal,
+    const barrier = await createPublicationBarrier(postgres, 'proof_' + suffix);
+    const fixture = {
       connectionString,
+      temporal,
       taskQueue,
-      runId,
-      planRef,
-      runContextRef,
-    });
-    const rows = await postgres.query<{ order_id: string; status: string }>(
-      `SELECT order_id::text, status FROM public."${relation}" ORDER BY order_id`
-    );
-    return { evidence, rows: rows.rows };
+      workspaceRoot,
+      postgres,
+      sql: barrier.sql,
+    };
+    try {
+      return await executePublications(fixture, runs, example, barrier);
+    } finally {
+      await barrier.drop();
+      for (const relation of runs.flatMap((run) => run.relations)) {
+        await postgres.query(`DROP TABLE IF EXISTS public."${relation}"`);
+      }
+    }
   } finally {
-    shutdown.abort();
-    await workerRun;
     await temporal?.teardown();
-    if (connected)
-      await postgres.query(`DROP TABLE IF EXISTS public."${relation}"`).catch(() => undefined);
-    await postgres.end().catch(() => undefined);
+    await postgres.end();
     await rm(workspaceRoot, { recursive: true, force: true });
   }
+}
+
+async function executePublications(
+  fixture: Fixture,
+  runs: readonly Run[],
+  example: PublicationCase,
+  barrier: Awaited<ReturnType<typeof createPublicationBarrier>>
+): Promise<Proof> {
+  const prepared: PreparedRun[] = [];
+  for (const run of runs) prepared.push(await prepareRun(fixture, run));
+  const workers = await startPublicationWorkers(fixture, example.slots);
+  try {
+    const handles = await barrier.withReaders(example.overlap, () =>
+      Promise.all(prepared.map((run) => startWorkflow(run)))
+    );
+    const results = [];
+    for (const [index, handle] of handles.entries()) {
+      results.push(await readResults(fixture, runs[index]!, handle));
+    }
+    return { results, workers: workers.identities, queue: fixture.taskQueue };
+  } finally {
+    await workers.stop();
+  }
+}
+
+async function prepareRun(fixture: Fixture, run: Run): Promise<PreparedRun> {
+  const { workspaceRoot, connectionString, taskQueue } = fixture;
+  const { runId, relations, maxInFlight } = run;
+  const artifactRoot = join(workspaceRoot, '.dvt', 'run-context-artifacts');
+  await mkdir(artifactRoot, { recursive: true });
+  const sqlBytes = Buffer.from(fixture.sql, 'utf8');
+  const store = resolveContentAddressedArtifactRuntime({ NODE_ENV: 'development' }, workspaceRoot);
+  if (!store) throw new Error('DVT_SQL_ARTIFACT_RUNTIME_MISSING');
+  const identity = { tenantId: 'tenant-dvt-service', sha256: digest(sqlBytes) };
+  const storageUri = store.locateArtifact(identity);
+  await store.artifactStore.publish({
+    ...identity,
+    storageUri,
+    mediaType: 'text/plain',
+    sizeBytes: sqlBytes.byteLength,
+    bytes: sqlBytes,
+  });
+  const plan = createDvtPostgresExecutionPlan({
+    ...scope,
+    relations,
+    maxInFlight,
+    sqlArtifact: {
+      storageUri,
+      sha256: digest(sqlBytes),
+      sizeBytes: sqlBytes.byteLength,
+    },
+  });
+  const planRef = await storeValidPlanArtifact({
+    connectionString,
+    schema: 'dvt',
+    plan,
+    ...scope,
+  });
+  const runContextRef = await writeRunContextArtifact({
+    artifactRoot,
+    planRef,
+    runId,
+    workloads: plan.steps.map((step) =>
+      DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig)
+    ),
+  });
+  await bootstrapRunMetadata({
+    connectionString,
+    schema: 'dvt',
+    ...scope,
+    namespace: 'default',
+    taskQueue,
+    runId,
+    planRef,
+  });
+
+  return { temporal: fixture.temporal, taskQueue, runId, planRef, runContextRef };
 }
 
 async function writeRunContextArtifact(args: {
   artifactRoot: string;
   planRef: Awaited<ReturnType<typeof storeValidPlanArtifact>>;
   runId: string;
-  workload: DvtOperationalRunWorkloadV1;
+  workloads: readonly DvtOperationalRunWorkloadV1[];
 }): Promise<RunExecutionContextRef> {
   const context = parseRunExecutionContext({
     schemaVersion: 'v1.0',
     planId: args.planRef.planId,
     planVersion: args.planRef.planVersion,
     planSha256: args.planRef.sha256,
-    tenantId: 'tenant-dvt-service',
-    projectId: 'project-dvt-service',
-    environmentId: 'test',
+    ...scope,
     targetAdapter: 'temporal',
     createdAtIso: '2026-09-15T12:00:00.000Z',
     createdBy: 'service-test',
@@ -209,13 +228,13 @@ async function writeRunContextArtifact(args: {
             planVersion: args.planRef.planVersion,
             planSha256: args.planRef.sha256,
           },
-          [{ workload: args.workload, expectedPredecessorToken: 'absent' }]
+          args.workloads.map((workload) => ({ workload, expectedPredecessorToken: 'absent' }))
         ),
       },
     },
   });
   const bytes = Buffer.from(JSON.stringify(context), 'utf8');
-  const path = join(args.artifactRoot, 'run-context.json');
+  const path = join(args.artifactRoot, args.runId + '.json');
   await writeFile(path, bytes);
   return parseRunExecutionContextRef({
     uri: pathToFileURL(path).href,
@@ -226,24 +245,16 @@ async function writeRunContextArtifact(args: {
   });
 }
 
-async function executeWorkflow(args: {
-  temporal: TestWorkflowEnvironment;
-  connectionString: string;
-  taskQueue: string;
-  runId: string;
-  planRef: Awaited<ReturnType<typeof storeValidPlanArtifact>>;
-  runContextRef: Awaited<ReturnType<typeof writeRunContextArtifact>>;
-}): Promise<PublicationEvidence> {
-  const handle = await args.temporal.client.workflow.start(RUN_PLAN_WORKFLOW, {
+async function startWorkflow(args: PreparedRun): Promise<Handle> {
+  return args.temporal.client.workflow.start(RUN_PLAN_WORKFLOW, {
     taskQueue: args.taskQueue,
     workflowId: args.runId,
+    workflowExecutionTimeout: 90_000,
     args: [
       {
         planRef: args.planRef,
         ctx: {
-          tenantId: 'tenant-dvt-service',
-          projectId: 'project-dvt-service',
-          environmentId: 'test',
+          ...scope,
           runId: args.runId,
           targetAdapter: 'temporal',
           logicalAttemptId: 1,
@@ -255,33 +266,27 @@ async function executeWorkflow(args: {
       },
     ],
   });
-  await handle.result();
-  const events = await waitForRunCompleted({
-    connectionString: args.connectionString,
-    schema: 'dvt',
-    tenantId: 'tenant-dvt-service',
-    runId: args.runId,
-  });
-  const completed = events.find(
-    (event) => event.eventType === 'StepCompleted' && event.stepId === 'transform-orders'
-  );
-  return DvtPostgresPublicationEvidenceSchema.parse(completed?.payload?.['resultEvidence']);
 }
 
-async function waitUntilReady(port: number, expectedSlots: number): Promise<void> {
-  const startedAt = Date.now();
-  while (Date.now() - startedAt <= 60_000) {
-    const response = await globalThis
-      .fetch(`http://127.0.0.1:${port}/readyz`)
-      .catch(() => undefined);
-    if (response?.status === 200) {
-      const body = (await response.json()) as { activitySlots?: number };
-      if (body.activitySlots !== expectedSlots) {
-        throw new Error('DVT PostgreSQL worker reported unexpected activity capacity.');
-      }
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+async function readResults(fixture: Fixture, run: Run, handle: Handle): Promise<Result> {
+  await handle.result();
+  const events = await waitForRunCompleted({
+    connectionString: fixture.connectionString,
+    schema: 'dvt',
+    tenantId: scope.tenantId,
+    runId: run.runId,
+  });
+  const receipts = DvtPostgresPublicationsSchema.parse(
+    events
+      .filter((event) => event.eventType === 'StepCompleted')
+      .map((event) => event.payload?.['resultEvidence'])
+  );
+  const rows = [];
+  for (const relation of run.relations) {
+    const result = await fixture.postgres.query<{ order_id: string; status: string }>(
+      `SELECT order_id::text, status FROM public."${relation}" ORDER BY order_id`
+    );
+    rows.push(result.rows);
   }
-  throw new Error('DVT PostgreSQL worker did not become ready before timeout.');
+  return { run, receipts, rows, history: await handle.fetchHistory() };
 }

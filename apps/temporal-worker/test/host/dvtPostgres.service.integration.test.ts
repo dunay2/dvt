@@ -6,10 +6,17 @@ const describeIfPg = process.env['DVT_PG_INTEGRATION'] === '1' ? describe : desc
 
 describeIfPg('DVT PostgreSQL worker vertical', () => {
   it('executes immutable SQL through Temporal and publishes authoritative evidence', async () => {
-    const result = await executeDvtPostgresServiceVertical();
+    const proof = await executeDvtPostgresServiceVertical({
+      slots: [3],
+      limits: [1],
+      overlap: 1,
+      outputCount: 1,
+    });
+    const result = proof.results[0]!;
 
-    expect(result.rows).toEqual([{ order_id: '7', status: 'ready' }]);
-    expect(result.evidence).toMatchObject({
+    expect(result.rows).toEqual([[{ order_id: '7', status: 'ready' }]]);
+    expect(result.receipts).toHaveLength(1);
+    expect(result.receipts[0]).toMatchObject({
       evidenceType: 'dvt-postgres-publication',
       target: { connectionRef: { connectionId: 'warehouse-a' } },
       publication: { predecessorToken: null, outcome: 'created' },
