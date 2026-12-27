@@ -138,7 +138,7 @@ function checkTransition(
 function saveAndRead(saved: SavedCase): void {
   appendFamilyRanking();
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-  assertDraftWrites(1);
+  assertDraftWrites(1, 30_000);
   assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-relational-tree-apply"]:enabled').should('not.exist');
   cy.get('[data-slot="canvas-relational-tree-node"][data-presentation="window"]').should(

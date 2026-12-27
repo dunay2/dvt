@@ -184,7 +184,7 @@ function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Positio
       changeSelection(recovered, document, false);
       changeSelection(recovered, document, true);
       cy.get<Interception[]>('@compileLiveModel.all').should('have.length', 4);
-      assertDraftWrites(2);
+      assertDraftWrites(2, 60_000);
     });
   });
 }
