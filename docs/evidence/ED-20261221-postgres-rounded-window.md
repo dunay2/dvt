@@ -45,7 +45,6 @@ evidence:
     - pnpm --filter dvt-api lint
     - pnpm --filter dvt-api test:integration:ci test/integration/sqlReadProof/modelSqlSource.test.ts
     - pnpm --filter @dvt/web typecheck
-    - null
     - pnpm --filter @dvt/web test:architecture:run
     - pnpm exec vitest run packages/@dvt/postgres-projection/test/modelSqlSource.average.test.ts packages/@dvt/postgres-projection/test/modelSqlSource.windows.test.ts packages/@dvt/postgres-projection/test/substraitFunctionProfiles.test.ts packages/@dvt/postgres-projection/test/substraitProfileBoundary.test.ts
     - pnpm --filter dvt-api test:integration:ci test/integration/sqlReadProof/modelSqlSource.test.ts -t 'SELECT customer_id, net_cents|ROUND.AVG|LAG|frame|ALL.*ROW_NUMBER'
