@@ -25,7 +25,7 @@ import {
   type SampleVersion,
 } from './analyticalWorksheetSelection';
 import { readLiveGraphDraft } from './liveProtectedRuntime';
-import { assertModelDraftIsDurable } from './modelPersistence';
+import { assertDraftWrites, assertModelDraftIsDurable } from './modelPersistence';
 import { form, insertAtOutput } from './relationalWorkbench/operatorEditor';
 
 const insertion = '[data-slot="canvas-insert-confirm"] ' + form;
@@ -105,7 +105,11 @@ function windowSamples(
   };
 }
 
-function checkTransition(version: SampleVersion, step: Expected, final: Expected): void {
+function checkTransition(
+  version: SampleVersion & Pick<SavedCase['proposal'], 'scope'>,
+  step: Expected,
+  final: Expected
+): void {
   const card = '[data-slot="canvas-relational-tree-node"][data-relation-id="' + step.id + '"]';
   const refresh = '[data-slot="canvas-operation-data-preview"] [data-slot="canvas-model-preview"]';
   observeSamples(version.modelId);
@@ -124,15 +128,17 @@ function checkTransition(version: SampleVersion, step: Expected, final: Expected
   checkPending(step.id, 4);
   requestAndRefresh(version, step);
   cy.get('@selectedSample.all').should('have.length', 6);
-  cy.get('@saveWindows.all').should('have.length', 1);
+  readLiveGraphDraft(version.scope).then(({ body }) => {
+    const { record } = WorkspaceGraphDraftReadSuccessSchema.parse(body);
+    expect(record.revision).to.equal(version.revision);
+  });
   cy.writeFile(Cypress.config('downloadsFolder') + '/qa10-windows.json', { version, step, final });
 }
 
 function saveAndRead(saved: SavedCase): void {
-  cy.intercept('PUT', '**/workspace/graph/draft*').as('saveWindows');
   appendFamilyRanking();
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-  cy.wait('@saveWindows', { timeout: 30000 }).its('response.statusCode').should('equal', 200);
+  assertDraftWrites(1, 30_000);
   assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-relational-tree-apply"]:enabled').should('not.exist');
   cy.get('[data-slot="canvas-relational-tree-node"][data-presentation="window"]').should(
@@ -148,7 +154,9 @@ function saveAndRead(saved: SavedCase): void {
     expect(digest).not.to.equal(saved.digest);
     const { step, final } = windowSamples(doc);
     cy.screenshot('qa10-saved', { capture: 'viewport', overwrite: true });
-    inspectReloadedModel(saved, () => checkTransition({ modelId, revision, digest }, step, final));
+    inspectReloadedModel(saved, () =>
+      checkTransition({ modelId, revision, digest, scope }, step, final)
+    );
   });
 }
 
