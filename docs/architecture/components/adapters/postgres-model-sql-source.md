@@ -307,7 +307,7 @@ named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
-#### PostgreSQL numeric operations with a bounded result
+### PostgreSQL numeric operations with a bounded result
 
 ```text
 SQL AST -> window binding -> WindowFunction(value i64, type decimal<38,S>)
@@ -334,7 +334,7 @@ before emitting SQL. Reject foreign signatures, modifiers, other input types,
 bare averages and unsupported frames. This does not admit unconstrained
 numeric fields or add a new operation to the editor palette.
 
-#### PostgreSQL category shares
+### PostgreSQL category shares
 
 [Design and precision proof](https://github.com/dunay2/dvt/issues/4156#issuecomment-7908081710)
 for the existing conversion, SQL projection and preview rails. A category
@@ -373,7 +373,7 @@ overflow at the result boundary. The scalar is private to the SQL compiler.
 Its three value arguments supply lineage. Unsupported formulas retain their
 SQL diagnostic. The same authorization and project scope apply on reopen.
 
-#### Common table expressions
+### Common table expressions
 
 A nonrecursive CTE resolves in its declaration scope. A single use compiles
 as an ordinary subquery. For repeated uses the compiler stores one PlanRel
