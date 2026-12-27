@@ -207,35 +207,38 @@ describe('createApiClient', () => {
     vi.stubGlobal('fetch', fetchMock);
     const apiClient = createApiClient('http://api.example');
 
-    await apiClient.requestRaw('/workspace/graph/draft', { method: 'GET' });
+    const jsonBody = { idempotencyKey: 'draft-write-1', expectedRevision: 'rev-1' };
+    await apiClient.requestRaw('/workspace/graph/draft', { method: 'PUT', jsonBody });
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, 'http://api.example/workspace/graph/draft', {
-      method: 'GET',
+      method: 'PUT',
       headers: {
         Accept: 'application/json',
+        'Content-Type': 'application/json',
         Authorization: `Bearer ${configuredToken}`,
         'X-Environment-Id': 'env-test',
         'X-Project-Id': 'project-test',
         'X-Target-Adapter': 'temporal',
         'X-Tenant-Id': 'tenant-test',
       },
-      body: undefined,
+      body: JSON.stringify(jsonBody),
     });
     expect(fetchMock).toHaveBeenNthCalledWith(2, refreshUrl, {
       method: 'POST',
       headers: { Accept: 'application/json' },
     });
     expect(fetchMock).toHaveBeenNthCalledWith(3, 'http://api.example/workspace/graph/draft', {
-      method: 'GET',
+      method: 'PUT',
       headers: {
         Accept: 'application/json',
+        'Content-Type': 'application/json',
         Authorization: 'Bearer fresh-dev-bearer-token',
         'X-Environment-Id': 'env-test',
         'X-Project-Id': 'project-test',
         'X-Target-Adapter': 'temporal',
         'X-Tenant-Id': 'tenant-test',
       },
-      body: undefined,
+      body: JSON.stringify(jsonBody),
     });
   });
 

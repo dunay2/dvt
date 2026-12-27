@@ -21,7 +21,7 @@ import {
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
 import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImport';
-import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { assertDraftWrites, assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   openWorkbenchProperties,
@@ -72,9 +72,8 @@ function openFlow(): void {
 }
 
 function composeModels(): void {
-  cy.intercept('PUT', '**/workspace/graph/draft').as('connect');
   connectCanvasNodes('Transform 1', 'Orphan Transform');
-  cy.wait('@connect').its('response.statusCode').should('equal', 200);
+  assertDraftWrites(1);
   cy.get('.react-flow__edge[data-id="draft_edge_dvt-transform-1_orphan-transform-1"]').should(
     'be.visible'
   );
@@ -145,12 +144,11 @@ function renameModel(): void {
   cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
   openWorkbenchProperties(producer);
   cy.get('[data-slot="canvas-node-workbench-tab-general"]').click();
-  cy.intercept('PUT', '**/workspace/graph/draft').as('rename');
   cy.get('input[name="node-name"]').clear().type(renamed);
   cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/)
     .should('be.enabled')
     .click();
-  cy.wait('@rename').its('response.statusCode').should('equal', 200);
+  assertDraftWrites(3);
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 

@@ -29,7 +29,7 @@ import {
   sqlPanel,
   waitForEditedSqlContext,
 } from '../../support/liveModelSql';
-import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { assertDraftWrites, assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   configurePublicationTable,
@@ -124,7 +124,7 @@ function reapply(document: Document, positions: ReadonlyMap<string, Position>): 
   cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
   assertModelDraftIsDurable();
   checkLayout(positions);
-  cy.get<Interception[]>('@modelWrites.all').should('have.length', 0);
+  assertDraftWrites(0);
 }
 
 function changeSelection(sql: string, current: Document, filtered: boolean): void {
@@ -150,9 +150,6 @@ function changeSelection(sql: string, current: Document, filtered: boolean): voi
     expect(proposal.ids).to.deep.equal([...original.ids].reverse());
     expect(proposal.hasFilter).to.equal(filtered);
     expect(semanticDocument.semanticPlan.sha256).not.to.equal(current.semanticPlan.sha256);
-    cy.wait('@modelWrites', { timeout: 60000 })
-      .its('response.statusCode')
-      .should('be.oneOf', [200, 201]);
     waitForEditedSqlContext(semanticDocument.semanticPlan.sha256);
     cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
     assertModelDraftIsDurable();
@@ -174,7 +171,6 @@ function reopen(): void {
 
 function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Position>): void {
   const document = readDocument(baseline);
-  cy.intercept({ method: 'PUT', pathname: '**/workspace/graph/draft' }).as('modelWrites');
   observeLiveModelSql('main-canvas', MIXED_MODEL_ID);
   openLiveJoinSql().then((seed) => {
     reapply(document, positions);
@@ -183,12 +179,12 @@ function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Positio
     reopen();
     checkLayout(positions);
     readMixedDraft().its('body.record').should('deep.equal', baseline);
-    cy.get<Interception[]>('@modelWrites.all').should('have.length', 0);
+    assertDraftWrites(0);
     openLiveJoinSql().then((recovered) => {
       changeSelection(recovered, document, false);
       changeSelection(recovered, document, true);
       cy.get<Interception[]>('@compileLiveModel.all').should('have.length', 4);
-      cy.get<Interception[]>('@modelWrites.all').should('have.length', 2);
+      assertDraftWrites(2);
     });
   });
 }
