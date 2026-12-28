@@ -180,10 +180,8 @@ function webProgressIdentity(options) {
   if (git(['status', '--porcelain', '--untracked-files=all'])) return null;
   const head = git(['rev-parse', '--verify', 'HEAD']);
   const base = git(['rev-parse', '--verify', 'refs/remotes/origin/main']);
+  // Child processes inherit the environment. Only the current invocation's deadline is transient.
   const settings = Object.entries(env)
-    .filter(([key]) =>
-      /^(?:DVT_|CYPRESS_|NODE_|VITE_|PG|PATH$|TZ$|GIT_BASE$|GIT_HEAD$|DATABASE_URL$)/iu.test(key)
-    )
     .filter(([key]) => key !== 'DVT_VALIDATION_DEADLINE_MS')
     .sort(([a], [b]) => a.localeCompare(b));
   const tools = [

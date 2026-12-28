@@ -224,7 +224,7 @@ test('a late web failure resumes the exact successful prefix without publishing 
   assert.equal(readPrepushStamp(options), null);
 });
 
-test('a different LIVE database or a PATH executable cannot reuse an earlier proof', (t) => {
+test('LIVE settings and executable identity govern reuse across retries', (t) => {
   const { root } = prepushRepository(t);
   const env = { DVT_WEB_VALIDATION_PROGRESS: '1', DATABASE_URL: 'postgres://localhost/one' };
   const calls = [];
@@ -236,15 +236,20 @@ test('a different LIVE database or a PATH executable cannot reuse an earlier pro
     });
     progress('available', () => calls.push('executed'));
   };
-  run(env);
-  run(env);
+  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '1000' });
+  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '2000' });
   assert.equal(calls.length, 1);
   run({ ...env, DATABASE_URL: 'postgres://localhost/two' });
   assert.equal(calls.length, 2);
+  run(env);
+  run({ ...env, TEMPORAL_TASK_QUEUE: 'second-queue' });
+  assert.equal(calls.length, 4);
+  run({ ...env, TEMPORAL_TASK_QUEUE: 'second-queue', DBT_CUSTOM_ENV: 'other' });
+  assert.equal(calls.length, 5);
   const fromPath = { ...env, DVT_DBT_BIN: 'dbt' };
   run(fromPath);
   run(fromPath);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 7);
 });
 
 test('expired, truncated and out-of-order web progress cannot skip execution', (t) => {
