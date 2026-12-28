@@ -182,7 +182,7 @@ const SCRIPT_FILE_RULES = [
   ],
   [/^scripts\/run-dev-stack(\.[\w-]+)?(\.test)?\.cjs$/u, 'dev-local'],
   [
-    /^scripts\/(disposable-postgres-database|live-cypress-invocation|live-governed-project)\.cjs$/u,
+    /^scripts\/(disposable-postgres-database|live-cypress-invocation|live-governed-project|verify-analytical-worksheet)\.cjs$/u,
     'dev-local',
   ],
   [
