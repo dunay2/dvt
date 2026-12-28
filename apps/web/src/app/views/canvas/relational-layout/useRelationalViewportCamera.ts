@@ -14,8 +14,6 @@ import { revealRelationalAnchor, revealSelection } from './relationalConnectionF
 
 import { useRelationalSelectionCenter } from './useRelationalSelectionCenter';
 
-const selectedCompactJoin = '[data-compact-join][data-selected="true"]';
-
 function usePointerProjection(
   viewportRef: RefObject<HTMLDivElement>,
   contentRef: RefObject<HTMLDivElement>,
@@ -42,7 +40,7 @@ function useSelectedRelationalCardReveal(
     const viewport = viewportRef.current;
     if (!viewport || !selectedStagedOperationId) return;
     const frame = requestAnimationFrame(() => {
-      const card = viewport.querySelector(selectedCompactJoin);
+      const card = viewport.querySelector('[data-compact-join][data-selected="true"]');
       if (card) revealRelationalAnchor(viewport, card, latestPan.current, true);
     });
     return () => cancelAnimationFrame(frame);
