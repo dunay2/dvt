@@ -1,6 +1,5 @@
 /** Admit and execute exact native Cypress batches with a scoped process environment. */
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -140,7 +139,8 @@ export function isControlledWindowsPlan(args, platform = process.platform) {
 
 export function controlledEnvironment() {
   const env = createCypressProcessEnv();
-  const folder = randomUUID();
+  const { randomUuidV4 } = createRequire(import.meta.url)('@dvt/crypto');
+  const folder = randomUuidV4();
   for (const key of Object.keys(evidenceEnv)) env[key] = path.join(env[key], folder);
   return env;
 }
