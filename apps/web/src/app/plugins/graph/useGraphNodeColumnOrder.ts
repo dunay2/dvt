@@ -50,6 +50,57 @@ function resolveActivePlacement(
       };
 }
 
+type ColumnOrder<TColumn extends OrderableColumn> = {
+  columnsById: ReadonlyMap<string, TColumn>;
+  orderedIds: string[];
+  rowKeys: ReadonlyMap<string, number>;
+  nextRowKey: number;
+};
+
+function replacementColumnId(
+  existingId: string,
+  previous: ReadonlyMap<string, OrderableColumn>,
+  current: ReadonlyMap<string, OrderableColumn>,
+  currentIds: readonly string[]
+): string | undefined {
+  const name = previous.get(existingId)?.name;
+  if (name == null) return undefined;
+  const previousMatches = [...previous.values()].filter((column) => column.name === name);
+  if (previousMatches.length !== 1) return undefined;
+
+  const matches = currentIds.filter((id) => !previous.has(id) && current.get(id)?.name === name);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function reconcileColumnOrder<TColumn extends OrderableColumn>(
+  order: ColumnOrder<TColumn>,
+  columnsById: ReadonlyMap<string, TColumn>,
+  currentIds: string[]
+): ColumnOrder<TColumn> {
+  const rowKeys = new Map<string, number>();
+  const retained: string[] = [];
+  let nextRowKey = order.nextRowKey;
+
+  for (const id of order.orderedIds) {
+    const currentId = columnsById.has(id)
+      ? id
+      : replacementColumnId(id, order.columnsById, columnsById, currentIds);
+    if (currentId == null || rowKeys.has(currentId)) continue;
+    retained.push(currentId);
+    rowKeys.set(currentId, order.rowKeys.get(id)!);
+  }
+
+  const added = currentIds.filter((id) => !rowKeys.has(id));
+  for (const id of added) rowKeys.set(id, nextRowKey++);
+  const replaced = retained.length < order.orderedIds.length && added.length > 0;
+  return {
+    columnsById,
+    orderedIds: replaced ? currentIds : [...retained, ...added],
+    rowKeys,
+    nextRowKey,
+  };
+}
+
 export function useGraphNodeColumnOrder<TColumn extends OrderableColumn>(
   columns: readonly TColumn[]
 ) {
@@ -58,64 +109,16 @@ export function useGraphNodeColumnOrder<TColumn extends OrderableColumn>(
     () => new Map(columns.map((column) => [columnOrderKey(column), column] as const)),
     [columns]
   );
-  const [order, setOrder] = useState(() => ({
+  const [order, setOrder] = useState<ColumnOrder<TColumn>>(() => ({
     columnsById,
     orderedIds: currentIds,
     rowKeys: new Map(currentIds.map((id, index) => [id, index])),
     nextRowKey: currentIds.length,
   }));
 
-  // Reconcile before children commit: a passive effect would briefly omit fields
-  // whose input/output command identity changed, then remount their controls.
+  // Reconcile before children commit so an identity change never remounts their controls.
   if (order.columnsById !== columnsById) {
-    const previousColumnsById = order.columnsById;
-    const rowKeys = new Map<string, number>();
-    let nextRowKey = order.nextRowKey;
-    const reconciled = (() => {
-      const reconciledIds: string[] = [];
-      const usedIds = new Set<string>();
-      let unmatchedPreviousCount = 0;
-      for (const existingId of order.orderedIds) {
-        if (columnsById.has(existingId)) {
-          reconciledIds.push(existingId);
-          usedIds.add(existingId);
-          rowKeys.set(existingId, order.rowKeys.get(existingId)!);
-          continue;
-        }
-
-        const previousName = previousColumnsById.get(existingId)?.name;
-        if (previousName == null) {
-          unmatchedPreviousCount += 1;
-          continue;
-        }
-        const previousNameCount = [...previousColumnsById.values()].filter(
-          (column) => column.name === previousName
-        ).length;
-        const currentMatches = currentIds.filter(
-          (currentId) =>
-            !previousColumnsById.has(currentId) && columnsById.get(currentId)?.name === previousName
-        );
-        if (previousNameCount !== 1 || currentMatches.length !== 1) {
-          unmatchedPreviousCount += 1;
-          continue;
-        }
-        const replacementId = currentMatches[0]!;
-        if (usedIds.has(replacementId)) {
-          unmatchedPreviousCount += 1;
-          continue;
-        }
-        reconciledIds.push(replacementId);
-        usedIds.add(replacementId);
-        rowKeys.set(replacementId, order.rowKeys.get(existingId)!);
-      }
-      const unmatchedCurrentIds = currentIds.filter((currentId) => !usedIds.has(currentId));
-      for (const id of unmatchedCurrentIds) rowKeys.set(id, nextRowKey++);
-      if (unmatchedPreviousCount > 0 && unmatchedCurrentIds.length > 0) {
-        return currentIds;
-      }
-      return [...reconciledIds, ...unmatchedCurrentIds];
-    })();
-    setOrder({ columnsById, orderedIds: reconciled, rowKeys, nextRowKey });
+    setOrder(reconcileColumnOrder(order, columnsById, currentIds));
   }
 
   const { orderedIds, rowKeys } = order;
