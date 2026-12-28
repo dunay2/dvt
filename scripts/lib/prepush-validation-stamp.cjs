@@ -8,6 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { isDeepStrictEqual } = require('node:util');
 const { createSha256Hasher, sha256HexUtf8, utf8Bytes } = require('@dvt/crypto');
 const repoRoot = path.resolve(__dirname, '../..');
 const STAMP_VERSION = 2;
@@ -145,20 +146,16 @@ function buildPrepushStamp(changedFiles, options = {}) {
 }
 
 function isPrepushStampValid(stamp, expected) {
-  const stateMatches = stamp?.stateFingerprint === expected.stateFingerprint;
-  const validationMatches =
-    stamp?.validationFingerprint &&
-    expected.validationFingerprint &&
-    stamp.validationFingerprint === expected.validationFingerprint;
-
+  if (!stamp) return false;
+  if (!isDeepStrictEqual([stamp.version, stamp.purpose], [STAMP_VERSION, STAMP_PURPOSE]))
+    return false;
+  if (stamp.platform !== expected.platform) return false;
+  if (!validationLevelSatisfies(stamp.validationLevel, expected.validationLevel)) return false;
+  if (!isDeepStrictEqual(stamp.changedFiles, expected.changedFiles)) return false;
+  if (stamp.stateFingerprint === expected.stateFingerprint) return true;
   return (
-    stamp &&
-    stamp.version === STAMP_VERSION &&
-    stamp.purpose === STAMP_PURPOSE &&
-    stamp.platform === expected.platform &&
-    validationLevelSatisfies(stamp.validationLevel, expected.validationLevel) &&
-    (stateMatches || validationMatches) &&
-    JSON.stringify(stamp.changedFiles || []) === JSON.stringify(expected.changedFiles || [])
+    Boolean(stamp.validationFingerprint) &&
+    stamp.validationFingerprint === expected.validationFingerprint
   );
 }
 
@@ -218,12 +215,13 @@ function webProgressIdentity(options) {
 function readWebProgress(file, identity, plan) {
   try {
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (data.version !== 1 || data.identity !== identity) return null;
+    if (!Number.isSafeInteger(data.started)) return null;
     const age = Date.now() - data.started;
-    if (data.version !== 1 || data.identity !== identity || !Number.isSafeInteger(data.started))
-      return null;
-    if (age < 0 || age > 24 * 60 * 60 * 1000 || !Array.isArray(data.completed)) return null;
-    if (data.completed.length > plan.length) return null;
-    return data.completed.every((step, index) => step === plan[index]) ? data : null;
+    if (age < 0 || age > 24 * 60 * 60 * 1000) return null;
+    if (!Array.isArray(data.completed)) return null;
+    const prefix = plan.slice(0, data.completed.length);
+    return isDeepStrictEqual(data.completed, prefix) ? data : null;
   } catch {
     return null;
   }
@@ -232,8 +230,8 @@ function readWebProgress(file, identity, plan) {
 function openWebValidationProgress(options) {
   const { env, repoRootPath } = options;
   const run = (_step, execute) => execute();
-  if (env.DVT_WEB_VALIDATION_PROGRESS !== '1' || env.CI || env.GITHUB_ACTIONS || env.DVT_CI)
-    return run;
+  if (env.DVT_WEB_VALIDATION_PROGRESS !== '1') return run;
+  if ([env.CI, env.GITHUB_ACTIONS, env.DVT_CI].some(Boolean)) return run;
   const plan = options.plan.map(sha256HexUtf8);
   const identity = webProgressIdentity(options);
   if (!identity) return run;
@@ -256,14 +254,18 @@ function openWebValidationProgress(options) {
     }
     execute();
     state.completed.push(key);
-    const temporary = `${file}.${process.pid}.tmp`;
-    try {
-      fs.writeFileSync(temporary, JSON.stringify(state), { mode: 0o600 });
-      fs.renameSync(temporary, file);
-    } finally {
-      fs.rmSync(temporary, { force: true });
-    }
+    writeWebProgress(file, state);
   };
+}
+
+function writeWebProgress(file, state) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(state), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
 }
 
 module.exports = {
