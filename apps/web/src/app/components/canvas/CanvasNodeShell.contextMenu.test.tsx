@@ -79,52 +79,60 @@ describe('Canvas node contextual operations', () => {
   });
 
   it.each([
-    { close: 'Escape', handoff: false },
-    { close: 'Properties', handoff: false },
-    { close: 'Properties', handoff: true },
+    { close: 'Escape', handoff: false, focused: true, replace: false },
+    { close: 'Properties', handoff: false, focused: true, replace: false },
+    { close: 'Properties', handoff: true, focused: true, replace: false },
+    { close: 'Properties', handoff: false, focused: false, replace: false },
+    { close: 'Properties', handoff: false, focused: true, replace: true },
+    { close: 'Properties', handoff: true, focused: true, replace: true },
   ])(
-    'preserves focus ownership after $close with external handoff $handoff',
-    async ({ close, handoff }) => {
+    'restores focus after $close with handoff $handoff, focused opener $focused and replacement $replace',
+    async ({ close, handoff, focused, replace }) => {
       const onContextMenuAction = vi.fn();
-      act(() => {
-        surface.root.render(
-          <>
-            <CanvasNodeShell
-              contextMenuModel={{
-                ...CONTEXT_MENU_MODEL,
-                actionGroups: [
-                  {
-                    id: 'inspect',
-                    label: 'Inspect',
-                    actions: [
-                      {
-                        id: 'open-properties',
-                        label: 'Properties',
-                        intent: 'query',
-                        disabled: false,
-                      },
-                    ],
-                  },
-                ],
-              }}
-              shouldShowSourceHandle={false}
-              shouldShowTargetHandle={false}
-              onContextMenuAction={onContextMenuAction}
-              onOpenNode={vi.fn()}
-            >
-              Orders model
-            </CanvasNodeShell>
-            <input aria-label="Inspector name" />
-          </>
-        );
-      });
+      surface.container.classList.add('react-flow');
+      const renderCard = (key: string) => {
+        act(() => {
+          surface.root.render(
+            <div className="react-flow__node" data-id={CONTEXT_MENU_MODEL.target.nodeId}>
+              <CanvasNodeShell
+                key={key}
+                contextMenuModel={{
+                  ...CONTEXT_MENU_MODEL,
+                  actionGroups: [
+                    {
+                      id: 'inspect',
+                      label: 'Inspect',
+                      actions: [
+                        {
+                          id: 'open-properties',
+                          label: 'Properties',
+                          intent: 'query',
+                          disabled: false,
+                        },
+                      ],
+                    },
+                  ],
+                }}
+                shouldShowSourceHandle={false}
+                shouldShowTargetHandle={false}
+                onContextMenuAction={onContextMenuAction}
+                onOpenNode={vi.fn()}
+              >
+                Orders model
+              </CanvasNodeShell>
+              <input aria-label="Inspector name" />
+            </div>
+          );
+        });
+      };
+      renderCard('before');
 
       const shell = surface.container.querySelector<HTMLElement>(
         '[data-slot="canvas-node-shell"]'
       )!;
       const inspectorInput = surface.container.querySelector('input')!;
       await act(async () => {
-        shell.focus();
+        if (focused) shell.focus();
         fireEvent.contextMenu(shell);
       });
       const menu = document.querySelector<HTMLElement>('[data-slot="canvas-node-context-menu"]')!;
@@ -142,6 +150,7 @@ describe('Canvas node contextual operations', () => {
           if (close === 'Escape') fireEvent.keyDown(menu, { key: 'Escape' });
           else fireEvent.click(menu.querySelector('[role="menuitem"]')!);
         });
+        if (replace) renderCard('after');
         if (handoff) {
           inspectorInput.focus();
           expect(document.activeElement).toBe(inspectorInput);
@@ -149,7 +158,9 @@ describe('Canvas node contextual operations', () => {
         await closed;
       });
 
-      expect(document.activeElement).toBe(handoff ? inspectorInput : shell);
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      const activeCard = surface.container.querySelector('[data-slot="canvas-node-shell"]');
+      expect(document.activeElement).toBe(handoff ? inspectorInput : activeCard);
       expect(document.querySelector('[data-slot="canvas-node-context-menu"]')).toBeNull();
       if (close === 'Escape') expect(onContextMenuAction).not.toHaveBeenCalled();
       else {
