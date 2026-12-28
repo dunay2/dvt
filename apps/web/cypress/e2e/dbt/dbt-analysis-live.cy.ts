@@ -19,13 +19,13 @@ const root = 'sales_analysis';
 const canvas = 'sales-analysis';
 const schema = String(Cypress.env('postgresTargetSchema'));
 const file = root + '/analyses/review.sql';
-const parent = 'model.sales_analysis.stg_orders';
+const parent = 'model.sales_analysis.stg_analysis_orders';
 const analysis = 'analysis.sales_analysis.review';
 const first = [
   "select {% for col in var('measures') %}",
   '  sum({{ cents(col) }}) as {{ col }}_cents{% if not loop.last %},{% endif %}',
   '{% endfor %}',
-  "from {{ ref('stg_orders') }} where order_id > 10",
+  "from {{ ref('stg_analysis_orders') }} where order_id > 10",
 ].join('\n');
 const second = first.replace('> 10', '> 21');
 const files = {
@@ -33,7 +33,7 @@ const files = {
     "name: sales_analysis\nversion: '1.0.0'\nconfig-version: 2\nprofile: dvt_live_proof\nvars:\n  measures: [amount, fee]\n",
   [root + '/models/sources.yml']:
     'version: 2\nsources:\n  - name: raw\n    schema: raw\n    tables:\n      - name: orders\n',
-  [root + '/models/stg_orders.sql']:
+  [root + '/models/stg_analysis_orders.sql']:
     "select order_id, amount, 2 as fee from {{ source('raw','orders') }}",
   [root + '/macros/cents.sql']: '{% macro cents(col) %} ({{ col }} * 100) {% endmacro %}\n',
   [file]: first,
@@ -60,7 +60,7 @@ function checkSuccess(minimum: number): void {
     expect(receipt.compiledSql)
       .to.contain('amount * 100')
       .and.contain('fee * 100')
-      .and.contain('stg_orders');
+      .and.contain('stg_analysis_orders');
     readLiveWorkspaceFile(file)
       .its('body')
       .should('have.property', 'contentSha256', receipt.request.fileSha256);
@@ -79,7 +79,7 @@ function checkWarehouse(): void {
   verifyWarehouse(
     "select table_name from information_schema.tables where table_schema='" +
       schema +
-      "' and table_name in ('stg_orders','review')",
+      "' and table_name in ('stg_analysis_orders','review')",
     []
   );
 }
