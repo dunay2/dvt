@@ -144,7 +144,21 @@ describe('Workbench chain-persistence', () => {
     cy.get(joinHeader).should('have.length', 1);
     cy.get(compactInputs).should('have.length', 4);
     cy.get('[data-slot="canvas-join-compact-stage"]').should('have.length', 2);
-    cy.contains('[data-slot="canvas-join-compact-stage"]', 'LEFT JOIN').click();
+    cy.get('[data-compact-join][data-selected="true"]').should(($card) => {
+      const card = $card[0]!.getBoundingClientRect();
+      const viewport = $card.closest('[data-slot="canvas-relational-tree-draft-viewport"]')[0]!;
+      const toolbar = viewport.parentElement!.querySelector(
+        '[data-slot="canvas-relational-tree-zoom-controls"]'
+      )!;
+      expect(card.top).to.be.at.least(viewport.getBoundingClientRect().top);
+      expect(card.bottom, 'the full JOIN is above the zoom controls').to.be.at.most(
+        toolbar.getBoundingClientRect().top
+      );
+    });
+    cy.contains('[data-slot="canvas-join-compact-stage"]', 'LEFT JOIN')
+      .scrollIntoView()
+      .should('be.visible')
+      .click();
     cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'LEFT JOIN');
     cy.get(compactToggle).click();
     cy.get(joinHeader).should('have.length', 3);
