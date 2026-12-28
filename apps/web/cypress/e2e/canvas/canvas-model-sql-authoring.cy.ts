@@ -69,6 +69,8 @@ describe('Model SQL authoring', () => {
     pressNativeKey('ArrowLeft');
     pressNativeKey('Backspace');
     cy.get(line).eq(1).should('contain.text', `${field},`);
+    // Let the next test navigate without triggering the unsaved draft guard.
+    cy.get(`${panel} [aria-label="Discard SQL changes"]`).click();
   });
 
   it('docks the same SQL draft beside or below its graph and restores the independent sheet', () => {
@@ -278,7 +280,9 @@ function selectModel(model: ModelSqlJourney['model']): void {
   });
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
   cy.get('#shell-canvas-navigation').click();
-  cy.get('[data-slot="canvas-explorer-panel"]:visible input[type="search"]').type(model.name);
+  cy.get('[data-slot="canvas-explorer-catalogue-search"]:visible')
+    .should('have.length', 1)
+    .type(model.name);
   cy.get(`[data-slot="canvas-explorer-panel"]:visible [data-element-id="${model.id}"]`)
     .click()
     .should('have.attr', 'aria-pressed', 'true');
