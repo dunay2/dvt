@@ -1,4 +1,10 @@
-/** Require confirmed publications without adding a logical or physical input. */
+/**
+ * Require confirmed publications without adding a logical or physical input.
+ * @baseline ADR-0003: The engine owns execution dependencies.
+ * @baseline ADR-0066: PostgreSQL publication targets have stable identities.
+ * @decision Validate distinct publication prerequisites without introducing additional table reads.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { DVT_POSTGRES_MAX_PUBLICATIONS } from '../engine/DvtPostgresRunBindings.v1.js';

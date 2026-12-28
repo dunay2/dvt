@@ -1,4 +1,9 @@
-/** Standard admissions that constrain function calls in addition to the selected identity. */
+/**
+ * Standard admissions that constrain function calls in addition to the selected identity.
+ * @baseline ADR-0064: Substrait defines the bounded semantic profile.
+ * @decision Associate standard functions with their admitted invocations, proof and provider support.
+ * @version 1.0.0
+ */
 import {
   functionId,
   standardId,

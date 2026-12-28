@@ -1,4 +1,9 @@
-/** Bind a standalone analysis read to one saved project, file and execution target. */
+/**
+ * Bind a standalone analysis read to one saved project, file and execution target.
+ * @baseline ADR-0060: Native dbt files own model definitions.
+ * @decision Bind compiled analysis to the selected project, file and execution target.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { WorkspaceRelativeProjectRootSchema } from '../planner/CanvasAuthoringAuthorityBinding.v1.js';

@@ -1,4 +1,9 @@
-/** Optional saved model selection and its transient result on an accepted preview. */
+/**
+ * Optional saved model selection and its transient result on an accepted preview.
+ * @baseline ADR-0060: Native dbt files own model definitions.
+ * @decision Match the saved file identity and digest before returning transient SQL on a preview.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { compiledSql, dependencies, digest, literal, sqlPath } from './dbtSqlFields.js';

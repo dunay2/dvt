@@ -1,4 +1,9 @@
-/** Explicitly saved Flow layout, independent from the renderer and from execution semantics. */
+/**
+ * Explicitly saved Flow layout, independent from the renderer and from execution semantics.
+ * @baseline ADR-0064: Visual metadata carries no execution authority.
+ * @decision Persist the viewport and display settings as layout data within the Flow.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 export const MIN_CANVAS_ZOOM = 0.1;

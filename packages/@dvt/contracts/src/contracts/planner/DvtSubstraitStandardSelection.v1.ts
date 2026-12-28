@@ -1,4 +1,9 @@
-/** Standard capability identities and the shared shape of their admission evidence. */
+/**
+ * Standard capability identities and the shared shape of their admission evidence.
+ * @baseline ADR-0064: Substrait defines the bounded semantic profile.
+ * @decision Identify standard messages and extension families with explicit admission evidence.
+ * @version 1.0.0
+ */
 import type { DvtSubstraitStandardAdmissionEvidenceV1 } from './DvtSubstraitCapabilityAdmission.v1.js';
 import {
   buildDvtSubstraitStandardCapabilityId,

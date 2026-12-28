@@ -1,4 +1,10 @@
-/** Native failed rows have an independent grant and never enter a run event. */
+/**
+ * Native failed rows have an independent grant and never enter a run event.
+ * @baseline ADR-0003: The engine owns execution evidence.
+ * @baseline ADR-0060: Native dbt files own test definitions.
+ * @decision Bind private failure samples to the attempt and connection outside the run event.
+ * @version 1.0.0
+ */
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { z } from 'zod';
 

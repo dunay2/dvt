@@ -1,4 +1,9 @@
-/** Validate invocation shape independently of standard or provider-specific admission. */
+/**
+ * Validate invocation shape independently of standard or provider-specific admission.
+ * @baseline ADR-0064: Substrait defines the bounded semantic profile.
+ * @decision Validate ordered argument types, arity and option preferences before function admission.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 const NonBlankStringSchema = z
   .string()

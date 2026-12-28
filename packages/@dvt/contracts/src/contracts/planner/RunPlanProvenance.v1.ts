@@ -1,6 +1,10 @@
 /**
  * Owned concern: allowlist caller-visible plan identity and authoring evidence for one Run.
  * The file fingerprint belongs to the project. It is independent of the plan and Git digests.
+ * @baseline ADR-0043: The plan record owns persisted plan identity.
+ * @baseline ADR-0060: A dbt project revision identifies file authoring.
+ * @decision Keep plan identity independent of optional Git artifacts or a dbt project revision.
+ * @version 1.0.0
  */
 import { z } from 'zod';
 
