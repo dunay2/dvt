@@ -200,7 +200,7 @@ describe('Workbench chain-persistence', () => {
     draft: WorkspaceGraphAuthoringDraft,
     sourceId: string,
     change: 'reorder' | 'rename'
-  ) {
+  ): void {
     const producer = draft.nodes.find((node) => node.id === sourceId)!;
     const columns = producer.metadata!.columns as Array<{ name: string }>;
     // The stateful transport now returns refreshed source metadata, without touching the saved Read.
