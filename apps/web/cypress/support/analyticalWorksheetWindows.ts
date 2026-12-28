@@ -26,7 +26,7 @@ import {
 } from './analyticalWorksheetSelection';
 import { readLiveGraphDraft } from './liveProtectedRuntime';
 import { assertDraftWrites, assertModelDraftIsDurable } from './modelPersistence';
-import { form, insertAtOutput } from './relationalWorkbench/operatorEditor';
+import { form, insertAtOutput, selectMeasureField } from './relationalWorkbench/operatorEditor';
 
 const insertion = '[data-slot="canvas-insert-confirm"] ' + form;
 const byLine = [
@@ -66,16 +66,7 @@ function appendFamilyRanking(): void {
   insertAtOutput('aggregate');
   choose('GROUP BY', 'familia');
   choose('Aggregate function', 'sum');
-  cy.contains(insertion + ' label', 'Measure field')
-    .find('select')
-    .then(($select) => {
-      const option = $select
-        .find('option')
-        .toArray()
-        .find((item) => item.textContent?.startsWith('importe'));
-      if (!option) throw new Error('Decimal importe is missing from SUM');
-      cy.wrap($select).select(option.value);
-    });
+  selectMeasureField(insertion + ' label', 'importe');
   submitOperation('total_cent');
   insertAtOutput('window');
   choose('Window function', 'rank');

@@ -10,6 +10,26 @@ import {
 import { browserPoint, moveBrowserPointer } from './browserPointer';
 
 export const form = '[data-slot="canvas-relational-operator-form"]';
+
+/** Match the field name before the optional type label and submit its stable field ID. */
+export function selectMeasureField(labelSelector: string, name: string): void {
+  cy.contains(labelSelector, 'Measure field')
+    .find('select')
+    .then(($select) => {
+      const options = $select
+        .find('option')
+        .toArray()
+        .filter((option) => {
+          const label = option.textContent?.trim();
+          return label === name || label?.startsWith(name + ' · ');
+        });
+      expect(options, 'unique SUM operand ' + name).to.have.length(1);
+      const id = options[0]!.value;
+      expect(id).not.to.be.empty;
+      cy.wrap($select).select(id).should('have.value', id);
+    });
+}
+
 export function insertAtOutput(kind: 'aggregate' | 'window'): void {
   const dialog = '[data-slot="canvas-insert-confirm"]';
   const line = '[data-slot="canvas-relational-output-edge-action"]';
