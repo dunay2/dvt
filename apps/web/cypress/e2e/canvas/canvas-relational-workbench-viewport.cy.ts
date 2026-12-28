@@ -474,10 +474,25 @@ describe('Workbench viewport', () => {
     const inputRows =
       '[data-slot="canvas-model-inspector-dock"] [data-slot="canvas-relational-tree-source"]';
 
+    function assertProjectCatalogue(): void {
+      cy.get(`${catalogue} [data-element-id]:visible`)
+        .should('have.length', 1)
+        .and('have.attr', 'data-element-id', 'join-transform');
+      cy.get(`${catalogue} [data-slot="canvas-explorer-sources"]`)
+        .should('not.be.visible')
+        .find('[data-element-id]')
+        .should(($sources) => {
+          expect($sources.toArray().map((source) => source.dataset.elementId)).to.have.members([
+            'source-customers',
+            'source-orders',
+          ]);
+        });
+    }
+
     beforeEach(() => {
       cy.viewport(1280, 720);
       visitWorkbenchCanvas();
-      cy.get(`${catalogue} [data-element-id]:visible`).should('have.length', 3);
+      assertProjectCatalogue();
       assertExplorerWidth(layout, 22);
     });
 
@@ -733,7 +748,7 @@ describe('Workbench viewport', () => {
       cy.get(`${catalogue} button[aria-label="Close explorer"]:visible`).click();
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'false');
       reopenExplorerFromView();
-      cy.get(`${catalogue} [data-element-id]:visible`).should('have.length', 3);
+      assertProjectCatalogue();
       assertExplorerWidth(layout, 15);
       openWorkbenchModel();
       assertExplorerWidth(layout, 15);
@@ -743,14 +758,22 @@ describe('Workbench viewport', () => {
       });
       assertSharedDrawerKeyboardResize();
       cy.get(modelSearch).type('customers');
+      let zoomBeforeResize = 0;
+      cy.get(modelZoom).then(($zoom) => {
+        zoomBeforeResize = Number.parseInt($zoom.text(), 10);
+      });
       resizeExplorer(layout, 'RIGHT', 25);
       cy.get(modelViewport).then(($viewport) => {
         retainedModelViewport = $viewport[0];
       });
       cy.get(modelZoom)
-        .invoke('text')
-        .then((zoom) => {
-          retainedModelZoom = zoom;
+        .should(($zoom) => {
+          expect(Number.parseInt($zoom.text(), 10), 'fit to the narrower viewport').to.be.lessThan(
+            zoomBeforeResize
+          );
+        })
+        .then(($zoom) => {
+          retainedModelZoom = $zoom.text();
         });
       cy.get('[data-slot="canvas-workspace-tab"]').click();
       assertExplorerWidth(layout, 25);
