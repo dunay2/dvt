@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { getEventListeners, once } from 'node:events';
+import { EventEmitter, getEventListeners, once } from 'node:events';
 import path from 'node:path';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -201,6 +201,88 @@ test('native run validates a complete literal batch independently of caller cwd 
 });
 
 const parseBatchSpecs = (args) => ({ spec: args[args.indexOf('--spec') + 1] });
+
+function controlledFixture() {
+  const fixture = runnerFixture(parseBatchSpecs);
+  const { spawnLiveProofProcess, terminateLiveProofProcess } = fixture.deps;
+  const workers = [];
+  const started = [deferred(), deferred(), deferred()];
+  const files = [...specs, 'cypress/e2e/canvas/third.cy.ts'];
+  const argv = ['--browser', 'chrome', ...files.flatMap((file) => ['--spec-batch', file])];
+  fixture.deps.spawnLiveProofProcess = (name, command, args, options) => {
+    if (name !== 'native-web-controlled-batch')
+      return spawnLiveProofProcess(name, command, args, options);
+    const finish = deferred();
+    const worker = { child: new EventEmitter(), completion: finish.promise, finish, options };
+    workers.push(worker);
+    started[workers.length - 1].resolve();
+    return worker;
+  };
+  fixture.deps.terminateLiveProofProcess = async (handle) => {
+    if (!workers.includes(handle)) return terminateLiveProofProcess(handle);
+    fixture.events.push('worker-stop');
+  };
+  const run = runWebCypressNative({ argv, platform: 'win32' }, fixture.deps);
+  return { ...fixture, files, workers, started, run };
+}
+
+test('Windows controlled batches overlap in isolated children and return ordered evidence', async () => {
+  const { workers, started, run, messages, files, events } = controlledFixture();
+  await Promise.race([started[1].promise, run]);
+  assert.equal(workers.length, 2);
+  const folders = workers.map(({ options }) => options.env.CYPRESS_SCREENSHOTS_FOLDER);
+  assert.equal(new Set(folders).size, 2);
+  assert.ok(folders.every((folder) => folder.includes('selected-closure')));
+  const complete = (index) => {
+    workers[index].child.emit('message', { specs: [files[index]], tests: 1, passed: 1 });
+    workers[index].finish.resolve({ code: 0, signal: null });
+  };
+  complete(1);
+  await started[2].promise;
+  complete(2);
+  complete(0);
+  assert.equal(await run, 0);
+  assert.equal(events.filter((event) => event === 'build').length, 1);
+  assert.equal(events.filter((event) => event === 'spawn').length, 1);
+  assert.deepEqual(events.slice(-2), ['worker-stop', 'stop']);
+  assert.equal(messages.length, files.length);
+  files.forEach((file, index) => assert.ok(messages[index].includes(file)));
+});
+
+test('missing controlled evidence retires both children before preview cleanup', async () => {
+  const { workers, started, run, messages, events } = controlledFixture();
+  await Promise.race([started[1].promise, run]);
+  assert.equal(workers.length, 2);
+  workers[0].finish.resolve({ code: 0, signal: null });
+  await assert.rejects(run, /controlled batch evidence/);
+  assert.equal(workers.length, 2);
+  assert.deepEqual(events.slice(-3), ['worker-stop', 'worker-stop', 'stop']);
+  assert.deepEqual(messages, []);
+});
+
+test('a lost preview cancels active controlled children and prevents new batches', async () => {
+  const { workers, started, run, messages, events, lifecycle } = controlledFixture();
+  await Promise.race([started[1].promise, run]);
+  lifecycle.resolve({ code: 0, signal: null });
+  await assert.rejects(run, /Native preview exited before completion/);
+  assert.equal(workers.length, 2);
+  assert.deepEqual(events.slice(-3), ['worker-stop', 'worker-stop', 'stop']);
+  assert.deepEqual(messages, []);
+});
+
+test('a controlled child cannot credit another batch or send a second receipt', async () => {
+  for (const duplicate of [true, false]) {
+    const { workers, started, run, messages, files } = controlledFixture();
+    await Promise.race([started[1].promise, run]);
+    const receipt = { specs: [files[duplicate ? 0 : 1]], tests: 1, passed: 1 };
+    workers[0].child.emit('message', receipt);
+    if (duplicate) workers[0].child.emit('message', receipt);
+    workers[0].finish.resolve({ code: 0, signal: null });
+    await assert.rejects(run, /controlled batch evidence/);
+    assert.equal(workers.length, 2);
+    assert.deepEqual(messages, []);
+  }
+});
 
 test('native run shares one build and preview across sequential disjoint batches', async () => {
   const completed = [];

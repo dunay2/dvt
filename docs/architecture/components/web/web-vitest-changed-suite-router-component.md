@@ -64,6 +64,30 @@ matrix discovers its actual transitive spec consumers and checks each against
 the single catalog and its real runtime. Unknown helpers still fail admission.
 Local readiness and hosted acceptance keep their existing policy and receipts.
 
+### Controlled Chrome process isolation on Windows
+
+The [GH-4579-CONTROLLED-BROWSER-WORKERS decision](https://github.com/dunay2/dvt/issues/4579)
+extends `RunWebCypressNative`. Previously one process ran the admitted batches
+in series. The complete promotion selected 67 controlled files and 285 cases.
+The controlled batch times alone added up to about 40 minutes.
+
+```mermaid
+flowchart LR
+  Plan[Validate literal batches] --> Preview[One build and preview]
+  Preview --> First[Chrome process with private evidence]
+  Preview --> Second[Chrome process with private evidence]
+  First --> Join[Verify every result in plan order]
+  Second --> Join
+  Join --> Cleanup[Retire preview before acceptance]
+```
+
+Only the local three-partition Chrome command can use both processes. Each
+child validates up to eight specs and returns only the exact filenames and
+counts. The parent owns admission, the deadline and cleanup. An incomplete
+receipt, failed test, cancellation or lost preview stops admission and
+requires both children to retire. Direct requests and LIVE proofs retain
+their established execution order. Shared provider state stays inside one lease.
+
 ```mermaid
 flowchart LR
   Before[Combined 340-line browser admission owner] --> Failure[Unknown Code bootstrap]

@@ -1,6 +1,9 @@
 /** Admit and execute exact native Cypress batches with a scoped process environment. */
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { isDeepStrictEqual } from 'node:util';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   partitionCypressProofSpecs,
   validateCypressProofResult,
@@ -123,4 +126,57 @@ export async function runNativeCypressProofPlan(cypress, plan, webDir, signal) {
     evidence.push(await runCypressProof(cypress, options, proof.specs, signal));
   }
   return evidence;
+}
+
+export function isControlledWindowsPlan(args, platform = process.platform) {
+  if (platform !== 'win32' || args.length !== 8) return false;
+  const [browser, name, ...partitions] = args;
+  return (
+    browser === '--browser' &&
+    name === 'chrome' &&
+    [0, 2, 4].every((index) => partitions[index] === '--spec-batch')
+  );
+}
+
+export function controlledEnvironment() {
+  const env = createCypressProcessEnv();
+  const folder = randomUUID();
+  for (const key of Object.keys(evidenceEnv)) env[key] = path.join(env[key], folder);
+  return env;
+}
+
+export function readControlledReceipt(receipts, specs) {
+  if (receipts.length !== 1) throw new Error('Invalid controlled batch evidence');
+  const [receipt] = receipts;
+  if (!Number.isSafeInteger(receipt?.tests) || receipt.tests < specs.length)
+    throw new Error('Invalid controlled batch evidence counts');
+  if (!isDeepStrictEqual(receipt, { specs, tests: receipt.tests, passed: receipt.tests }))
+    throw new Error('Invalid controlled batch evidence identities');
+  return receipt;
+}
+
+async function runControlledChild() {
+  if (!process.send || process.argv.length !== 3) throw new Error('Expected a controlled batch');
+  const specs = validateCypressProofSpecs(process.argv[2].split(','));
+  if (partitionCypressProofSpecs(specs, 'win32').length !== 1)
+    throw new Error('Controlled batch exceeds browser capacity');
+  const project = process.cwd();
+  const require = createRequire(import.meta.url);
+  const cypress = require(require.resolve('cypress', { paths: [project] }));
+  const options = {
+    browser: 'chrome',
+    project,
+    configFile: path.join(project, 'cypress.config.ts'),
+    spec: specs.map((spec) => path.resolve(project, spec)).join(','),
+  };
+  process.send(await runCypressProof(cypress, options, specs));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    await runControlledChild();
+  } catch {
+    console.error('Controlled Chrome batch failed');
+    process.exitCode = 1;
+  }
 }

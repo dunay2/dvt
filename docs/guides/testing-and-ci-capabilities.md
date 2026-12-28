@@ -172,8 +172,8 @@ flowchart LR
   Architecture --> Behavior[Run behavioral suites]
   Behavior --> Validate[Validate all controlled browser batches]
   Validate --> Build[Build and start one preview]
-  Build --> Batches[Run every batch in sequence]
-  Batches --> Cleanup[Close preview and accept evidence]
+  Build --> Batches[Run admitted controlled batches]
+  Batches --> Cleanup[Join processes, close preview and accept evidence]
 ```
 
 `pnpm test:ci-tools` retains one native Node test process, the same selected
@@ -311,9 +311,12 @@ The existing Test Suite workflow partitions both `controlled` and `available`
 browser obligations into six jobs each through `selectWebCypressShard`. The policy
 preserves catalog order and assigns each selected spec exactly once. Planning and
 execution use the same capability and shard selectors. The default local
-`phase=all` gate executes the three controlled partitions sequentially through
-the same selector and native runner, bounding each browser lifetime without local
-concurrency. Explicit `phase=browser` requests retain their selected or unsharded
+`phase=all` gate uses the same selector and native runner for the three controlled
+partitions. Windows runs at most two isolated Chrome batches at once under
+[GH-4579-CONTROLLED-BROWSER-WORKERS](https://github.com/dunay2/dvt/issues/4579).
+Each worker validates its literal batch. The parent accepts the ordered set
+only after all workers and the owned preview have closed.
+Explicit `phase=browser` requests retain their selected or unsharded
 behavior. The selected union stays complete; local available and unavailable
 obligations are unchanged.
 

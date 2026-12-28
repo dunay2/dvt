@@ -315,9 +315,12 @@ deferred JavaScript promise.
 
 On Windows, native Cypress runs up to eight admitted specs per invocation to
 bound memory growth. Each invocation must return fully passing evidence for
-its exact set before the next starts. All batches share the same preview or
-LIVE provider lease and the original deadline. Hosted and manual Docker
-execution keep their existing batch sizes.
+its exact set. The local controlled Chrome command with three explicit
+partitions uses up to two isolated processes against one preview. Each process
+has its own evidence folders. A failure stops new work and the runner waits
+for both processes to retire before closing the preview. The shared deadline
+covers the entire run. LIVE batches execute in order under one provider lease.
+Hosted and manual Docker execution keep their existing batch sizes.
 
 Each completed step reports its identity, elapsed duration, exit/signal and
 outcome. Timeout, cancellation, spawn errors and cleanup failures stop the plan;
