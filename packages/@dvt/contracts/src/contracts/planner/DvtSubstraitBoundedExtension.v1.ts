@@ -1,4 +1,9 @@
-/** Validate each provider extension against its declared capability and upstream gap. */
+/**
+ * Validate each provider extension against its declared capability and upstream gap.
+ * @baseline ADR-0064: Substrait defines the bounded semantic profile.
+ * @decision Bind a provider extension to its signature, upstream gap, execution target and visual exposure.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import {

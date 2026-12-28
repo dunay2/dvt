@@ -1,4 +1,10 @@
-/** Bound and classify native dbt observations before publication and again on read. */
+/**
+ * Bound and classify native dbt observations before publication and again on read.
+ * @baseline ADR-0003: The engine owns execution evidence.
+ * @baseline ADR-0060: Native dbt files own model definitions.
+ * @decision Validate bounded observations for a single attempt and reference them from the terminal event.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 export const DBT_DIAGNOSTIC_KIND = 'dbt-step-diagnostics.v1';

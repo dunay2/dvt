@@ -3,6 +3,7 @@
  * @baseline ADR-0060: native IDs and dependency edges belong to the project manifest.
  * @decision Compute upstream Python causes before command selection hides ephemeral or test parents.
  * @consequence An independent SQL branch remains executable even when it shares an ancestor.
+ * @version 1.0.0
  */
 import type { DbtProjectGraphProjection } from './DbtProjectGraphProjection.v1.js';
 

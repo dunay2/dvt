@@ -1,4 +1,9 @@
-/** Shared file identity and response bounds for native dbt SQL inspection. */
+/**
+ * Shared file identity and response bounds for native dbt SQL inspection.
+ * @baseline ADR-0060: Native dbt files own model definitions.
+ * @decision Share file identity, dependency and SQL bounds between compilation and preview.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { isSha256HexString, SHA256_HEX_STRING_MESSAGE } from '../../utils/contractPrimitives.js';

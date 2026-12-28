@@ -1,4 +1,10 @@
-/** Match the terminal event and native attempt identically on both sides of the Run API. */
+/**
+ * Match the terminal event and native attempt identically on both sides of the Run API.
+ * @baseline ADR-0003: The engine owns execution evidence.
+ * @baseline ADR-0060: Native dbt files own model definitions.
+ * @decision Match terminal events to the native attempt, plan identity and result before exposing evidence.
+ * @version 1.0.0
+ */
 import { StepDiagnosticSchema, type StepDiagnostic } from '../../schema-packs/run-events.js';
 import type { EventEnvelope } from '../engine/RunStateVocabulary.v1.js';
 

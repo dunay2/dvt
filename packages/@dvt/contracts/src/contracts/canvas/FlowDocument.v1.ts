@@ -1,4 +1,9 @@
-/** Validate and address one complete, scoped Flow revision for native Git. */
+/**
+ * Validate and address one complete, scoped Flow revision for native Git.
+ * @baseline ADR-0060: Graph drafts own workspace authoring.
+ * @decision Bind a complete Flow to its workspace scope and the Git path derived from its identity.
+ * @version 1.0.0
+ */
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { z } from 'zod';
 

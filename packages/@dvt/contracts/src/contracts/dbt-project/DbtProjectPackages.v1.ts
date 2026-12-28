@@ -1,4 +1,9 @@
-/** Explicit local package installation and its content-addressed receipt. */
+/**
+ * Explicit local package installation and its content-addressed receipt.
+ * @baseline ADR-0060: Native dbt files own project configuration.
+ * @decision Identify approved local packages by name, version and digest and retain the lock digest.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { isSha256HexString, SHA256_HEX_STRING_MESSAGE } from '../../utils/contractPrimitives.js';
