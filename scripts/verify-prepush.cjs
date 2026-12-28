@@ -99,7 +99,10 @@
       return 0;
     }
     if (!args.dryRun) {
-      await executePlan(plan, { repoRootPath: root });
+      await executePlan(plan, {
+        repoRootPath: root,
+        env: { ...process.env, DVT_WEB_VALIDATION_PROGRESS: args.full ? '0' : '1' },
+      });
       writeStamp(expectedStamp, { repoRootPath: root });
     }
     return 0;

@@ -8,7 +8,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createSha256Hasher, utf8Bytes } = require('@dvt/crypto');
+const { isDeepStrictEqual } = require('node:util');
+const { createSha256Hasher, sha256HexUtf8, utf8Bytes } = require('@dvt/crypto');
 const repoRoot = path.resolve(__dirname, '../..');
 const STAMP_VERSION = 2;
 const STAMP_PURPOSE = 'local-push-readiness';
@@ -145,20 +146,16 @@ function buildPrepushStamp(changedFiles, options = {}) {
 }
 
 function isPrepushStampValid(stamp, expected) {
-  const stateMatches = stamp?.stateFingerprint === expected.stateFingerprint;
-  const validationMatches =
-    stamp?.validationFingerprint &&
-    expected.validationFingerprint &&
-    stamp.validationFingerprint === expected.validationFingerprint;
-
+  if (!stamp) return false;
+  if (!isDeepStrictEqual([stamp.version, stamp.purpose], [STAMP_VERSION, STAMP_PURPOSE]))
+    return false;
+  if (stamp.platform !== expected.platform) return false;
+  if (!validationLevelSatisfies(stamp.validationLevel, expected.validationLevel)) return false;
+  if (!isDeepStrictEqual(stamp.changedFiles, expected.changedFiles)) return false;
+  if (stamp.stateFingerprint === expected.stateFingerprint) return true;
   return (
-    stamp &&
-    stamp.version === STAMP_VERSION &&
-    stamp.purpose === STAMP_PURPOSE &&
-    stamp.platform === expected.platform &&
-    validationLevelSatisfies(stamp.validationLevel, expected.validationLevel) &&
-    (stateMatches || validationMatches) &&
-    JSON.stringify(stamp.changedFiles || []) === JSON.stringify(expected.changedFiles || [])
+    Boolean(stamp.validationFingerprint) &&
+    stamp.validationFingerprint === expected.validationFingerprint
   );
 }
 
@@ -176,9 +173,112 @@ function writePrepushStamp(stamp, options = {}) {
   fs.writeFileSync(stampPath, `${JSON.stringify(stamp, null, 2)}\n`);
 }
 
+// Progress is a completed prefix of one local Web plan, never an acceptance stamp.
+function webProgressIdentity(options) {
+  const { env, plan } = options;
+  const git = (args) => runGitText(args, options).trim();
+  if (git(['status', '--porcelain', '--untracked-files=all'])) return null;
+  const head = git(['rev-parse', '--verify', 'HEAD']);
+  const base = git(['rev-parse', '--verify', 'refs/remotes/origin/main']);
+  // The deadline and the caller's tracing ID belong to this invocation, not the proof.
+  const settings = Object.entries(env)
+    .filter(([key]) => key !== 'DVT_VALIDATION_DEADLINE_MS' && key !== 'CODEX_TOOL_CALL_ID')
+    .sort(([a], [b]) => a.localeCompare(b));
+  const tools = [
+    process.execPath,
+    env.DVT_DBT_BIN,
+    env.DVT_TEMPORAL_TEST_SERVER_PATH,
+    env.CYPRESS_RUN_BINARY,
+    env.CHROME_BIN,
+  ]
+    .filter(Boolean)
+    .map(webToolIdentity);
+  if (tools.includes(null)) return null;
+  return sha256HexUtf8(
+    JSON.stringify([
+      head,
+      base,
+      process.platform,
+      process.arch,
+      process.version,
+      settings,
+      tools,
+      plan,
+    ])
+  );
+}
+
+function webToolIdentity(file) {
+  // Bare executable names belong to the child process's PATH resolution.
+  if (!path.isAbsolute(file)) return null;
+  try {
+    const info = fs.statSync(file);
+    return info.isFile() ? [file, info.size, info.mtimeMs] : null;
+  } catch {
+    return null;
+  }
+}
+
+function readWebProgress(file, identity, plan) {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (data.version !== 1 || data.identity !== identity) return null;
+    if (!Number.isSafeInteger(data.started)) return null;
+    const age = Date.now() - data.started;
+    if (age < 0 || age > 24 * 60 * 60 * 1000) return null;
+    if (!Array.isArray(data.completed)) return null;
+    const prefix = plan.slice(0, data.completed.length);
+    return isDeepStrictEqual(data.completed, prefix) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function openWebValidationProgress(options) {
+  const { env, repoRootPath } = options;
+  const run = (_step, execute) => execute();
+  if (env.DVT_WEB_VALIDATION_PROGRESS !== '1') return run;
+  if ([env.CI, env.GITHUB_ACTIONS, env.DVT_CI].some(Boolean)) return run;
+  const plan = options.plan.map(sha256HexUtf8);
+  const identity = webProgressIdentity(options);
+  if (!identity) return run;
+  const relative = runGitText(['rev-parse', '--git-path', 'dvt-web-progress.json'], options).trim();
+  const file = path.resolve(repoRootPath, relative);
+  const state = readWebProgress(file, identity, plan) ?? {
+    version: 1,
+    identity,
+    started: Date.now(),
+    completed: [],
+  };
+  let index = 0;
+  return (step, execute, label = step) => {
+    const key = sha256HexUtf8(step);
+    if (plan[index] !== key) throw new Error('Web validation plan changed during execution');
+    index += 1;
+    if (index <= state.completed.length) {
+      console.log(`[web:test:changed] resumed ${label}`);
+      return;
+    }
+    execute();
+    state.completed.push(key);
+    writeWebProgress(file, state);
+  };
+}
+
+function writeWebProgress(file, state) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(state), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+
 module.exports = {
   buildPrepushStamp,
   isPrepushStampValid,
+  openWebValidationProgress,
   readPrepushStamp,
   writePrepushStamp,
   validationLevelSatisfies,
