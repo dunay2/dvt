@@ -84,9 +84,8 @@ export function verifyRetainedProjectCodeBrowsing(): void {
   cy.get(`${main} .react-flow__viewport`).should(($viewport) => {
     expect($viewport[0]!.style.transform).to.contain('scale(0.82)');
   });
-  cy.get(
-    `[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"] input[type="search"]`
-  ).type('customers');
+  const search = '[data-slot="canvas-explorer-catalogue-search"]:visible';
+  cy.get(search).should('have.length', 1).type('customers');
   cy.get(`${main} .react-flow__viewport`).then(($viewport) => {
     const viewport = $viewport[0]!;
     const transform = viewport.getAttribute('style');
@@ -105,10 +104,7 @@ export function verifyRetainedProjectCodeBrowsing(): void {
     };
     openFirstFile();
     assertStationary();
-    cy.get(`[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"] input`).should(
-      'have.value',
-      'customers'
-    );
+    cy.get(search).should('have.value', 'customers');
     cy.get(git).click();
     cy.get(code).should('be.visible');
     verifyFileSelection();
