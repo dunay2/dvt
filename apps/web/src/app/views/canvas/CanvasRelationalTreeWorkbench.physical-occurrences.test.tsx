@@ -147,7 +147,9 @@ describe('Explorer physical Input occurrences', () => {
       `[data-slot="canvas-relational-tree-source"][data-node-id="${graph.source.id}"]`
     );
     expect(sourceRow?.getAttribute('draggable')).toBe('true');
-    expect(container.querySelector('[data-slot="canvas-explorer-models"]')).toBeNull();
+    const catalogue = screen.getByRole('region', { name: 'Modelos' });
+    expect(catalogue.getAttribute('data-slot')).toBe('canvas-explorer-models');
+    expect(catalogue.contains(sourceRow)).toBe(false);
     expect(screen.queryByRole('button', { name: 'Añadir modelo' })).toBeNull();
     await dropPhysicalSource(graph.source.id);
     await dropPhysicalSource(graph.source.id);
