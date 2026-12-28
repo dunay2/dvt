@@ -141,6 +141,13 @@ diagnostic: its current empty/all-skipped behavior is not an acceptance receipt.
 The strict repository ruleset and the existing Test Suite fan-in remain enabled;
 they retain every selected browser partition and scenario.
 
+After an interruption, repeat `pnpm verify:prepush -- --base main` on the same
+clean candidate. The Web phase checks the plan and dependencies again, then
+resumes at the first incomplete Vitest command or browser capability. A LIVE
+capability sharing one database runs as a unit. The log identifies each resumed
+command. Progress is local to this worktree for up to 24 hours. A changed
+candidate or execution environment requires new evidence.
+
 Only outer `verify:prepush` writes receipt v2 with
 `purpose: local-push-readiness`, after all selected checks. Inner
 `verify:changed` writes no readiness stamp; a later ADR-0000 failure must leave

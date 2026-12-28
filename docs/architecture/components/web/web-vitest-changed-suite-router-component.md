@@ -1850,6 +1850,14 @@ Acceptance:
 
 ## Local Push Readiness
 
+For [#4585](https://github.com/dunay2/dvt/issues/4585), local promotion
+revalidates the full selection and prerequisites before resuming the ordered
+prefix of completed commands. A Vitest command or a whole browser capability
+is one unit. All LIVE batches sharing a disposable provider stay together.
+An interrupted capability must start with a new provider and run all its specs.
+The Web router delegates progress identity to the local gate. The original
+commands, filters, ordering and strict browser evidence remain authoritative.
+
 The existing router additionally admits `--phase=push-readiness`. It validates
 the complete catalog, consumer paths and retired paths before choosing execution,
 then runs the unchanged Vitest plan and selected declared host-native browser

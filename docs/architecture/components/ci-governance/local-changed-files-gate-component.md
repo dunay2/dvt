@@ -157,6 +157,32 @@ catalogs, router/runtime/toolchain inputs and unknown companions retain the
 existing root vetoes. This boundary adds no fixture dependency resolver, second
 catalog, command alias or receipt policy.
 
+### Resuming interrupted Web validation
+
+[#4585](https://github.com/dunay2/dvt/issues/4585) uses
+`RunChangedSliceVerification` and the existing Web router. A late browser
+failure previously discarded all completed Vitest commands and earlier browser
+capabilities. Local promotion can now resume a clean, identical Git candidate.
+
+```mermaid
+flowchart LR
+  A[Admit complete plan and prepare dependencies] --> B{Same candidate and execution inputs?}
+  B -->|No| C[Run first command]
+  B -->|Yes| D[Resume after completed prefix]
+  C --> E[Record completed command]
+  D --> E
+  E --> F[Finish every selected obligation]
+  F --> G[Outer readiness receipt]
+```
+
+Progress is private to the worktree and expires after 24 hours. A changed
+base, head, platform, execution setting, tool identity, dirty tree, malformed
+record or different plan requires fresh work. The outer gate still runs its
+other checks, including fresh Planning DB validation. A completed command
+requires a successful exit and its owner's cleanup. Failed or interrupted
+commands are retried in full. The outer receipt remains the only acceptance
+record. Hosted checks and standalone test commands always run independently.
+
 Only the outer prepush command writes receipt version 2, with
 `purpose: local-push-readiness`, after every selected outer step succeeds.
 `verify:changed` never writes that receipt. This prevents a later traceability

@@ -7,6 +7,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -34,7 +35,8 @@ import { readWebVitestImpactWitness } from './changed-suite-impact';
 import { describeWebVitestExecutionPartitions } from './vitest-execution-partitions';
 import { resolveWebEvidenceEnvironment } from './web-evidence-environment';
 
-function runCommand(command: string, cwd: string, env = process.env): void {
+function runCommand(input: { command: string; cwd: string; env?: NodeJS.ProcessEnv }): void {
+  const { command, cwd, env = process.env } = input;
   const result = spawnSync(command, {
     cwd,
     shell: true,
@@ -42,9 +44,15 @@ function runCommand(command: string, cwd: string, env = process.env): void {
     env,
   });
 
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+  requireSuccess(result);
+}
+
+function requireSuccess(result: { status: number | null; error?: Error }): void {
+  if (result.error) {
+    console.error(result.error.message);
+    process.exit(1);
   }
+  if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
 function validateVitestFileFilters(filePaths: readonly string[], cwd: string): void {
@@ -66,7 +74,10 @@ function validateVitestFileFilters(filePaths: readonly string[], cwd: string): v
   }
 }
 
-function runVitestFilesCommand(config: string, filePaths: readonly string[], cwd: string): void {
+function runVitestFilesCommand(
+  { config, filePaths }: Extract<WebVitestChangedCommandPlanEntry, { kind: 'vitest-files' }>,
+  cwd: string
+): void {
   const packageDir = dirname(fileURLToPath(import.meta.resolve('vitest/package.json')));
   const entry = resolve(packageDir, 'vitest.mjs');
   const result = spawnSync(process.execPath, [entry, 'run', '--config', config, ...filePaths], {
@@ -75,14 +86,7 @@ function runVitestFilesCommand(config: string, filePaths: readonly string[], cwd
     env: process.env,
   });
 
-  if (result.error) {
-    console.error(result.error.message);
-    process.exit(1);
-  }
-
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
+  requireSuccess(result);
 }
 
 function validateVitestPlanFilters(
@@ -111,8 +115,7 @@ export function resolveRepositoryRoot(scriptPath: string = fileURLToPath(import.
 
 function resolveChangedEvidence(
   args: ReturnType<typeof parseChangedSuiteArgs>,
-  repoRoot: string,
-  webRoot: string
+  { repoRoot, webRoot }: { repoRoot: string; webRoot: string }
 ): Readonly<{ plan: WebVitestChangedSuitePlan; changedFiles: readonly string[] }> {
   const comparison = args.files.length > 0 ? undefined : readGitComparison(repoRoot);
   const changedFiles =
@@ -166,6 +169,64 @@ function validateBrowserEvidence(
   }
 }
 
+type WebExecution = ReturnType<typeof selectChangedWebExecution>;
+
+function runWebCommands(input: {
+  repoRoot: string;
+  webRoot: string;
+  commands: WebExecution;
+  browserEnv: NodeJS.ProcessEnv;
+}): void {
+  const { repoRoot, webRoot, commands, browserEnv } = input;
+  const steps = [
+    ...commands.vitestCommands.map((entry) => ({
+      id: JSON.stringify(entry),
+      label: entry.kind === 'shell' ? entry.command : entry.config,
+      execute: () =>
+        entry.kind === 'shell'
+          ? runCommand({ command: entry.command, cwd: webRoot })
+          : runVitestFilesCommand(entry, webRoot),
+    })),
+    ...commands.browserCommands.map((entry) => ({
+      id: JSON.stringify(entry),
+      label: entry.capability,
+      execute: () =>
+        runCommand({ command: entry.command, cwd: webRoot, env: { ...browserEnv, ...entry.env } }),
+    })),
+  ];
+  const { openWebValidationProgress } = createRequire(import.meta.url)(
+    '../../../scripts/lib/prepush-validation-stamp.cjs'
+  ) as {
+    openWebValidationProgress: (input: {
+      repoRootPath: string;
+      env: NodeJS.ProcessEnv;
+      plan: string[];
+    }) => (step: string, execute: () => void, label: string) => void;
+  };
+  const run = openWebValidationProgress({
+    repoRootPath: repoRoot,
+    env: browserEnv,
+    plan: steps.map((step) => step.id),
+  });
+  for (const step of steps) run(step.id, step.execute, step.label);
+}
+
+function printWebPlan(plan: WebVitestChangedSuitePlan, commands: WebExecution): void {
+  const { vitestCommands, browserCommands } = commands;
+  const vitestPartitions = describeWebVitestExecutionPartitions(plan.commandPlan);
+  process.stdout.write(
+    `${JSON.stringify({ ...plan, vitestCommands, browserCommands, vitestPartitions })}\n`
+  );
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `vitest_required=${vitestCommands.length > 0}\n` +
+        `browser_required=${browserCommands.length > 0}\n` +
+        `provider_required=${browserCommands.some((entry) => entry.capability !== 'controlled')}\n`
+    );
+  }
+}
+
 export function main(argv: readonly string[] = process.argv.slice(2)): void {
   const repoRoot = resolveRepositoryRoot();
   const webRoot = resolve(repoRoot, 'apps/web');
@@ -174,29 +235,11 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
   }
 
   const args = parseChangedSuiteArgs(argv);
-  const { plan, changedFiles } = resolveChangedEvidence(args, repoRoot, webRoot);
+  const { plan, changedFiles } = resolveChangedEvidence(args, { repoRoot, webRoot });
   validateBrowserEvidence(plan, repoRoot);
-  const { vitestCommands, browserCommands } = selectChangedWebExecution({
-    args,
-    plan,
-    changedFiles,
-  });
-
-  if (args.plan) {
-    const vitestPartitions = describeWebVitestExecutionPartitions(plan.commandPlan);
-    process.stdout.write(
-      `${JSON.stringify({ ...plan, vitestCommands, browserCommands, vitestPartitions })}\n`
-    );
-    if (process.env.GITHUB_OUTPUT) {
-      appendFileSync(
-        process.env.GITHUB_OUTPUT,
-        `vitest_required=${vitestCommands.length > 0}\n` +
-          `browser_required=${browserCommands.length > 0}\n` +
-          `provider_required=${browserCommands.some((entry) => entry.capability !== 'controlled')}\n`
-      );
-    }
-    return;
-  }
+  const commands = selectChangedWebExecution({ args, plan, changedFiles });
+  if (args.plan) return printWebPlan(plan, commands);
+  const { vitestCommands, browserCommands } = commands;
 
   validateVitestPlanFilters({ commands: vitestCommands, cwd: webRoot });
 
@@ -207,7 +250,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
     );
   }
 
-  if (vitestCommands.length === 0 && browserCommands.length === 0) {
+  if (vitestCommands.length + browserCommands.length === 0) {
     process.stdout.write('[web:test:changed] no web test obligation selected.\n');
     return;
   }
@@ -215,21 +258,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
   const browserEnv = resolveWebEvidenceEnvironment(browserCommands, process.env);
   process.stdout.write(`[web:test:changed] suites=${plan.suites.join(',')}\n`);
   if (vitestCommands.length > 0 && shouldRunTestDeps(plan.requiresDependencies)) {
-    runCommand('pnpm run test:deps', webRoot);
+    runCommand({ command: 'pnpm run test:deps', cwd: webRoot });
   }
-  for (const entry of vitestCommands) {
-    if (entry.kind === 'shell') {
-      runCommand(entry.command, webRoot);
-    } else {
-      runVitestFilesCommand(entry.config, entry.filePaths, webRoot);
-    }
-  }
-  for (const entry of browserCommands) {
-    runCommand(entry.command, webRoot, {
-      ...browserEnv,
-      ...entry.env,
-    });
-  }
+  runWebCommands({ repoRoot, webRoot, commands, browserEnv });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

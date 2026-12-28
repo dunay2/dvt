@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const {
   buildPrepushStamp,
   isPrepushStampValid,
+  openWebValidationProgress,
   readPrepushStamp,
   validationLevelSatisfies,
 } = require('./prepush-validation-stamp.cjs');
@@ -186,6 +187,69 @@ test('successful inner CLI modes do not write reusable prepush receipts', async 
     );
     assert.equal(readPrepushStamp({ repoRootPath: root }), null);
   }
+});
+
+test('a late web failure resumes the exact successful prefix without publishing readiness', (t) => {
+  const { root, write, commit, head } = prepushRepository(t);
+  const plan = ['unit', 'presentation', 'controlled', 'available', 'unavailable'];
+  const options = { repoRootPath: root, plan, env: { DVT_WEB_VALIDATION_PROGRESS: '1' } };
+  const calls = [];
+  const run = (input, failure) => {
+    const progress = openWebValidationProgress(input);
+    for (const command of input.plan) {
+      progress(command, () => {
+        calls.push(command);
+        if (command === failure) throw new Error('proof failed');
+      });
+    }
+  };
+  assert.throws(() => run(options, 'available'), /proof failed/);
+  assert.deepEqual(calls.splice(0), plan.slice(0, 4));
+  assert.equal(readPrepushStamp(options), null);
+  run(options);
+  assert.deepEqual(calls.splice(0), ['available', 'unavailable']);
+
+  run({ ...options, env: { ...options.env, CI: 'true' } });
+  assert.deepEqual(calls.splice(0), plan);
+  run({ ...options, plan: [...plan].reverse() });
+  assert.deepEqual(calls.splice(0), [...plan].reverse());
+  run({ ...options, env: { ...options.env, NODE_OPTIONS: '--trace-warnings' } });
+  assert.deepEqual(calls.splice(0), plan);
+  write('sample.txt', 'modified\n');
+  run(options);
+  assert.deepEqual(calls.splice(0), plan);
+  commit(head);
+  run(options);
+  assert.deepEqual(calls.splice(0), plan);
+  assert.equal(readPrepushStamp(options), null);
+});
+
+test('expired, truncated and out-of-order web progress cannot skip execution', (t) => {
+  const { root, git } = prepushRepository(t);
+  const file = path.resolve(root, git('rev-parse', '--git-path', 'dvt-web-progress.json'));
+  const options = {
+    repoRootPath: root,
+    env: { DVT_WEB_VALIDATION_PROGRESS: '1' },
+    plan: ['unit', 'controlled'],
+  };
+  const calls = [];
+  const run = () => {
+    const progress = openWebValidationProgress(options);
+    for (const step of options.plan) progress(step, () => calls.push(step));
+    assert.deepEqual(calls.splice(0), options.plan);
+  };
+  run();
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const invalid of [
+    '{',
+    JSON.stringify({ ...state, started: Date.now() - 25 * 60 * 60 * 1000 }),
+    JSON.stringify({ ...state, completed: [...state.completed].reverse() }),
+    JSON.stringify({ ...state, completed: [...state.completed, 'extra'] }),
+  ]) {
+    fs.writeFileSync(file, invalid);
+    run();
+  }
+  assert.equal(readPrepushStamp(options), null);
 });
 
 function prepushRepository(t) {
