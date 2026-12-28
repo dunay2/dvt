@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import type { CanvasInspectorListId } from '../../stores/canvasInteractionStore';
+import { reorderCanvasIds } from '../canvas/reorderCanvasIds';
 
 export function reconcileCanvasInspectorListOrder(
   persistedOrder: unknown,
@@ -15,22 +16,6 @@ export function reconcileCanvasInspectorListOrder(
     return remaining.delete(id);
   });
   return [...retained, ...canonicalIds.filter((id) => remaining.has(id))];
-}
-
-export function reorderCanvasInspectorList(
-  orderedIds: readonly string[],
-  movedId: string,
-  targetId: string,
-  placement: 'before' | 'after'
-): string[] {
-  if (movedId === targetId || !orderedIds.includes(movedId) || !orderedIds.includes(targetId)) {
-    return [...orderedIds];
-  }
-
-  const next = orderedIds.filter((id) => id !== movedId);
-  const targetIndex = next.indexOf(targetId);
-  next.splice(placement === 'after' ? targetIndex + 1 : targetIndex, 0, movedId);
-  return next;
 }
 
 function useOrderWriter(
@@ -77,7 +62,7 @@ export function useCanvasInspectorListOrder(args: {
   const move = useCallback(
     (movedId: string, targetId: string, placement: 'before' | 'after') => {
       if (!canPersist) return;
-      persist(reorderCanvasInspectorList(orderedIds, movedId, targetId, placement));
+      persist(reorderCanvasIds(orderedIds, movedId, targetId, placement));
     },
     [canPersist, orderedIds, persist]
   );
