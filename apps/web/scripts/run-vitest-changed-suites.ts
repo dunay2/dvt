@@ -194,6 +194,11 @@ function runWebCommands(input: {
         runCommand({ command: entry.command, cwd: webRoot, env: { ...browserEnv, ...entry.env } }),
     })),
   ];
+  // Exact standalone plans can run before workspace dependencies are built.
+  if (browserEnv.DVT_WEB_VALIDATION_PROGRESS !== '1') {
+    for (const step of steps) step.execute();
+    return;
+  }
   const { openWebValidationProgress } = createRequire(import.meta.url)(
     '../../../scripts/lib/prepush-validation-stamp.cjs'
   ) as {
