@@ -236,8 +236,8 @@ test('LIVE settings and executable identity govern reuse across retries', (t) =>
     });
     progress('available', () => calls.push('executed'));
   };
-  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '1000' });
-  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '2000' });
+  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '1000', CODEX_TOOL_CALL_ID: 'first' });
+  run({ ...env, DVT_VALIDATION_DEADLINE_MS: '2000', CODEX_TOOL_CALL_ID: 'retry' });
   assert.equal(calls.length, 1);
   run({ ...env, DATABASE_URL: 'postgres://localhost/two' });
   assert.equal(calls.length, 2);

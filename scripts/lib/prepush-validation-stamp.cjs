@@ -180,9 +180,9 @@ function webProgressIdentity(options) {
   if (git(['status', '--porcelain', '--untracked-files=all'])) return null;
   const head = git(['rev-parse', '--verify', 'HEAD']);
   const base = git(['rev-parse', '--verify', 'refs/remotes/origin/main']);
-  // Child processes inherit the environment. Only the current invocation's deadline is transient.
+  // The deadline and the caller's tracing ID belong to this invocation, not the proof.
   const settings = Object.entries(env)
-    .filter(([key]) => key !== 'DVT_VALIDATION_DEADLINE_MS')
+    .filter(([key]) => key !== 'DVT_VALIDATION_DEADLINE_MS' && key !== 'CODEX_TOOL_CALL_ID')
     .sort(([a], [b]) => a.localeCompare(b));
   const tools = [
     process.execPath,
