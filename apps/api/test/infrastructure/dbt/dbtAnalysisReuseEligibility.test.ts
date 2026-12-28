@@ -69,6 +69,30 @@ describe('dbt native analysis reuse eligibility', () => {
     ).resolves.toBe(true);
   });
 
+  it.each(["config(materialized='view')", 'config( materialized = "table" )'])(
+    'admits a standalone literal model declaration %s',
+    async (expression) => {
+      await expect(
+        eligible({
+          'models/orders.sql': `{{ ${expression} }}\nselect * from {{ ref('clients') }}`,
+        })
+      ).resolves.toBe(true);
+    }
+  );
+
+  it.each([
+    ['macros/helper.sql', "{{ config(materialized='view') }}"],
+    ['models/m.sql', "{{ config(materialized=var('kind')) }}"],
+    ['models/m.sql', "{{ config(materialized='incremental') }}"],
+    ['models/m.sql', "{{ config(materialized='view', alias='orders') }}"],
+    ['models/m.sql', "{{ config(materialized='view') | string }}"],
+    ['models/m.sql', "{{ config(materialized='table') }}\n{{ config(materialized='view') }}"],
+    ['models/m.sql', "select '{{ config(materialized='view') }}'"],
+    ['models/m.sql', "{{ config(materialized='view') }}\n{{ invocation_id }}"],
+  ])('bypasses reuse for %s with %s', async (file, sql) => {
+    await expect(eligible({ [file]: sql })).resolves.toBe(false);
+  });
+
   it.each(ESCAPED_YAML_CASES)(
     'bypasses reuse for YAML %s',
     async (_description, relativePath, content) => {
