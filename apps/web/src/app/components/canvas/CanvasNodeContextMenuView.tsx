@@ -1,5 +1,5 @@
 /** Owned concern: render the governed Canvas node operations menu presentation. */
-import { Fragment } from 'react';
+import { Fragment, type RefObject } from 'react';
 import styles from './CanvasNodeContextMenuView.module.css';
 
 import {
@@ -14,11 +14,32 @@ import type {
 } from './canvasNodeContextMenuModel';
 
 export type CanvasNodeContextMenuViewProps = Readonly<{
+  shell?: RefObject<HTMLDivElement>;
   model: CanvasNodeContextMenuModel;
   onAction: (actionId: CanvasNodeContextMenuActionId) => void;
 }>;
 
+function selectAction(
+  { shell, model, onAction }: CanvasNodeContextMenuViewProps,
+  id: CanvasNodeContextMenuActionId
+): void {
+  const graph = shell?.current?.closest('.react-flow');
+  onAction(id);
+  if (id !== 'open-properties' || !graph) return;
+  // The inspector can replace the opener in the same commit that removes the menu.
+  window.requestAnimationFrame(() => {
+    if (graph.ownerDocument.activeElement !== graph.ownerDocument.body) return;
+    const card = Array.from(graph.querySelectorAll<HTMLElement>('.react-flow__node')).find(
+      (node) => node.dataset.id === model.target.nodeId
+    );
+    card
+      ?.querySelector<HTMLElement>('[data-slot="canvas-node-shell"]')
+      ?.focus({ preventScroll: true });
+  });
+}
+
 export function CanvasNodeContextMenuView({
+  shell,
   model,
   onAction,
 }: CanvasNodeContextMenuViewProps): JSX.Element {
@@ -36,7 +57,7 @@ export function CanvasNodeContextMenuView({
               variant={action.destructive ? 'destructive' : undefined}
               disabled={action.disabled}
               title={action.disabledReason}
-              onSelect={() => onAction(action.id)}
+              onSelect={() => selectAction({ shell, model, onAction }, action.id)}
             >
               {action.label}
             </ContextMenuItem>
