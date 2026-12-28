@@ -17,6 +17,32 @@ import {
 
 export function registerBrowserRoutingOwnership(): void {
   describe('browser consumer ownership', () => {
+    it('routes publication, inspector and explorer changes to their actual runtimes', () => {
+      for (const path of [
+        'apps/web/cypress/e2e/canvas/canvas-dvt-flow-publication-live.cy.ts',
+        'apps/web/cypress/e2e/canvas/canvas-dvt-dependent-publication-live.cy.ts',
+        'apps/web/cypress/support/dependentPublicationDraft.ts',
+      ]) {
+        expect(resolveWebVitestChangedSuitePlan([path]).browserCommands).toEqual([liveCommand]);
+      }
+      const inspector = resolveWebVitestChangedSuitePlan([
+        'apps/web/cypress/support/canvasInspectorNavigation.ts',
+      ]);
+      expect(inspector.browserCommands).toMatchObject([
+        {
+          capability: 'controlled',
+          specPaths: ['apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
+        },
+      ]);
+      const explorer = resolveWebVitestChangedSuitePlan([
+        'apps/web/cypress/support/workbenchExplorer.ts',
+      ]);
+      expect(explorer.browserCommands).toMatchObject([
+        { capability: 'controlled', specPaths: WEB_CYPRESS_SPECS.controlled },
+        liveCommand,
+      ]);
+    });
+
     it('routes the real native keyboard support closure through both complete consumer baselines', () => {
       // A shared input adapter omitted from routing made otherwise admitted shell changes fail closed.
       const helperPath = 'apps/web/cypress/support/nativeKeyboard.ts';
@@ -29,6 +55,7 @@ export function registerBrowserRoutingOwnership(): void {
         .map((path) => `apps/web/${path.slice(resolve('.').length + 1).replaceAll('\\', '/')}`)
         .sort();
       const expectedConsumers = [
+        ['controlled', 'apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-join-preview-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-sink-publication-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-happy-path-draggable.cy.ts'],
