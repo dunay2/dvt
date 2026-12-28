@@ -90,7 +90,7 @@ describe('Canvas node contextual operations', () => {
     async ({ close, handoff, focused, replace }) => {
       const onContextMenuAction = vi.fn();
       surface.container.classList.add('react-flow');
-      const renderCard = (key: string) => {
+      const renderCard = (key: string): void => {
         act(() => {
           surface.root.render(
             <div className="react-flow__node" data-id={CONTEXT_MENU_MODEL.target.nodeId}>
