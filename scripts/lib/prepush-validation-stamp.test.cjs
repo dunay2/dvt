@@ -224,6 +224,29 @@ test('a late web failure resumes the exact successful prefix without publishing 
   assert.equal(readPrepushStamp(options), null);
 });
 
+test('a different LIVE database or a PATH executable cannot reuse an earlier proof', (t) => {
+  const { root } = prepushRepository(t);
+  const env = { DVT_WEB_VALIDATION_PROGRESS: '1', DATABASE_URL: 'postgres://localhost/one' };
+  const calls = [];
+  const run = (settings) => {
+    const progress = openWebValidationProgress({
+      repoRootPath: root,
+      env: settings,
+      plan: ['available'],
+    });
+    progress('available', () => calls.push('executed'));
+  };
+  run(env);
+  run(env);
+  assert.equal(calls.length, 1);
+  run({ ...env, DATABASE_URL: 'postgres://localhost/two' });
+  assert.equal(calls.length, 2);
+  const fromPath = { ...env, DVT_DBT_BIN: 'dbt' };
+  run(fromPath);
+  run(fromPath);
+  assert.equal(calls.length, 4);
+});
+
 test('expired, truncated and out-of-order web progress cannot skip execution', (t) => {
   const { root, git } = prepushRepository(t);
   const file = path.resolve(root, git('rev-parse', '--git-path', 'dvt-web-progress.json'));

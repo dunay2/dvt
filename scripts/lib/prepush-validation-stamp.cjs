@@ -182,7 +182,7 @@ function webProgressIdentity(options) {
   const base = git(['rev-parse', '--verify', 'refs/remotes/origin/main']);
   const settings = Object.entries(env)
     .filter(([key]) =>
-      /^(?:DVT_|CYPRESS_|NODE_|VITE_|PG|PATH$|TZ$|GIT_BASE$|GIT_HEAD$)/iu.test(key)
+      /^(?:DVT_|CYPRESS_|NODE_|VITE_|PG|PATH$|TZ$|GIT_BASE$|GIT_HEAD$|DATABASE_URL$)/iu.test(key)
     )
     .filter(([key]) => key !== 'DVT_VALIDATION_DEADLINE_MS')
     .sort(([a], [b]) => a.localeCompare(b));
@@ -194,10 +194,8 @@ function webProgressIdentity(options) {
     env.CHROME_BIN,
   ]
     .filter(Boolean)
-    .map((file) => {
-      const { size, mtimeMs } = fs.statSync(file);
-      return [file, size, mtimeMs];
-    });
+    .map(webToolIdentity);
+  if (tools.includes(null)) return null;
   return sha256HexUtf8(
     JSON.stringify([
       head,
@@ -210,6 +208,17 @@ function webProgressIdentity(options) {
       plan,
     ])
   );
+}
+
+function webToolIdentity(file) {
+  // Bare executable names belong to the child process's PATH resolution.
+  if (!path.isAbsolute(file)) return null;
+  try {
+    const info = fs.statSync(file);
+    return info.isFile() ? [file, info.size, info.mtimeMs] : null;
+  } catch {
+    return null;
+  }
 }
 
 function readWebProgress(file, identity, plan) {
