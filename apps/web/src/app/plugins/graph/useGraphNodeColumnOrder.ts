@@ -1,6 +1,8 @@
 /** Owned concern: stage the visible order of active and inactive graph-node fields. */
 import { useMemo, useState } from 'react';
 
+import { reorderCanvasIds } from '../../components/canvas/reorderCanvasIds';
+
 type OrderableColumn = Readonly<{
   id?: string;
   name: string;
@@ -18,21 +20,6 @@ function columnOrderKey(column: OrderableColumn): string {
 
 function columnCommandId(column: OrderableColumn): string {
   return column.id ?? column.name;
-}
-
-function reorderIds(
-  orderedIds: readonly string[],
-  movedId: string,
-  targetId: string,
-  placement: ActiveColumnPlacement['placement']
-): string[] {
-  if (movedId === targetId || !orderedIds.includes(movedId) || !orderedIds.includes(targetId)) {
-    return [...orderedIds];
-  }
-  const next = orderedIds.filter((id) => id !== movedId);
-  const targetIndex = next.indexOf(targetId);
-  next.splice(placement === 'after' ? targetIndex + 1 : targetIndex, 0, movedId);
-  return next;
 }
 
 function resolveActivePlacement(
@@ -147,7 +134,7 @@ export function useGraphNodeColumnOrder<TColumn extends OrderableColumn>(
       targetId: string,
       placement: ActiveColumnPlacement['placement']
     ): ActiveColumnPlacement | undefined {
-      const next = reorderIds(orderedIds, movedId, targetId, placement);
+      const next = reorderCanvasIds(orderedIds, movedId, targetId, placement);
       setOrder((current) => ({ ...current, orderedIds: next }));
       if (columnsById.get(movedId)?.output === false) return undefined;
       return columnsById.get(targetId)?.output === false
