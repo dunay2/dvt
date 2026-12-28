@@ -183,6 +183,17 @@ export type CameraFrame = Readonly<{
   anchor: Viewport;
 }>;
 
+export function captureCameraFrame(
+  before: CameraFrame | undefined,
+  frame: Omit<CameraFrame, 'anchor'>,
+  saved: Viewport | null,
+  current: Viewport
+): CameraFrame {
+  // Expanding a group can run between onMove and the saved onMoveEnd camera.
+  const unfolding = before?.grouped && !frame.grouped;
+  return { ...frame, anchor: unfolding ? current : (saved ?? before?.anchor ?? current) };
+}
+
 export function frameChanged(before: CameraFrame | undefined, after: CameraFrame) {
   if (!before) return !!after.inspection;
   if (before.inspection !== after.inspection) return true;

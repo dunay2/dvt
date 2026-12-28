@@ -16,6 +16,7 @@ import { WorkbenchDocumentVisibility } from '../../components/workbench/Workbenc
 import {
   CANVAS_FIT_VIEW_OPTIONS,
   type CameraFrame,
+  captureCameraFrame,
   frameChanged,
   cameraForFrame,
   cardResized,
@@ -177,13 +178,12 @@ function useRestoreVisibleCards({
       if (!hasArea(element)) return;
       const previous = lastFrame.current;
       const current = getViewport();
-      const frame: CameraFrame = {
-        width: element.clientWidth,
-        height: element.clientHeight,
-        grouped,
-        inspection: target,
-        anchor: saved ?? previous?.anchor ?? current,
-      };
+      const frame = captureCameraFrame(
+        previous,
+        { width: element.clientWidth, height: element.clientHeight, grouped, inspection: target },
+        saved,
+        current
+      );
       lastFrame.current = frame;
       if (!frameChanged(previous, frame)) return;
       const next = cameraForFrame(
