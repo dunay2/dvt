@@ -28,8 +28,8 @@ function visitInEnglish(path: string): void {
   });
 }
 
-function stubTemplatesRouteBootstrapApis(): void {
-  stubShellBootstrapApis();
+function stubTemplatesRouteBootstrapApis(scopes?: readonly string[]): void {
+  stubShellBootstrapApis({ scopes });
   stubCanvasDraftRead();
   stubE2eJsonApi('GET', '/capabilities', {
     apiVersion: '1.0.0',
@@ -114,7 +114,7 @@ function assertModelSearchContained(): void {
 }
 
 function stubWritableTemplateProject(): { root: string; files: Map<string, FileContent> } {
-  stubTemplatesRouteBootstrapApis();
+  stubTemplatesRouteBootstrapApis(['workspace:files:view', 'workspace:files:save']);
   const { project, file } = contextFixture();
   const root = 'inline_code_demo';
   const config = {
