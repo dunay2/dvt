@@ -177,7 +177,7 @@ export function NodePropertyTabsNavigation({
       className={cn(
         inspectorVisualClasses.contextPanelFlatTabsList,
         detailColumnName != null && 'hidden',
-        surface === 'workbench' && 'shrink-0 flex-nowrap items-start gap-x-2'
+        surface === 'workbench' && 'shrink-0 flex-nowrap items-end gap-x-2'
       )}
     >
       <TabsList
