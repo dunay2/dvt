@@ -82,7 +82,10 @@ function install(expected: 'unapproved' | 'installed' | 'unchanged'): void {
     readLiveWorkspaceFile(root + '/package-lock.yml')
       .its('body')
       .should('have.property', 'contentSha256', receipt.lockSha256);
-    waitForLiveWorkspaceFileContent(root + '/dbt_packages/' + relative, macro);
+    waitForLiveWorkspaceFileContent({
+      path: root + '/dbt_packages/' + relative,
+      expectedContent: macro,
+    });
   });
   cy.get('[data-slot="dbt-project-import-command"]').should('be.disabled');
 }
@@ -148,10 +151,8 @@ describe('approved local dbt packages in a file-backed project', () => {
     build(beforePublication);
     build(checkRows);
     cy.get('@packages.all').should('have.length', 3);
-    waitForLiveWorkspaceFileContent(original, macro);
-    waitForLiveWorkspaceFileContent(
-      root + '/models/package_report.sql',
-      files[root + '/models/package_report.sql']!
-    );
+    waitForLiveWorkspaceFileContent({ path: original, expectedContent: macro });
+    const path = root + '/models/package_report.sql';
+    waitForLiveWorkspaceFileContent({ path, expectedContent: files[path]! });
   });
 });
