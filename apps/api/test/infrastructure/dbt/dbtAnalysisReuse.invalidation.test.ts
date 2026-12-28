@@ -48,6 +48,24 @@ describe('native dbt analysis reuse source, scope and managed-context invalidati
     expect(fixture.run).toHaveBeenCalledTimes(2);
   });
 
+  it('reuses a literal materialization until the model changes', async () => {
+    const analyzer = fixture.analyzer();
+    const model = "{{ config(materialized='view') }}\n" + REUSE_PROJECT_FILES['models/orders.sql'];
+    await fixture.writeSource('models/orders.sql', model);
+    const first = await analyzer.analyze(fixture.input);
+    expect(first.status).toBe('valid');
+    expect(await analyzer.analyze(fixture.input)).toEqual(first);
+    expect(fixture.run).toHaveBeenCalledTimes(1);
+
+    await fixture.writeSource('models/orders.sql', model.replace("'view'", "'table'"));
+    const changed = await analyzer.analyze(fixture.input);
+    expect(changed.status).toBe('valid');
+    expect(changed.projectRevision.contentSetSha256).not.toEqual(
+      first.projectRevision.contentSetSha256
+    );
+    expect(fixture.run).toHaveBeenCalledTimes(2);
+  });
+
   it('invalidates completed evidence when managed profile bytes change', async () => {
     const analyzer = fixture.analyzer();
     await analyzer.analyze(fixture.input);

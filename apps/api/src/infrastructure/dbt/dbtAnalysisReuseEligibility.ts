@@ -7,6 +7,8 @@ import type { ProjectContentRevision } from './dbtProjectContentRevision.js';
 
 const TEMPLATE_MARKER = /\{\{|\}\}|\{%|%\}|\{#|#\}/u;
 const EXPRESSION_PATTERN = /\{\{([\s\S]*?)\}\}/gu;
+const MODEL_MATERIALIZATION =
+  /^[ \t]*\{\{[ \t]*config[ \t]*\([ \t]*materialized[ \t]*=[ \t]*(['"])(?:view|table)\1[ \t]*\)[ \t]*\}\}[ \t]*$/mu;
 
 export async function isDbtAnalysisReuseEligible(
   input: Readonly<{
@@ -15,11 +17,7 @@ export async function isDbtAnalysisReuseEligible(
     profileContents: readonly string[];
   }>
 ): Promise<boolean> {
-  if (
-    input.profileContents.some((content) => content.includes('\\') || TEMPLATE_MARKER.test(content))
-  ) {
-    return false;
-  }
+  if (!input.profileContents.every(isStaticYaml)) return false;
 
   for (const entry of input.contentRevision.entries) {
     const extension = path.posix.extname(entry.path).toLowerCase();
@@ -28,12 +26,25 @@ export async function isDbtAnalysisReuseEligible(
       path.join(input.snapshotDirectory, ...entry.path.split('/')),
       'utf8'
     );
-    if ((extension === '.yml' || extension === '.yaml') && content.includes('\\')) return false;
-    if (extension === '.sql' ? !hasOnlyLiteralReferences(content) : TEMPLATE_MARKER.test(content)) {
-      return false;
-    }
+    if (!isStaticSource(entry.path, extension, content)) return false;
   }
   return true;
+}
+
+function isStaticYaml(content: string): boolean {
+  return !content.includes('\\') && !TEMPLATE_MARKER.test(content);
+}
+
+function isStaticSource(relativePath: string, extension: string, content: string): boolean {
+  if (extension === '.sql') {
+    // Ignore only the first standalone declaration. The full SQL still determines the revision.
+    const sql = relativePath.startsWith('models/')
+      ? content.replace(MODEL_MATERIALIZATION, '')
+      : content;
+    return hasOnlyLiteralReferences(sql);
+  }
+  if (extension === '.yml' || extension === '.yaml') return isStaticYaml(content);
+  return !TEMPLATE_MARKER.test(content);
 }
 
 function hasOnlyLiteralReferences(content: string): boolean {

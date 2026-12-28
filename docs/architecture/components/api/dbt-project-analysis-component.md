@@ -156,7 +156,13 @@ Invalid, unavailable and rejected work releases its pending entry.
 
 Every snapshot file is examined, including ownerless files and project
 dependencies. SQL may contain complete literal `ref` and `source` expressions,
-using the existing semantic-region recognizer. Other files and managed profiles
+using the existing semantic-region recognizer. For [#4581](https://github.com/dunay2/dvt/issues/4581),
+model SQL under `models/` may also declare one standalone literal
+`config(materialized='view')` or `config(materialized='table')`. Both values
+are fixed by the hashed SQL. Changes to the materialization create a new
+revision. Multiple declarations, other arguments, computed values and
+configuration outside the model directory still require native analysis.
+Other files and managed profiles
 must contain no Jinja. Python, blocks, macros, unknown expressions and incomplete
 delimiters bypass reuse while retaining full native analysis support.
 
@@ -165,7 +171,7 @@ check. Therefore `.yml` and `.yaml` files (case-insensitive), including managed
 profiles, bypass reuse whenever they contain a backslash. This deliberately
 conservative rule covers keys and values without adding a YAML parser or claiming
 to validate decoded configuration. Plain YAML remains eligible; escaped YAML
-retains normal native analysis support. SQL keeps the literal-reference policy.
+retains normal native analysis support. SQL uses the bounded expression policy above.
 
 Eligibility is not dependency analysis or SQL validation: the native manifest
 remains authoritative. Volatile Jinja context can alter parse-time attributes;
