@@ -53,7 +53,7 @@ function createFile(root: string, relative: SalesFile, contents: Map<SalesFile, 
         cy.get('button[type="submit"]').click();
       });
       cy.get('[role="dialog"]').should('not.exist');
-      waitForLiveWorkspaceFileContent(path, source);
+      waitForLiveWorkspaceFileContent({ path, expectedContent: source });
     });
 }
 

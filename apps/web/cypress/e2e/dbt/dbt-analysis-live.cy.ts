@@ -116,7 +116,7 @@ describe('dbt analysis files in Code', () => {
     replaceLiveWorkspaceFile(file, second);
     openFile();
     checkSuccess(21);
-    waitForLiveWorkspaceFileContent(file, second);
+    waitForLiveWorkspaceFileContent({ path: file, expectedContent: second });
     checkWarehouse();
     cy.get('@preview.all').should('have.length', 0);
     cy.get('@compile.all').should('have.length', 3);

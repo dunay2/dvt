@@ -261,7 +261,7 @@ describe('Model SQL from Code and the active dbt profile', () => {
     published(false);
     replaceLiveWorkspaceFile(file, model);
     open();
-    waitForLiveWorkspaceFileContent(file, model);
+    waitForLiveWorkspaceFileContent({ path: file, expectedContent: model });
     revisitFailedRun();
     cy.get('@preview.all').should('have.length', 6);
   });

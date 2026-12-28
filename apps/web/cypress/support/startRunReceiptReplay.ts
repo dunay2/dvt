@@ -27,8 +27,12 @@ export function startRunWithLostReceipt(
   selector: string
 ): Cypress.Chainable<string> {
   let admittedRunId: string;
+  let previousIds: string[];
   let originalKey: string | string[] | undefined;
   let originalBody: unknown;
+  readLiveRunIds(scope).then((ids) => {
+    previousIds = ids;
+  });
   cy.intercept({ method: 'POST', url: '**/runs/start', times: 1 }, (request) => {
     originalKey = request.headers['idempotency-key'];
     originalBody = request.body;
@@ -53,7 +57,7 @@ export function startRunWithLostReceipt(
     expect(response?.body).to.include({ runId: admittedRunId, duplicate: true });
   });
   return readLiveRunIds(scope).then((ids) => {
-    expect(ids).to.deep.equal([admittedRunId]);
+    expect(ids).to.deep.equal([...previousIds, admittedRunId].sort());
     return admittedRunId;
   });
 }
