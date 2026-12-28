@@ -37,10 +37,10 @@ function reachesOutput(terminal: Element | null): boolean {
 function relationalAnchorBounds(
   viewport: HTMLDivElement,
   anchor: Element,
-  frame: DOMRect,
+  frame: Bounds,
   manual: boolean
 ): Bounds {
-  const card = anchor.getBoundingClientRect();
+  const card = (anchor.closest('[data-compact-join]') ?? anchor).getBoundingClientRect();
   const id = (anchor as HTMLElement).dataset?.relationId;
   const terminal = viewport.querySelector(outputCardSelector);
   if (anchor === terminal)
@@ -66,7 +66,20 @@ export function revealRelationalAnchor(
   pan: (x: number, y: number) => void,
   manual = false
 ): void {
-  const frame = viewport.getBoundingClientRect();
+  const rect = viewport.getBoundingClientRect();
+  const toolbar = viewport.parentElement?.querySelector(
+    '[data-slot="canvas-relational-tree-zoom-controls"]'
+  );
+  const toolbarTop = toolbar?.getBoundingClientRect().top ?? rect.bottom;
+  const bottom = toolbarTop > rect.top ? Math.min(toolbarTop, rect.bottom) : rect.bottom;
+  const frame: Bounds = {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom,
+    width: rect.width,
+    height: bottom - rect.top,
+  };
   const bounds = relationalAnchorBounds(viewport, anchor, frame, manual);
   if (Math.min(frame.width, frame.height, bounds.width, bounds.height) <= 0) return;
   const x = revealOffset(bounds.left, bounds.right, frame.left, frame.right);

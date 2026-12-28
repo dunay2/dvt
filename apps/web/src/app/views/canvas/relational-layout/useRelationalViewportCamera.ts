@@ -50,6 +50,22 @@ function useSelectedRelationalCardReveal(
   }, [autoFit, latestPan, viewportRef]);
 }
 
+function useCompactJoinReveal(
+  viewportRef: RefObject<HTMLDivElement>,
+  latestPan: MutableRefObject<(x: number, y: number) => void>,
+  selectedStagedOperationId?: string | null
+): void {
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !selectedStagedOperationId) return;
+    const frame = requestAnimationFrame(() => {
+      const card = viewport.querySelector('[data-compact-join][data-selected="true"]');
+      if (card) revealRelationalAnchor(viewport, card, latestPan.current, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [latestPan, selectedStagedOperationId, viewportRef]);
+}
+
 function focusRelationalCard(
   { target, currentTarget: viewport }: FocusEvent<HTMLDivElement>,
   viewportRef: RefObject<HTMLDivElement>,
@@ -88,7 +104,8 @@ function centeredRelationalCamera(
 export function useRelationalViewportCamera(
   viewportRef: RefObject<HTMLDivElement>,
   contentRef: RefObject<HTMLDivElement>,
-  zoom: number
+  zoom: number,
+  selectedStagedOperationId?: string | null
 ) {
   const { autoFit, camera, contentSize } = useRelationalLayout();
   const projectCamera = useCallback(
@@ -139,6 +156,7 @@ export function useRelationalViewportCamera(
     latestPan.current = panBy;
   }, [panBy]);
   useSelectedRelationalCardReveal(viewportRef, latestPan, autoFit);
+  useCompactJoinReveal(viewportRef, latestPan, selectedStagedOperationId);
   const onFocusCapture: FocusEventHandler<HTMLDivElement> = (event) => {
     focusRelationalCard(event, viewportRef, latestPan);
   };

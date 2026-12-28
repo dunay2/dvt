@@ -10,7 +10,10 @@ import {
 import { useRelationalViewportPan } from './relational-layout/useRelationalViewportPan';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 import { useRelationalViewportCamera } from './relational-layout/useRelationalViewportCamera';
-export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
+export function useCanvasRelationalTreeViewport(
+  fitPadding = 32,
+  selectedStagedOperationId?: string | null
+): Readonly<{
   viewportRef: RefObject<HTMLDivElement>;
   contentRef: RefObject<HTMLDivElement>;
   zoom: number;
@@ -28,7 +31,7 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
   const { autoFit, zoom, setZoom, minimumZoom, setMinimumZoom, contentSize, setExtent } =
     useRelationalLayout();
   const { panBy, onFocusCapture, projectPointer, center, centerSelection } =
-    useRelationalViewportCamera(viewportRef, contentRef, zoom);
+    useRelationalViewportCamera(viewportRef, contentRef, zoom, selectedStagedOperationId);
   const pan = useRelationalViewportPan(panBy);
   const setManualZoom = useCallback(
     (value: number) => {
