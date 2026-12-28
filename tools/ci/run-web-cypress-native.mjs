@@ -18,7 +18,10 @@ import {
 } from '../../scripts/live-proof-process.cjs';
 import {
   awaitWithSignal,
+  controlledEnvironment,
   createCypressProcessEnv,
+  isControlledWindowsPlan,
+  readControlledReceipt,
   readNativeCypressProofPlan,
   runNativeCypressProofPlan,
 } from './native-cypress-proof-plan.mjs';
@@ -273,13 +276,61 @@ async function prepareBrowserRun(parsed, deps, webDir, platform) {
   return { cypress, proofPlan };
 }
 
+/** Two independent children consume the admitted plan. Keep the receipt order deterministic. */
+async function runControlledBatches(plan, signal, runBatch) {
+  const cancellation = new AbortController();
+  const shared = AbortSignal.any([signal, cancellation.signal]);
+  const evidence = new Array(plan.length);
+  let next = 0;
+  async function consume() {
+    try {
+      while (next < plan.length) {
+        shared.throwIfAborted();
+        const index = next++;
+        evidence[index] = await runBatch(plan[index].specs, shared);
+      }
+    } catch (error) {
+      cancellation.abort(error);
+      throw error;
+    }
+  }
+  const outcomes = await Promise.allSettled([consume(), consume()]);
+  const failures = new Set(
+    outcomes.filter((entry) => entry.status === 'rejected').map((entry) => entry.reason)
+  );
+  if (failures.size > 1) throw new AggregateError(failures, 'Controlled browser cleanup failed');
+  shared.throwIfAborted();
+  return evidence;
+}
+
+function runControlledBatch(specs, webDir, options, runtime) {
+  const handle = runtime.spawnLiveProofProcess(
+    'native-web-controlled-batch',
+    process.execPath,
+    [path.join(scriptDir, 'native-cypress-proof-plan.mjs'), specs.join(',')],
+    { cwd: webDir, env: controlledEnvironment(), stdio: ['ignore', 'inherit', 'inherit', 'ipc'] },
+    { platform: options.platform }
+  );
+  const receipts = [];
+  handle.child.on('message', (message) => receipts.push(message));
+  return withOwnedProcess(handle, options, runtime, async () => {
+    const exit = await awaitWithSignal(handle.completion, options.signal);
+    if (exit.code !== 0 || exit.signal) throw new Error('Controlled batch failed');
+    return readControlledReceipt(receipts, specs);
+  });
+}
+
 function runInPreview(config, options, runtime) {
   const { preview, previewUrl, cypress, proofPlan, webDir, pnpmCommand, parsed } = config;
   return withOwnedPreview(preview, options, runtime, async (signal) => {
     await awaitWithSignal(runtime.waitForPreview(previewUrl, { signal }), signal);
     signal.throwIfAborted();
     if (proofPlan !== null) {
-      const evidence = await runNativeCypressProofPlan(cypress, proofPlan, webDir, signal);
+      const evidence = isControlledWindowsPlan(parsed.extraArgs, options.platform)
+        ? await runControlledBatches(proofPlan, signal, (specs, childSignal) =>
+            runControlledBatch(specs, webDir, { ...options, signal: childSignal }, runtime)
+          )
+        : await runNativeCypressProofPlan(cypress, proofPlan, webDir, signal);
       return { code: 0, evidence };
     }
     const code = await runOwnedCommand(
