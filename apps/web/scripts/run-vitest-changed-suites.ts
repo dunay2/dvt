@@ -176,6 +176,7 @@ function runWebCommands(input: {
   webRoot: string;
   commands: WebExecution;
   browserEnv: NodeJS.ProcessEnv;
+  resume: boolean;
 }): void {
   const { repoRoot, webRoot, commands, browserEnv } = input;
   const steps = [
@@ -195,7 +196,7 @@ function runWebCommands(input: {
     })),
   ];
   // Exact standalone plans can run before workspace dependencies are built.
-  if (browserEnv.DVT_WEB_VALIDATION_PROGRESS !== '1') {
+  if (!input.resume) {
     for (const step of steps) step.execute();
     return;
   }
@@ -210,7 +211,7 @@ function runWebCommands(input: {
   };
   const run = openWebValidationProgress({
     repoRootPath: repoRoot,
-    env: browserEnv,
+    env: { ...browserEnv, DVT_WEB_VALIDATION_PROGRESS: '1' },
     plan: steps.map((step) => step.id),
   });
   for (const step of steps) run(step.id, step.execute, step.label);
@@ -232,7 +233,7 @@ function printWebPlan(plan: WebVitestChangedSuitePlan, commands: WebExecution): 
   }
 }
 
-export function main(argv: readonly string[] = process.argv.slice(2)): void {
+export function main(argv: readonly string[] = process.argv.slice(2), resume = false): void {
   const repoRoot = resolveRepositoryRoot();
   const webRoot = resolve(repoRoot, 'apps/web');
   if (!existsSync(webRoot)) {
@@ -265,9 +266,12 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
   if (vitestCommands.length > 0 && shouldRunTestDeps(plan.requiresDependencies)) {
     runCommand({ command: 'pnpm run test:deps', cwd: webRoot });
   }
-  runWebCommands({ repoRoot, webRoot, commands, browserEnv });
+  runWebCommands({ repoRoot, webRoot, commands, browserEnv, resume });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  // Only this CLI owns the checkpoint. Child tools can invoke the planner independently.
+  const resume = process.env.DVT_WEB_VALIDATION_PROGRESS === '1';
+  delete process.env.DVT_WEB_VALIDATION_PROGRESS;
+  main(process.argv.slice(2), resume);
 }
