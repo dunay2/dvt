@@ -24,7 +24,8 @@ function clickStartRun(selector: string): void {
 
 export function startRunWithLostReceipt(
   scope: WorkspaceGraphDraftScope,
-  selector: string
+  selector: string,
+  awaitAcceptedPlan?: () => void
 ): Cypress.Chainable<string> {
   let admittedRunId: string;
   let previousIds: string[];
@@ -44,6 +45,8 @@ export function startRunWithLostReceipt(
     });
   }).as('lostRunReceipt');
   clickStartRun(selector);
+  // Code prepares the plan on click. Flow already has a reviewed plan.
+  awaitAcceptedPlan?.();
   cy.wait('@lostRunReceipt', { requestTimeout: 120_000 })
     .its('response.statusCode')
     .should('equal', 502);

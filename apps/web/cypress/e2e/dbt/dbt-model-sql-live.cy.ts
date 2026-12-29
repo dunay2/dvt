@@ -146,14 +146,19 @@ function revisitFailedRun(): void {
 function requestRun(outcome: Attempt): void {
   const selector = '[data-slot="code-execute-model"]';
   if (outcome === 'recover') {
-    startRunWithLostReceipt(resolveLiveWorkspaceSession(), selector).then((id) => {
+    startRunWithLostReceipt(resolveLiveWorkspaceSession(), selector, () => {
+      recordAcceptedRevision(outcome);
+    }).then((id) => {
       cy.get('[data-slot="code-model-commands"] a[href^="/runs/"]').should(
         'have.attr',
         'href',
         '/runs/' + id
       );
     });
-  } else cy.get(selector).should('be.enabled').click();
+    return;
+  }
+  cy.get(selector).should('be.enabled').click();
+  recordAcceptedRevision(outcome);
 }
 
 function recordAcceptedRevision(outcome: Attempt): void {
@@ -195,7 +200,6 @@ function inspectModelRun(path: string, outcome: Attempt): void {
 
 function execute(outcome: Attempt = 'success'): void {
   requestRun(outcome);
-  recordAcceptedRevision(outcome);
   cy.get('[data-slot="code-model-commands"] a[href^="/runs/"]', { timeout: 90_000 }).click();
   cy.location('pathname', { timeout: 30_000 })
     .should('match', /^\/runs\/[^/]+$/u)
