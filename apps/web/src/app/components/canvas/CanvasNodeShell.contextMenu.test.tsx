@@ -82,6 +82,7 @@ describe('Canvas node contextual operations', () => {
     { close: 'Escape', handoff: false, focused: true, replace: false },
     { close: 'Properties', handoff: false, focused: true, replace: false },
     { close: 'Properties', handoff: false, focused: true, replace: false, sourceTitle: true },
+    { close: 'Properties', handoff: false, focused: true, replace: true, sourceTitle: true },
     { close: 'Properties', handoff: true, focused: true, replace: false },
     { close: 'Properties', handoff: false, focused: false, replace: false },
     { close: 'Properties', handoff: false, focused: true, replace: true },
@@ -119,7 +120,13 @@ describe('Canvas node contextual operations', () => {
                 onContextMenuAction={onContextMenuAction}
                 onOpenNode={vi.fn()}
               >
-                {sourceTitle ? <span tabIndex={0}>Source identity</span> : 'Orders model'}
+                {sourceTitle ? (
+                  <span tabIndex={0} data-slot="graph-node-source-identity-trigger">
+                    Source identity
+                  </span>
+                ) : (
+                  'Orders model'
+                )}
               </CanvasNodeShell>
               <input aria-label="Inspector name" />
             </div>
