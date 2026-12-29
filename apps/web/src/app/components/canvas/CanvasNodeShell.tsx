@@ -1,7 +1,7 @@
 /** Owned concern: render the React Flow node shell around a precomputed Canvas node body. */
 import {
   useRef,
-  type RefObject,
+  type MutableRefObject,
   type DragEventHandler,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -48,7 +48,7 @@ type CanvasNodeShellProps = Readonly<{
 
 function handleContextMenu(
   event: ReactMouseEvent<HTMLDivElement>,
-  opener: RefObject<HTMLElement | null>
+  opener: MutableRefObject<HTMLElement | null>
 ): void {
   if (!isCanvasElement(event.target)) return;
   if (event.target.closest('[data-canvas-context-menu-owner="column"]')) {
