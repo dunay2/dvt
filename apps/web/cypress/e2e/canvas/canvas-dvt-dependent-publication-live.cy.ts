@@ -202,7 +202,9 @@ function consolidate(previous: Run): void {
       expect(run.runId).not.to.equal(previous.runId);
       expect(run.sha).not.to.equal(previous.sha);
       cy.get('@admissions.all').should('have.length', 2);
-      readLiveRunIds().should('deep.equal', [previous.runId, run.runId].sort());
+      cy.get<string[]>('@initialRuns').then((initialRuns) => {
+        readLiveRunIds().should('deep.equal', [...initialRuns, previous.runId, run.runId].sort());
+      });
       readOutputs(run);
       reopenPrevious(previous);
     });
@@ -215,6 +217,7 @@ describe('Dependent Flow publication', () => {
     resetE2eApiStubs();
     cy.viewport(1440, 900);
     cy.intercept('POST', '**/runs/start').as('admissions');
+    readLiveRunIds().as('initialRuns', { type: 'static' });
     prepareIslands()
       .then((revision) => start(revision, roots.slice(0, 2)))
       .then(consolidate);
