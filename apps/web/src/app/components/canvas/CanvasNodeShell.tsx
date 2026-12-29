@@ -53,9 +53,11 @@ function handleContextMenu(event: ReactMouseEvent<HTMLDivElement>): void {
     return;
   }
   const shell = event.currentTarget;
-  if (shell.ownerDocument.activeElement === shell.ownerDocument.body) {
-    shell.focus({ preventScroll: true });
-  }
+  const { activeElement, body } = shell.ownerDocument;
+  if (activeElement !== body && activeElement !== shell) return;
+  // The menu restores its opener. A source title is a distinct keyboard target.
+  const opener = event.target.closest<HTMLElement>('[tabindex="0"]');
+  (opener && shell.contains(opener) ? opener : shell).focus({ preventScroll: true });
 }
 
 export function CanvasNodeShell({
