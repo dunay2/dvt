@@ -175,12 +175,16 @@ export class LocalWorkspaceFileRepository
 
     const entries = await readdir(absoluteDirectoryPath, { withFileTypes: true }).catch(() => []);
     const result: WorkspaceFileEntry[] = [];
+    // Keep the project discoverable while retaining directory-first display order.
+    const project = entries.find((entry) => entry.name === 'dbt_project.yml' && entry.isFile());
+    if (project) counter.value += 1;
 
     for (const entry of entries.sort(
       (left, right) =>
         Number(right.isDirectory()) - Number(left.isDirectory()) ||
         left.name.localeCompare(right.name)
     )) {
+      if (entry === project) counter.value -= 1;
       if (counter.value >= this.maxListedFiles || excludedWorkspaceNames.has(entry.name)) {
         continue;
       }
