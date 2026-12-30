@@ -68,7 +68,7 @@ describe('Canvas happy path remains writable after create/save', () => {
     ];
     stubE2eApi('GET', '/workspace/warehouse/connections', () => ({ body: warehouseConnections }));
   });
-  it('keeps Sources below Connections and Models beside Flows with independent searches', () => {
+  it('groups Sources and Models in one searchable catalog with compact rows', () => {
     cy.viewport(900, 850);
     seedCatalogModels(initialDraft);
     visitWorkbenchCanvas('es');
@@ -107,7 +107,7 @@ describe('Canvas happy path remains writable after create/save', () => {
     });
     visitWorkbenchCanvas('en');
     const connectionsPanel =
-      '[data-slot="workbench-explorers"] button[aria-label="Explore connections and sources"]';
+      '[data-slot="workbench-explorers"] button[aria-label="Explore connections"]';
     cy.get(connectionsPanel).should('be.visible');
     cy.get('[data-slot="canvas-explorer-connections"]').should('not.exist');
     cy.get(connectionsPanel).click();

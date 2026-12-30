@@ -281,7 +281,6 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
     previewGraphDraftResolver,
     queries: {
       ...model,
-      canvasTransformProjection,
       previewCanvasTransformRowsUseCase,
       projectCanvasTransformSqlQuery,
       canvasPostgresPlanEvidence,

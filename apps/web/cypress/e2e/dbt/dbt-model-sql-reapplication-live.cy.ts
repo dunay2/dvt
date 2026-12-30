@@ -12,9 +12,14 @@ import type { Interception } from 'cypress/types/net-stubbing';
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { MIXED_MODEL_ID } from '../../support/dbtFileProjection/mixedModelDraft';
 import {
+  generateMixedModel,
   inspectMixedModel,
+  observeMixedModelSql,
+  openMixedModelSql,
   readMixedDraft,
   seedMixedModel,
+  sqlPanel,
+  waitForEditedSqlContext,
 } from '../../support/dbtFileProjection/mixedModelSql';
 import {
   PROJECT_ROOT,
@@ -22,13 +27,6 @@ import {
   visitProjectCanvas,
 } from '../../support/dbtFileProjection/project';
 import { replaceLiveWorkspaceFile } from '../../support/dbtProjectLive';
-import {
-  generateLiveModel,
-  observeLiveModelSql,
-  openLiveJoinSql,
-  sqlPanel,
-  waitForEditedSqlContext,
-} from '../../support/liveModelSql';
 import { assertDraftWrites, assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
@@ -117,7 +115,7 @@ function checkLayout(positions: ReadonlyMap<string, Position>): void {
 }
 
 function reapply(document: Document, positions: ReadonlyMap<string, Position>): void {
-  generateLiveModel().then((result) => {
+  generateMixedModel().then((result) => {
     expect(result.semanticDocument).to.deep.equal(document);
     expect(result.inputAdditions).to.deep.equal([]);
   });
@@ -144,7 +142,7 @@ function changeSelection(sql: string, current: Document, filtered: boolean): voi
     .join(' ');
   const statement = 'SELECT ' + fields.join(', ') + ' FROM (' + join + ') AS q' + where;
   replaceNativeEditorText(buffer, statement);
-  generateLiveModel(statement).then(({ semanticDocument }) => {
+  generateMixedModel(statement).then(({ semanticDocument }) => {
     const proposal = facts(semanticDocument);
     expect(proposal.condition).to.deep.equal(original.condition);
     expect(proposal.ids).to.deep.equal([...original.ids].reverse());
@@ -171,8 +169,8 @@ function reopen(): void {
 
 function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Position>): void {
   const document = readDocument(baseline);
-  observeLiveModelSql('main-canvas', MIXED_MODEL_ID);
-  openLiveJoinSql().then((seed) => {
+  observeMixedModelSql();
+  openMixedModelSql().then((seed) => {
     reapply(document, positions);
     replaceNativeEditorText(buffer, '/* ventas */\n' + seed);
     reapply(document, positions);
@@ -180,10 +178,10 @@ function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Positio
     checkLayout(positions);
     readMixedDraft().its('body.record').should('deep.equal', baseline);
     assertDraftWrites(0);
-    openLiveJoinSql().then((recovered) => {
+    openMixedModelSql().then((recovered) => {
       changeSelection(recovered, document, false);
       changeSelection(recovered, document, true);
-      cy.get<Interception[]>('@compileLiveModel.all').should('have.length', 4);
+      cy.get<Interception[]>('@compileMixedModel.all').should('have.length', 4);
       assertDraftWrites(2, 60_000);
     });
   });

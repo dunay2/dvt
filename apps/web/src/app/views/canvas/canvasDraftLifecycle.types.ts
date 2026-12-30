@@ -1,8 +1,4 @@
 /** Owned concern: declare the lifecycle vocabulary for Canvas draft bootstrapping, persistence, and save-attempt coordination. */
-import type { CanvasExecutionDraftGraph } from './canvasExecutionActions.types';
-import type { ProjectRemoval } from './canvasProjectRemoval';
-import type { FlowRevisionCommand } from './canvasFlowRevisionCommand';
-import type { SelectProjectCanvas } from './canvasProjectCanvasLifecycle';
 import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
@@ -148,12 +144,21 @@ export type CanvasDraftLifecycleDto = {
 export type CanvasDraftLifecycle = {
   draftSaveStatus: DraftSaveStatus;
   invalidateInFlightSaveAttempt: () => void;
-  flushDraftForExecution: () => Promise<CanvasExecutionDraftGraph>;
+  flushDraftForExecution: () => Promise<
+    | {
+        ok: true;
+        canonicalNodes: readonly CanonicalNode[];
+        canonicalEdges: readonly CanonicalEdge[];
+        workspaceNodeIds: readonly string[];
+      }
+    | {
+        ok: false;
+        message: string;
+      }
+  >;
   reloadLatestDraft: () => void;
   handleCreateCanvasDocument: (command: CanvasCreateCanvasDocumentCommand) => Promise<void>;
-  handleSelectCanvasDocument: SelectProjectCanvas<Promise<void>>;
-  projectRemoval?: ProjectRemoval | undefined;
-  flowRevision?: FlowRevisionCommand | undefined;
+  handleSelectCanvasDocument: (canvasId: string, onSelected?: () => void) => Promise<void>;
   canCreateCanvasDocument: boolean;
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;

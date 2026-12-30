@@ -154,7 +154,7 @@ export type RunSnapshot = RunCommonSnapshotFields & {
   }>;
   executor?: RunExecutor;
   materialization?: MaterializationEvidence;
-  publications?: readonly DvtPostgresPublicationEvidence[];
+  publication?: DvtPostgresPublicationEvidence;
   provenance?: RunProvenanceChain;
   planSummary?: RunPlanExecutionSummary;
   diagnostics?: RunDiagnostics;

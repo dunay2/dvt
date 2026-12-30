@@ -134,9 +134,7 @@ describe('Transform card in the production Workbench', () => {
       expect(
         container.querySelectorAll('[data-slot="canvas-relational-pending-edge"]')
       ).toHaveLength(1);
-      expect(
-        inspector.closest('.canvas-operation-workspace [data-slot="canvas-model-inspector-dock"]')
-      ).not.toBeNull();
+      expect(inspector.parentElement?.classList.contains('canvas-operation-workspace')).toBe(true);
       expect(inspector.querySelector('input[type="checkbox"]')).toBeNull();
       const toggle = inspector.querySelector<HTMLButtonElement>(
         '[data-slot="relation-output-toggle"]'

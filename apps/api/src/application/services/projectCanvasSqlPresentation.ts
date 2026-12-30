@@ -7,7 +7,6 @@ import { PostgresPlanComparisonSchema } from '@dvt/contracts';
 import type {
   ConnectionRef,
   TransformSqlPresentation,
-  PostgresTargetPlan,
   WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 import {
@@ -19,10 +18,7 @@ import {
 } from '@dvt/postgres-projection';
 
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
-import type {
-  IPostgresSqlPresentationEvidenceReader,
-  SqlPresentationRelation,
-} from '../ports/postgresSqlPresentationEvidence.js';
+import type { IPostgresSqlPresentationEvidenceReader } from '../ports/postgresSqlPresentationEvidence.js';
 import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport.js';
 
 import { admitPostgresSqlPresentationViews } from './admitPostgresSqlPresentationViews.js';
@@ -44,12 +40,7 @@ type PresentationInput = Readonly<{
   comparePlans?: boolean;
 }>;
 type Evidence = NonNullable<Awaited<ReturnType<IPostgresSqlPresentationEvidenceReader['read']>>>;
-type NativeEvidence = PostgresInspectionBinding & {
-  evidence: Evidence;
-  relations: readonly SqlPresentationRelation[];
-};
-type OpaqueView = Readonly<{ opaqueView: Evidence }>;
-type ViewProjection = Extract<TransformSqlPresentation, { status: 'view_projection' }>;
+type NativeEvidence = PostgresInspectionBinding & { evidence: Evidence };
 type PreparedSql = Readonly<{
   observed: PostgresInspectionBinding;
   steps: PostgresSqlSimplificationResult['steps'];
@@ -72,8 +63,7 @@ export class ProjectCanvasSqlPresentation {
     input: PresentationInput,
     context: AuthorizedExecutionContext
   ): Promise<TransformSqlPresentation> {
-    const prepared = await this.assess(input, context);
-    if ('opaqueView' in prepared) return presentViewColumns(input, prepared.opaqueView);
+    const prepared = await this.prepare(input, context);
     if ('status' in prepared) return prepared;
     return this.preflight(input, prepared);
   }
@@ -82,21 +72,12 @@ export class ProjectCanvasSqlPresentation {
     input: PresentationInput,
     context: AuthorizedExecutionContext
   ): Promise<PreparedSql | Retained> {
-    const prepared = await this.assess(input, context);
-    return 'opaqueView' in prepared ? retained('view_definition_unsupported') : prepared;
-  }
-
-  private async assess(
-    input: PresentationInput,
-    context: AuthorizedExecutionContext
-  ): Promise<PreparedSql | Retained | OpaqueView> {
     if (!(await this.canReadEvidence(input.scope, context)))
       return retained('metadata_permission_denied');
     const observed = await this.readEvidence(input);
     if ('code' in observed) return retained(observed.code);
-    const admission = await admitPostgresSqlPresentationViews(observed.evidence);
-    if (admission === 'invalid') return retained('view_definition_unsupported');
-    if (admission === 'opaque') return selectOpaqueView(observed);
+    if (!(await admitPostgresSqlPresentationViews(observed.evidence)))
+      return retained('unsupported_shape');
     const result = rewrite(input, observed.evidence);
     if ('status' in result) return result;
     const readable = result.steps.length ? await renderPostgresAst(result.ast) : undefined;
@@ -111,7 +92,7 @@ export class ProjectCanvasSqlPresentation {
     input: PresentationInput,
     { observed, steps, readable }: PreparedSql
   ): Promise<TransformSqlPresentation> {
-    const comparison = planComparison(input, observed, readable);
+    const comparison = input.comparePlans && readable ? { ...observed, sql: readable } : undefined;
     const validation = await this.deps.validator.execute({
       ...(comparison ? { comparison } : {}),
       scope: input.scope,
@@ -122,7 +103,16 @@ export class ProjectCanvasSqlPresentation {
     if (readable === undefined) return { status: 'unchanged', sql: input.sql, steps: [] };
     const rewritten = { status: 'rewritten' as const, sql: readable, steps: [...steps] };
     if (!comparison) return rewritten;
-    return attachObservedComparison(input, rewritten, validation.observation);
+    const observation = validation.observation;
+    if (!observation?.readable) return retained('native_validation_failed');
+    return {
+      ...rewritten,
+      comparison: PostgresPlanComparisonSchema.parse({
+        ...observation,
+        scope: input.scope,
+        connectionRef: input.connectionRef,
+      }),
+    };
   }
 
   async canReadEvidence(
@@ -142,58 +132,19 @@ export class ProjectCanvasSqlPresentation {
     );
     if (!binding) return { code: 'metadata_unavailable' };
     const evidence = await this.deps.reader.read({ ...binding, relations });
-    return evidence === null
-      ? { code: 'metadata_unavailable' }
-      : { evidence, relations, ...binding };
+    return evidence === null ? { code: 'metadata_unavailable' } : { evidence, ...binding };
   }
-}
-
-function selectOpaqueView({ evidence, relations }: NativeEvidence): OpaqueView | Retained {
-  const [source] = relations;
-  const matches = evidence.viewDefinitions?.some(
-    (view) => view.schema === source?.schema && view.table === source.table
-  );
-  return relations.length === 1 && matches
-    ? { opaqueView: evidence }
-    : retained('view_definition_unsupported');
-}
-
-function isFusion(
-  step: PostgresSqlSimplificationResult['steps'][number]
-): step is ViewProjection['steps'][number] {
-  return step.rule === 'SQLREAD1.PROJECTION_FUSION';
-}
-
-/** A display proof never enters preflight or becomes a variant for an EXPLAIN request. */
-async function presentViewColumns(
-  input: PresentationInput,
-  evidence: Evidence
-): Promise<ViewProjection | Retained> {
-  const blocked = retained('view_definition_unsupported');
-  if (!input.generatedFromSubstrait || input.comparePlans) return blocked;
-  const result = rewrite(input, evidence, 'view_projection');
-  if ('status' in result || !result.steps.every(isFusion)) return blocked;
-  const sql = result.steps.length ? await renderPostgresAst(result.ast) : input.sql;
-  return { status: 'view_projection', sql, steps: [...result.steps] };
-}
-
-function planComparison(
-  input: PresentationInput,
-  binding: PreparedSql['observed'],
-  readable: string | undefined
-) {
-  return input.comparePlans && readable ? { ...binding, sql: readable } : undefined;
 }
 
 function rewrite(
   input: PresentationInput,
-  evidence: Evidence,
-  profile: 'standard' | 'view_projection' = 'standard'
+  evidence: Evidence
 ): PostgresSqlSimplificationResult | Retained {
+  const simplify = input.generatedFromSubstrait
+    ? simplifyGeneratedPostgresSqlAst
+    : simplifyPostgresSqlAst;
   try {
-    const result = input.generatedFromSubstrait
-      ? simplifyGeneratedPostgresSqlAst(input.ast, evidence, profile)
-      : simplifyPostgresSqlAst(input.ast, evidence);
+    const result = simplify(input.ast, evidence);
     return result.retained === undefined
       ? result
       : retained(result.retained.code, result.retained.path);
@@ -205,20 +156,4 @@ function rewrite(
 
 function retained(code: string, path = '$'): Retained {
   return { status: 'retained', diagnostic: { code, path } };
-}
-
-function attachObservedComparison(
-  input: PresentationInput,
-  rewritten: Extract<TransformSqlPresentation, { status: 'rewritten' }>,
-  observation: PostgresTargetPlan | undefined
-): TransformSqlPresentation {
-  if (!observation?.readable) return retained('native_validation_failed');
-  return {
-    ...rewritten,
-    comparison: PostgresPlanComparisonSchema.parse({
-      ...observation,
-      scope: input.scope,
-      connectionRef: input.connectionRef,
-    }),
-  };
 }

@@ -182,29 +182,27 @@ reset, second selection store, renamed section ID, or SQL controller change is
 needed. Handler, read-model, Panel request-identity, architecture, and native
 ready-Canvas tests cover these boundaries.
 
-| Module                                      | One reason to change                               |
-| ------------------------------------------- | -------------------------------------------------- |
-| `canvasInspectorAuthoringModel.ts`          | Inspector draft projection and validation          |
-| `canvasDvtAuthoringModel.ts`                | dispatch authoring by DVT node kind                |
-| `canvasDvtSourceAuthoring.ts`               | source identity and connection authority           |
-| `canvasDvtSourceSemanticAuthoring.ts`       | stable Source relation normalization               |
-| `canvasDvtTransformAuthoring.ts`            | canonical Transform shape decode/encode            |
-| `canvasDvtSinkAuthoring.ts`                 | sink materialization and write policy              |
-| `canvasDvtTransformAuthoringAuthority.ts`   | strict authority envelope                          |
-| `canvasColumnMappingModel.ts`               | typed mapping contracts and node-column reads      |
-| `canvasColumnProjectionAuthority.ts`        | resolve editable projection for Canvas nodes       |
-| `canvasDvtSubstraitProjectionInspection.ts` | map shared schema facts to the editable shape      |
-| `canvasDvtSubstraitProjectionEdit.ts`       | apply a function to one output and its bindings    |
-| `canvasDvtSubstraitProjectionOrder.ts`      | reorder emitted FieldIds and names together        |
-| `canvasDvtSubstraitProjection.ts`           | resolve source and model occurrences in Canvas     |
-| `canvasColumnMappingAuthoring.ts`           | one field mapping or removal                       |
-| `canvasColumnAutomap.ts`                    | deterministic compatible automapping               |
-| `canvasColumnOutputAuthoring.ts`            | output inclusion and order                         |
-| `canvasColumnLineageProjection.ts`          | field-handle and lineage read model                |
-| `canvasSelectedRelationFilter.ts`           | revisioned Transform FilterRel mutation            |
-| `canvasFilterCapabilities.ts`               | typed comparison admission for reading and editing |
-| `canvasFilterOperand.ts`                    | lossless literal and widening-cast thresholds      |
-| `DvtAuthoringFields.tsx`                    | route DVT authoring to focused views               |
+| Module                                      | One reason to change                            |
+| ------------------------------------------- | ----------------------------------------------- |
+| `canvasInspectorAuthoringModel.ts`          | Inspector draft projection and validation       |
+| `canvasDvtAuthoringModel.ts`                | dispatch authoring by DVT node kind             |
+| `canvasDvtSourceAuthoring.ts`               | source identity and connection authority        |
+| `canvasDvtSourceSemanticAuthoring.ts`       | stable Source relation normalization            |
+| `canvasDvtTransformAuthoring.ts`            | canonical Transform shape decode/encode         |
+| `canvasDvtSinkAuthoring.ts`                 | sink materialization and write policy           |
+| `canvasDvtTransformAuthoringAuthority.ts`   | strict authority envelope                       |
+| `canvasColumnMappingModel.ts`               | typed mapping contracts and node-column reads   |
+| `canvasColumnProjectionAuthority.ts`        | resolve editable projection for Canvas nodes    |
+| `canvasDvtSubstraitProjectionInspection.ts` | map shared schema facts to the editable shape   |
+| `canvasDvtSubstraitProjectionEdit.ts`       | apply a function to one output and its bindings |
+| `canvasDvtSubstraitProjectionOrder.ts`      | reorder emitted FieldIds and names together     |
+| `canvasDvtSubstraitProjection.ts`           | resolve source and model occurrences in Canvas  |
+| `canvasColumnMappingAuthoring.ts`           | one field mapping or removal                    |
+| `canvasColumnAutomap.ts`                    | deterministic compatible automapping            |
+| `canvasColumnOutputAuthoring.ts`            | output inclusion and order                      |
+| `canvasColumnLineageProjection.ts`          | field-handle and lineage read model             |
+| `canvasDvtSubstraitFilter.ts`               | strict Transform FilterRel mutation             |
+| `DvtAuthoringFields.tsx`                    | route DVT authoring to focused views            |
 
 ## Flow
 
@@ -229,140 +227,6 @@ flowchart LR
   Semantic --> Card[Transform card and field projection]
   Semantic --> Preview[Derived Preview / SQL]
 ```
-
-### Typed comparison input
-
-Keep the localized **Value** label independent of the comparison field.
-Present the selected field's type beside it as a description of its input.
-The association belongs to the mounted form. Replacing the field updates
-the description without changing the accessible name or rebinding another
-open form. Use the same input when inserting and editing a filter.
-See [filter value accessibility](https://github.com/dunay2/dvt/issues/3263#issuecomment-7947683415).
-
-### Grouping and measure selection
-
-A single grouping set with one or more distinct direct input keys and one
-reproducible COUNT(*) or SUM is editable. The form addresses the keys in
-expression order and the measure after the last key. The output mapping
-identifies the visible measure. Accepting an edit preserves the grouping
-references, output identities and unaffected consumers. A missing key,
-duplicate key or changed key count aborts the edit. The inspector explains
-the restriction for other shapes and leaves the expressions inspectable.
-
-Changing from COUNT(_) to SUM requires an explicit measure. Show the input
-type and explain which operands have no PostgreSQL SUM binding. Do not select
-the first numeric field. If no operand qualifies, keep COUNT(_) available
-and explain why SUM is disabled. See [QA09](https://github.com/dunay2/dvt/issues/4135#issuecomment-7931933071).
-
-### Ranking windows
-
-A Project with a single admitted ROW_NUMBER, RANK or DENSE_RANK over
-direct keys is a Window in the graph and in the inspector. Inspect the
-catalogue identity and actual frame before offering edits. Both the
-Properties and Output actions open one typed form for the selected relation.
-Keep the function, ordering, null placement and partition bindings on reopen.
-The generic formula action cannot represent a window. An unsupported shape
-keeps its expression and a visible restriction. The command independently
-checks the same window and input bindings before accepting any changes.
-
-### Selection of the model output
-
-The output card inspects the final relation. It selects the root of
-`ProjectCanvasRelationalTree` through the same relation selection as an
-operation card. The inspector owns the visible section. It cannot change
-the identity used by Data independently. A disconnected or unapplied
-output offers no executable sample from an earlier selection.
-
-`PreviewCanvasTransformRows` runs only on an explicit request. When an
-operation and its output share the same root identity, switching between
-them preserves the sample. Moving from an internal relation to the output
-withdraws the previous result, including refresh and in-flight responses.
-Returning to an operation restores the operation inspector and does not
-reuse the previous result. Preserve the edit decision for pending changes.
-See [QA10 output selection](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
-
-### Inputs in the model inspector
-
-The project Explorer lists Flows, sources and models. Flow rows expose
-[project saves and Git history](../code-workbench-workspace-files-component.md#native-flow-model-and-project-versions-4378-4507).
-The filter belongs to the project. The right side of the model workbench
-contains the single Model inputs disclosure, a local filter and the
-inspector for the active selection. Entering a model exposes its inputs.
-The model background and the model title return to the model inspector.
-Opening the green card continues to select the final relation. Editing,
-connection gestures, menus and background panning take precedence over a
-background click. Selecting an operation still exposes that operation.
-
-ProjectCanvasRelationalTree supplies one row per producer. Its badge counts
-distinct relation identities, including pending occurrences exactly once.
-A producer that is available but has not been placed starts at zero.
-Selecting an existing input inspects it. An explicit add or a drag requests
-a fresh occurrence through ConfigureCanvasDvtNode in the existing editing
-session. Pending form guards, permission checks, Apply and Cancel remain
-authoritative. No layout or catalogue gesture writes the graph. Filtering
-and collapsing either side leave the other side and the selection intact.
-See the [QA10 model inspector](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
-
-### Short inspector frames
-
-InspectCanvasNode keeps the same mounted header actions, primary tabs,
-labelled output selector and editor as the inspector changes size. The
-available panel dimensions govern compact spacing. At 640 × 450 with
-the Explorer visible, the Code viewer retains at least 80 px of usable
-height and displays the start of the actual document. At desktop sizes
-from 1,024 × 720 the minimum is 160 px. Neither size permits horizontal
-clipping of the panel controls.
-
-### Inspecting model values and their origins
-
-The **Output** tab owns one list of published fields for the current model
-revision. It exposes a sample action and field lineage in inspection mode.
-The **SQL** tab retains ProjectCanvasTransformSql for that same applied
-model. A free worksheet remains an independent document.
-
-PreviewCanvasTransformRows belongs to the current operation selection,
-including the root when the model or its output is selected. The inspector
-and the Data drawer share one request, result and refresh action. Asking
-for rows in the inspector keeps the drawer in its current state. Opening
-an existing result, changing tabs and inspecting a field do not issue a
-query. A saved Read used as the model root requests its **model output**.
-A source card retains its distinct source preview. Unapplied changes,
-blocked inputs and missing authority prevent a model preview. Navigating
-to another relation, document, revision or binding withdraws the previous
-result from both surfaces, including late completions.
-
-ProjectCanvasRelationalTree and InspectCanvasNode consume the output slot
-schema from the current analysis session. Use the field dependency IDs
-from Substrait analysis to identify the participating Read occurrences in
-the displayed tree. Include the producer and column name. Repeated inputs
-remain distinct even when their labels coincide. A field without value
-dependencies and an unresolved dependency have different explanations.
-Never infer dependencies from matching names, the SQL text or JOIN row
-conditions. Mark the matching inputs while inspecting the field. Following
-an origin uses the existing relation selection and camera. No highlighting
-or sampling gesture edits the plan.
-
-### Placement when changing a connection
-
-The presentation owns the model camera and card coordinates. Removing an
-edge preserves the positions of all surviving identities, including the
-output. Reconnecting uses those positions until an explicit rearrangement.
-When adding an input or operation, place only the new card at the closest
-free edge of an occupied rectangle if the requested point is already taken.
-Keep exact pointer coordinates for non-overlapping cards, including drops
-inside the automatic layout margin. Retain existing measurements and anchors.
-Dragging an existing card remains
-a deliberate manual positioning gesture. Keyboard deletion targets the
-focused edge even while its insertion button is visible.
-When an inspector narrows the viewport, reveal the selected card, its
-insertion point and the adjacent output together when they fit. Respect
-the user's zoom. A reduced space still needs an accessible control to
-insert an operation. In a manually panned view leave the camera still while
-the selected card, link and terminal action remain reachable. From a card,
-End brings keyboard focus to the model output and Home returns focus to the
-first visible tree item in document order. Selection and sampling still
-require an explicit action. Neither layout nor focus changes may write a new
-semantic graph. See [QA10 geometry](https://github.com/dunay2/dvt/issues/3269#issuecomment-7935091291).
 
 ## Negative Behavior
 
@@ -389,8 +253,7 @@ The command rejects or fails closed for:
 - `canvasSelectedRelationDerivedOutput.test.ts`
 - `canvasAlgebraicComposition.test.ts`
 - `canvasDvtSubstraitPilot.test.ts`
-- `canvasFilterOperand.test.ts`
-- `canvasSelectedRelationFilter.test.ts`
+- `canvasDvtSubstraitFilter.test.ts`
 - `DvtAuthoringFields.test.tsx`
 - `canvas-source-filter-authoring.cy.ts` (Source/Transform ownership boundary)
 - `dvt-transform-authoring-authority.contract.test.ts`

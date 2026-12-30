@@ -6,7 +6,6 @@ import { equals } from '@bufbuild/protobuf';
 import { pgString, type PostgresAstNode } from '../postgresAst.js';
 import { decimalSumScale } from '../postgresDecimal.js';
 import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
-import { pgI32Literal } from '../postgresPredicateAst.js';
 import { pgRowsFrame } from '../postgresWindowFrame.js';
 import { lagResultType } from '../postgresWindowTypes.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
@@ -16,7 +15,6 @@ import {
   movingCountProfile,
   movingDecimalSumProfile,
 } from '../substrait-profile/movingAggregates.js';
-import { acceptsAverageInput, roundedAverageProfile } from '../substrait-profile/roundedAverage.js';
 import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
 import { readRowsFrame } from '../substrait-profile/windowFrame.js';
 
@@ -38,11 +36,6 @@ function assertLagOutput(fn: Expression_WindowFunction, operand: Type): void {
 }
 
 function windowCallAst(profile: FunctionProfile, args: readonly WindowOperand[]): PostgresAstNode {
-  if (profile === roundedAverageProfile) {
-    if (!acceptsAverageInput(args[0]!.type))
-      return unsupported('Expected bigint for a rounded window average.');
-    return { funcname: [pgString('avg')], args: [args[0]!.ast] };
-  }
   if (profile === movingCountProfile) return { funcname: [pgString('count')], agg_star: true };
   if (profile === movingDecimalSumProfile) {
     return { funcname: [pgString('sum')], args: [args[0]!.ast] };
@@ -63,7 +56,7 @@ export function lowerWindow(
   const profile = inspectFunctionProfile(scope.plan, fn);
   if (!profile.ok) return unsupported('Window invocation is outside the admitted profile.');
   if (profile.value === lagProfile) assertLagOutput(fn, inputs[0]!.type);
-  const firstPartition = fn.arguments.filter((a) => a.argType.case === 'value').length;
+  const firstPartition = fn.arguments.length;
   const firstSort = firstPartition + fn.partitions.length;
   const args = inputs.slice(0, firstPartition);
   const call = windowCallAst(profile.value, args);
@@ -84,24 +77,17 @@ export function lowerWindow(
   };
   return {
     type: fn.outputType!,
-    ast: guardWindowResult(ast, profile.value, args, scope.purpose, fn.outputType!),
+    ast: guardWindowSumResult(ast, profile.value, args, scope.purpose, fn.outputType!),
   };
 }
 
-function guardWindowResult(
+function guardWindowSumResult(
   ast: PostgresAstNode,
   profile: FunctionProfile,
   args: readonly WindowOperand[],
   purpose: ExpressionScope['purpose'],
   result: Type
 ): PostgresAstNode {
-  if (profile === roundedAverageProfile) {
-    const scale = decimalSumScale(result) ?? unsupported('Missing average precision.');
-    const rounded = {
-      FuncCall: { funcname: [pgString('round')], args: [ast, pgI32Literal(scale)] },
-    };
-    return purpose === 'editable' ? rounded : checkedPostgresDecimal38(rounded, scale);
-  }
   if (profile !== movingDecimalSumProfile) return ast;
   const scale = decimalSumScale(args[0]!.type);
   if (scale === undefined || scale !== decimalSumScale(result))

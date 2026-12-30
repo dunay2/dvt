@@ -50,7 +50,6 @@ it.each([
     act(() =>
       root.render(
         <CanvasOperationPreviewProvider
-          selection={{ node, modelName: 'Model', ordinal: 1, select: vi.fn() }}
           ports={{
             canvasId: 'canvas',
             query: { previewTransformRows },

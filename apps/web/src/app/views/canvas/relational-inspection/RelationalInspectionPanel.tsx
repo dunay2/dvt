@@ -7,7 +7,6 @@ import { CanvasRelationalCrossNotice } from '../CanvasRelationalCrossNotice';
 import type { RelationalInspection } from './inspectionModel';
 import { CanvasRelationFields } from '../CanvasRelationFields';
 import type { ReactNode } from 'react';
-import { useInspectedOperator } from '../useSelectedRelationTool';
 import { JoinConditionSummary } from './JoinConditionSummary';
 
 type InspectionContentProps = Readonly<{
@@ -45,12 +44,6 @@ function InspectionContent({
   }
 }
 
-function inspectionOutput(inspection: RelationalInspection, sourceOutput: ReactNode): ReactNode {
-  if (inspection.relationId == null || inspection.kind === 'unsupported') return null;
-  if (inspection.kind === 'source') return sourceOutput;
-  return <CanvasRelationFields relationId={inspection.relationId} />;
-}
-
 export function RelationalInspectionPanel({
   inspection,
   onClose,
@@ -69,9 +62,14 @@ export function RelationalInspectionPanel({
   branches?: ReactNode;
   sqlOutput?: ReactNode;
 }>): JSX.Element | null {
-  const tool = useInspectedOperator(inspection);
   if (inspection == null) return null;
-  const output = inspectionOutput(inspection, sourceOutput);
+  const output =
+    inspection.relationId == null || inspection.kind === 'unsupported' ? null : inspection.kind ===
+      'source' ? (
+      (sourceOutput ?? null)
+    ) : (
+      <CanvasRelationFields relationId={inspection.relationId} />
+    );
   return (
     <CanvasRelationalTreeEditorFrame
       operation={inspection.operation}
@@ -79,8 +77,7 @@ export function RelationalInspectionPanel({
       relationId={inspection.relationId}
       hasExpression={inspection.kind === 'expressions' || inspection.kind === 'join'}
       readOnly
-      restriction={tool?.restriction}
-      onEdit={inspection.kind === 'unsupported' || tool?.enabled === false ? undefined : onEdit}
+      onEdit={inspection.kind === 'unsupported' ? undefined : onEdit}
       onClose={onClose}
       output={output}
       sqlOutput={sqlOutput}

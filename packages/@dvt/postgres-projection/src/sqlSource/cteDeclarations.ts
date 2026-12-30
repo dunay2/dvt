@@ -1,25 +1,18 @@
 import type { PostgresAstNode } from '../postgresAst.js';
 
 import { sourceError, sqlList, sqlObject } from './context.js';
-import { sqlIdentifier } from './references.js';
 
-export type CteDeclaration = Readonly<{
-  name: string;
-  query: PostgresAstNode;
-  columns: readonly string[];
-}>;
-const declarationKeys = new Set([
-  'aliascolnames',
-  'ctename',
-  'ctematerialized',
-  'ctequery',
-  'location',
-]);
+type CteDeclaration = Readonly<{ name: string; query: PostgresAstNode }>;
+const declarationKeys = new Set(['ctename', 'ctematerialized', 'ctequery', 'location']);
 
 function readDeclaration(item: unknown): CteDeclaration {
   const cte = sqlObject(sqlObject(item)['CommonTableExpr']);
   if (Object.keys(cte).some((key) => !declarationKeys.has(key)))
-    sourceError('unsupported_sql', 'Extended CTE clauses are outside the source profile.', cte);
+    sourceError(
+      'unsupported_sql',
+      'CTE column lists and extended clauses are outside the source profile.',
+      cte
+    );
   if (cte['ctematerialized'] !== 'CTEMaterializeDefault')
     sourceError(
       'unsupported_sql',
@@ -32,10 +25,7 @@ function readDeclaration(item: unknown): CteDeclaration {
   const query = sqlObject(cte['ctequery']);
   if (query['SelectStmt'] == null)
     return sourceError('unsupported_sql', 'Model CTEs require a read-only SELECT.', cte);
-  const columns = sqlList(cte['aliascolnames']).map(sqlIdentifier);
-  if (new Set(columns).size !== columns.length)
-    return sourceError('ambiguous_reference', 'CTE column names must be unique.', cte);
-  return { name, query, columns };
+  return { name, query };
 }
 
 export function readCteDeclarations(clause: PostgresAstNode): readonly CteDeclaration[] {

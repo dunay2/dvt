@@ -6,7 +6,18 @@ import { Button } from '../../components/ui/button';
 import { worksheetCanvasModelMessages } from './worksheetCanvasModelMessages';
 import styles from './SqlWorksheetConversion.module.css';
 
-import { worksheetFlowHref } from '../canvas/worksheetFlowDestination';
+function modelDestination(proposal: ValidWorksheetCanvasModelProposal): string {
+  const { scope } = proposal;
+  const params = new URLSearchParams({
+    fromWorksheet: '1',
+    model: proposal.modelId,
+    canvasId: proposal.canvasId,
+    tenant: scope.tenantId,
+    project: scope.projectId,
+    environment: scope.environmentId,
+  });
+  return '/canvas?' + params.toString();
+}
 
 export function WorksheetCanvasModelSaved({
   proposal,
@@ -27,11 +38,7 @@ export function WorksheetCanvasModelSaved({
       </p>
       <div className={styles.receiptActions}>
         <Button size="sm" asChild>
-          <Link
-            ref={openButton}
-            to={worksheetFlowHref(proposal.scope, proposal.canvasId, proposal.modelId)}
-            onClick={onKeepSql}
-          >
+          <Link ref={openButton} to={modelDestination(proposal)} onClick={onKeepSql}>
             {copy.openModel}
           </Link>
         </Button>

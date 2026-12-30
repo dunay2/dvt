@@ -41,20 +41,6 @@ import {
 import { verifyRetainedProjectCodeBrowsing } from '../../support/relationalWorkbench/projectCodeBrowsing';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
-function assertWrappedTabs(list: HTMLElement): void {
-  const { left, right, top, bottom } = list.getBoundingClientRect();
-  expect(list.scrollWidth, 'wrapped tab list').to.be.at.most(list.clientWidth);
-  const items = list.querySelectorAll('[role="tab"]');
-  expect(items.length).to.be.at.least(3);
-  for (const tab of items) {
-    const rect = tab.getBoundingClientRect();
-    expect(rect.left).to.be.at.least(left - 1);
-    expect(rect.right).to.be.at.most(right + 1);
-    expect(rect.top).to.be.at.least(top - 1);
-    expect(rect.bottom).to.be.at.most(bottom + 1);
-  }
-}
-
 function assertExplorerWidth(scope: string, widthPercent: number): void {
   cy.get(`${scope} [data-panel-id$="-dock"]`)
     .should('be.visible')
@@ -169,32 +155,6 @@ function assertResizeHandlePresentation(
     });
 }
 
-function assertInitialModelFrame(): void {
-  cy.get('[data-slot="canvas-relational-tree-viewport"]').should(($surface) => {
-    const frame = $surface[0]!.getBoundingClientRect();
-    const cards = $surface[0]!.querySelectorAll(
-      '[data-slot="canvas-relational-tree-node"], [data-slot="canvas-relational-tree-output-open"]'
-    );
-    expect(cards, 'sources, JOIN and output on entry').to.have.length(4);
-    for (const card of cards) {
-      const bounds = card.getBoundingClientRect();
-      expect(bounds.width).to.be.greaterThan(0);
-      expect(bounds.height).to.be.greaterThan(0);
-      expect(bounds.left).to.be.at.least(frame.left);
-      expect(bounds.right).to.be.at.most(frame.right);
-      expect(bounds.top).to.be.at.least(frame.top);
-      expect(bounds.bottom).to.be.at.most(frame.bottom);
-      const hit = card.ownerDocument.elementFromPoint(
-        bounds.left + bounds.width / 2,
-        bounds.top + bounds.height / 2
-      );
-      expect(card.contains(hit), 'the centre is reachable without adjusting the view').to.equal(
-        true
-      );
-    }
-  });
-}
-
 function verifyModelSourceControlsAndFocus(modelZoom: string): void {
   setWorkbenchInputsOpen(true);
   cy.get('[data-slot="canvas-relational-tree-source-list"] > li').each(($row) => {
@@ -210,11 +170,6 @@ function verifyModelSourceControlsAndFocus(modelZoom: string): void {
     );
   });
   assertModelDraftIsDurable();
-  assertInitialModelFrame();
-  // At the entry width the graph fits both sidebars at a fractional zoom.
-  // Check exact CSS pixels at native scale and then return to the original width.
-  cy.viewport(2048, 900);
-  cy.get(modelZoom).should('have.text', '100%');
   assertModelCardTypography();
   setWorkbenchInputsOpen(false);
   // Verify the exact focus token at native scale before exercising fractional graph zoom.
@@ -464,36 +419,17 @@ describe('Workbench viewport', () => {
   );
   describe('Explorer layout', () => {
     const main = '[data-slot="canvas-workspace-surface"]';
-    const layout = '[data-explorer-layout="workbench"]';
-    const catalogue = '[data-slot="comparison-explorer"]';
+    const model = '[data-slot="canvas-relational-tree-workbench"]';
     const canvasEntry = 'a[data-slot="left-navigation-link"][href="/canvas"]';
     const modelViewport = '[data-slot="canvas-relational-tree-viewport"]';
     const modelZoom = '[data-slot="canvas-relational-tree-zoom"]';
-    const modelSearch = `${catalogue} [data-slot="canvas-explorer-catalogue-search"]`;
-    const inputSearch = '[data-slot="canvas-model-input-search"]';
-    const inputRows =
-      '[data-slot="canvas-model-inspector-dock"] [data-slot="canvas-relational-tree-source"]';
-
-    function assertProjectCatalogue(): void {
-      cy.get(`${catalogue} [data-element-id]:visible`)
-        .should('have.length', 1)
-        .and('have.attr', 'data-element-id', 'join-transform');
-      cy.get(`${catalogue} [data-slot="canvas-explorer-sources"]`)
-        .should('not.be.visible')
-        .find('[data-element-id]')
-        .should(($sources) => {
-          expect($sources.toArray().map((source) => source.dataset.elementId)).to.have.members([
-            'source-customers',
-            'source-orders',
-          ]);
-        });
-    }
+    const modelSearch = `${model} [data-slot="canvas-explorer-catalogue-search"]`;
 
     beforeEach(() => {
       cy.viewport(1280, 720);
       visitWorkbenchCanvas();
-      assertProjectCatalogue();
-      assertExplorerWidth(layout, 22);
+      cy.get(`${main} [data-element-id]:visible`).should('have.length', 3);
+      assertExplorerWidth(main, 22);
     });
 
     function resizeExplorer(
@@ -517,6 +453,11 @@ describe('Workbench viewport', () => {
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'true');
     }
 
+    function fitAndOpenModel(): void {
+      cy.get(`${main} .react-flow__controls-fitview`).click();
+      openWorkbenchModel();
+    }
+
     function assertCollapsedModelRailKeepsCamera(): void {
       let zoomBeforeCollapse = '';
       let expandedViewportWidth = 0;
@@ -530,7 +471,7 @@ describe('Workbench viewport', () => {
         if (viewport === undefined) throw new Error('Expected the relational tree viewport.');
         expandedViewportWidth = viewport.clientWidth;
       });
-      cy.get(`${catalogue} button[aria-label="Collapse explorer"]:visible`).click();
+      cy.get(`${model} button[aria-label="Collapse explorer"]:visible`).click();
       cy.get(canvasEntry).should('be.focused').and('have.attr', 'aria-expanded', 'false');
       cy.get(modelViewport).should(($viewport) => {
         const viewport = $viewport[0];
@@ -540,8 +481,7 @@ describe('Workbench viewport', () => {
       cy.get(modelZoom).should(($zoom) => {
         expect($zoom.text(), 'collapsing the rail retains Model zoom').to.equal(zoomBeforeCollapse);
       });
-      cy.get(`${modelSearch}:visible`).should('not.exist');
-      cy.get('[data-slot="canvas-explorer-catalogue-search"]').should('not.be.visible');
+      cy.get(modelSearch).should('not.be.visible');
       verifyCompleteTreeFit(modelViewport);
       cy.screenshot('semantic-editor-sources-collapsed');
     }
@@ -570,8 +510,8 @@ describe('Workbench viewport', () => {
     }
 
     it('narrows and folds the Explorer by dragging its right edge to the left', () => {
-      const dock = `${layout} [data-panel-id$="-dock"]`;
-      const handle = `${layout} [role="separator"][aria-label="Resize explorer"]`;
+      const dock = `${main} [data-panel-id$="-dock"]`;
+      const handle = `${main} [role="separator"][aria-label="Resize explorer"]`;
       const expectDockPixels = (width: number): void => {
         cy.get(dock).should(($dock) => {
           expect($dock[0]!.getBoundingClientRect().width).to.be.closeTo(width, 3);
@@ -587,7 +527,7 @@ describe('Workbench viewport', () => {
       expectDockPixels(210);
 
       cy.viewport(1280, 720);
-      assertExplorerWidth(layout, 15);
+      assertExplorerWidth(main, 15);
       cy.viewport(2400, 900);
       expectDockPixels(210);
 
@@ -636,7 +576,7 @@ describe('Workbench viewport', () => {
       cy.get(inspector).should('not.exist');
       cy.get(title).click();
       cy.get(inspector).should('be.visible');
-      assertExplorerWidth(layout, 22);
+      assertExplorerWidth(main, 22);
 
       const tabs = `${inspector} [role="tablist"]`;
       const body = `${inspector} [data-slot="canvas-node-workbench-scroll-body"]`;
@@ -646,7 +586,7 @@ describe('Workbench viewport', () => {
       cy.get(tabs)
         .should('have.css', 'scrollbar-width', 'thin')
         .and('have.css', 'scrollbar-color', transparent)
-        .should(($tabs) => assertWrappedTabs($tabs[0]!));
+        .should(($tabs) => expect($tabs[0]!.scrollWidth).to.be.greaterThan($tabs[0]!.clientWidth));
       cy.get(body)
         .should('have.css', 'scrollbar-width', 'thin')
         .and('have.css', 'scrollbar-color', transparent)
@@ -674,8 +614,6 @@ describe('Workbench viewport', () => {
           cy.get(`${main} .react-flow__node`).should('have.length', count);
         });
       verifyModelSourceControlsAndFocus(modelZoom);
-      cy.viewport(1280, 720);
-      assertInitialModelFrame();
       cy.then(() => {
         writesBeforeZoom = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
@@ -698,13 +636,10 @@ describe('Workbench viewport', () => {
       cy.get('[data-slot="canvas-relational-card-detail"]').should('have.length', 1);
       setWorkbenchInputsOpen(true);
       cy.get(modelSearch).type('customers');
-      cy.get(inputSearch).should('have.value', '').type('orders');
-      cy.get(inputRows).should('have.length', 1).and('contain.text', 'orders');
-      resizeExplorer(layout, 'RIGHT', 32);
+      resizeExplorer(model, 'RIGHT', 32);
       // Fit tracks the available width. A manual zoom must survive the next resize.
       verifyWheelZoom(modelViewport);
       assertCollapsedModelRailKeepsCamera();
-      cy.get(inputSearch).should('be.visible').and('have.value', 'orders');
       cy.get(canvasEntry).focus();
       cy.press(Cypress.Keyboard.Keys.ENTER);
       cy.get(canvasEntry).should('have.attr', 'aria-expanded', 'true').click();
@@ -714,18 +649,16 @@ describe('Workbench viewport', () => {
         .should('have.attr', 'aria-selected', 'false')
         .click();
       cy.get('[data-slot="canvas-model-main-tab"]').should('have.attr', 'aria-selected', 'true');
-      assertExplorerWidth(layout, 32);
+      assertExplorerWidth(model, 32);
       cy.get(modelSearch).should('have.value', 'customers').clear();
       setWorkbenchInputsOpen(true);
-      cy.get(inputRows).should('have.length', 1).and('contain.text', 'orders');
-      cy.get(inputSearch).should('have.value', 'orders').clear();
       cy.get('[data-slot="canvas-relational-tree-sources"]').should('have.length', 1);
       cy.get('[data-slot="canvas-relational-tree-source"]').should('have.length', 2);
       setWorkbenchInputsOpen(false);
-      cy.get(`${catalogue} [data-slot="canvas-explorer-sources-toggle"]`).should('not.exist');
+      cy.get(`${model} [data-slot="canvas-explorer-sources-toggle"]`).should('not.exist');
       cy.get('[data-slot="canvas-relational-tree-detail"]').should('not.exist');
       verifyNarrowModelReflow();
-      assertExplorerWidth(layout, 32);
+      assertExplorerWidth(model, 32);
       assertModelDraftIsDurable();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeZoom);
@@ -738,52 +671,44 @@ describe('Workbench viewport', () => {
       let retainedMainViewport: HTMLElement | undefined;
       let retainedModelViewport: HTMLElement | undefined;
       let retainedModelZoom = '';
-      resizeExplorer(layout, 'LEFT', 15);
+      resizeExplorer(main, 'LEFT', 15);
       cy.get(`${main} .react-flow__viewport`).then(($viewport) => {
         retainedMainViewport = $viewport[0];
       });
-      cy.get(`${catalogue} button[aria-label="Collapse explorer"]:visible`).click();
+      cy.get(`${main} button[aria-label="Collapse explorer"]:visible`).click();
       cy.get(canvasEntry).should('be.visible').click();
-      assertExplorerWidth(layout, 15);
-      cy.get(`${catalogue} button[aria-label="Close explorer"]:visible`).click();
+      assertExplorerWidth(main, 15);
+      cy.get(`${main} button[aria-label="Close explorer"]:visible`).click();
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'false');
       reopenExplorerFromView();
-      assertProjectCatalogue();
-      assertExplorerWidth(layout, 15);
+      cy.get(`${main} [data-element-id]:visible`).should('have.length', 3);
+      assertExplorerWidth(main, 15);
       openWorkbenchModel();
-      assertExplorerWidth(layout, 15);
+      assertExplorerWidth(model, 15);
       assertModelDraftIsDurable();
       cy.then(() => {
         writesBeforeResize = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
       assertSharedDrawerKeyboardResize();
       cy.get(modelSearch).type('customers');
-      let zoomBeforeResize = 0;
-      cy.get(modelZoom).then(($zoom) => {
-        zoomBeforeResize = Number.parseInt($zoom.text(), 10);
-      });
-      resizeExplorer(layout, 'RIGHT', 25);
+      resizeExplorer(model, 'RIGHT', 25);
       cy.get(modelViewport).then(($viewport) => {
         retainedModelViewport = $viewport[0];
       });
       cy.get(modelZoom)
-        .should(($zoom) => {
-          expect(Number.parseInt($zoom.text(), 10), 'fit to the narrower viewport').to.be.lessThan(
-            zoomBeforeResize
-          );
-        })
-        .then(($zoom) => {
-          retainedModelZoom = $zoom.text();
+        .invoke('text')
+        .then((zoom) => {
+          retainedModelZoom = zoom;
         });
       cy.get('[data-slot="canvas-workspace-tab"]').click();
-      assertExplorerWidth(layout, 25);
+      assertExplorerWidth(main, 25);
       cy.get(`${main} .react-flow__viewport`).should(($viewport) => {
         expect($viewport[0], 'resizing the Model retains the Main Canvas').to.equal(
           retainedMainViewport
         );
       });
       cy.get('[data-slot="canvas-model-main-tab"]').click();
-      assertExplorerWidth(layout, 25);
+      assertExplorerWidth(model, 25);
       cy.get(modelViewport).should(($viewport) => {
         expect($viewport[0], 'switching tabs retains the Model viewport').to.equal(
           retainedModelViewport
@@ -795,9 +720,9 @@ describe('Workbench viewport', () => {
       cy.get(modelSearch).should('have.value', 'customers').clear();
       cy.get('[data-slot="canvas-model-tab-close"]').click();
       cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
-      assertExplorerWidth(layout, 25);
-      openWorkbenchModel();
-      assertExplorerWidth(layout, 25);
+      assertExplorerWidth(main, 25);
+      fitAndOpenModel();
+      assertExplorerWidth(model, 25);
       assertModelDraftIsDurable();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeResize);
@@ -812,8 +737,8 @@ describe('Workbench viewport', () => {
       cy.then(() => {
         writesBeforeDisclosure = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
-      resizeExplorer(layout, 'RIGHT', 32);
-      cy.get(`${catalogue} button[aria-label="Collapse explorer"]`).click();
+      resizeExplorer(model, 'RIGHT', 32);
+      cy.get(`${model} button[aria-label="Collapse explorer"]`).click();
       cy.get(canvasEntry).should('have.attr', 'aria-expanded', 'false');
       assertModelDraftIsDurable();
       cy.then(() => {
@@ -826,24 +751,24 @@ describe('Workbench viewport', () => {
       cy.on('window:before:load', installE2eApiFetchStub);
       cy.reload();
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'false');
-      cy.get(`${layout} [data-panel-id$="-dock"]`).should('not.be.visible');
+      cy.get(`${main} [data-panel-id$="-dock"]`).should('not.be.visible');
       cy.get(canvasEntry).click();
-      assertExplorerWidth(layout, 32);
-      openWorkbenchModel();
-      assertExplorerWidth(layout, 32);
-      cy.get(`${catalogue} button[aria-label="Close explorer"]`).click();
+      assertExplorerWidth(main, 32);
+      fitAndOpenModel();
+      assertExplorerWidth(model, 32);
+      cy.get(`${model} button[aria-label="Close explorer"]`).click();
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'false');
       cy.reload();
       cy.get(canvasEntry).should('be.visible').and('have.attr', 'aria-expanded', 'false');
-      cy.get(`${layout} [data-panel-id$="-dock"]`).should('not.be.visible');
+      cy.get(`${main} [data-panel-id$="-dock"]`).should('not.be.visible');
       // The one Canvas destination can also reopen a durably closed Explorer.
       cy.get(canvasEntry).click().should('have.attr', 'aria-expanded', 'true');
-      assertExplorerWidth(layout, 32);
-      cy.get(`${catalogue} button[aria-label="Close explorer"]:visible`).click();
+      assertExplorerWidth(main, 32);
+      cy.get(`${main} button[aria-label="Close explorer"]:visible`).click();
       reopenExplorerFromView();
-      assertExplorerWidth(layout, 32);
-      openWorkbenchModel();
-      assertExplorerWidth(layout, 32);
+      assertExplorerWidth(main, 32);
+      fitAndOpenModel();
+      assertExplorerWidth(model, 32);
     });
   });
 });

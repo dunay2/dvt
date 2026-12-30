@@ -91,7 +91,7 @@ describe('Canvas Project Code authorized YAML and plain SQL inspection', () => {
 
     visitWithE2eWorkspaceSession('/canvas');
     cy.get(
-      '[data-slot="canvas-explorer-panel"]:visible [data-element-id="dbt-model-reference:yaml-code-inspection:model.inspection_project.clientes"]'
+      '[data-slot="canvas-explorer"] [data-element-id="dbt-model-reference:yaml-code-inspection:model.inspection_project.clientes"]'
     ).should('be.visible');
     cy.then(() => expect(getE2eApiCalls('/workspace/dbt/graph', 'GET')).to.have.length(1));
     cy.get('[data-slot="shell-project-code-command"]').click();

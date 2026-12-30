@@ -20,7 +20,6 @@ Execution lifecycle, command, and event contracts for the workflow engine.
 
 ## Serializable normative sources (`@dvt/contracts`)
 
-- `packages/@dvt/contracts/src/contracts/engine/DvtPostgresRunBindings.v1.ts`
 - `packages/@dvt/contracts/src/contracts/engine/ExecutionSemantics.v1.ts`
 - `packages/@dvt/contracts/src/contracts/engine/IOutboxStorage.v1.ts`
 - `packages/@dvt/contracts/src/contracts/engine/RunControlBoundary.v1.ts`

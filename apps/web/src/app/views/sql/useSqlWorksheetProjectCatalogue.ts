@@ -3,10 +3,7 @@ import { useMemo } from 'react';
 import { useWorkspaceGraphDraftAuthoringPort } from '../../services/AppServicesContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { useCanvasDraftBaseline } from '../canvas/useCanvasDraftBaseline';
-import {
-  listProjectCanvasDocuments,
-  resolveActiveProjectCanvasId,
-} from '../canvas/canvasProjectCanvasLifecycle';
+import { resolveActiveProjectCanvasId } from '../canvas/canvasProjectCanvasLifecycle';
 import { projectCanvasExplorerModels } from '../canvas/explorer/canvasExplorerItems';
 import { projectCanvasExplorerFileModels } from '../canvas/explorer/canvasExplorerItems';
 import { createCanvasDbtModelDefinition } from '../canvas/canvasDbtModelReference';
@@ -45,11 +42,6 @@ function mergePublishedFileDefinitions(
   return [...result.values()];
 }
 
-function projectFlows(readModel: CanvasAuthoringDraftReadModel | undefined) {
-  if (fileAuthority(readModel) != null) return [];
-  return listProjectCanvasDocuments(readModel?.record?.draft);
-}
-
 export function useSqlWorksheetProjectCatalogue(scopeKey: string) {
   const draftPort = useWorkspaceGraphDraftAuthoringPort();
   const { graphDraftQuery } = useCanvasDraftBaseline({
@@ -77,6 +69,5 @@ export function useSqlWorksheetProjectCatalogue(scopeKey: string) {
     const result = await graphDraftQuery.refetch({ throwOnError: true });
     return result.data?.record ?? null;
   };
-  const flows = projectFlows(graphDraftQuery.data);
-  return { flows, record, refreshRecord, nodes, canvasId, items, fileProject: project.data };
+  return { record, refreshRecord, nodes, canvasId, items, fileProject: project.data };
 }

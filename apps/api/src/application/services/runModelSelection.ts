@@ -5,7 +5,7 @@
  */
 import {
   DBT_FILE_OPERATION_STEP_KINDS,
-  type DvtOperationalRunWorkloadV1,
+  DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
   type ExecutionPlan,
   type DbtProjectFilesProvenance,
@@ -46,16 +46,25 @@ export function projectDbtRunModels(
 }
 
 export function projectDraftRunModels(
-  workloads: readonly DvtOperationalRunWorkloadV1[] | undefined,
+  plan: ExecutionPlan,
+  scope: PlanOwnership,
   canvasId: string
 ): RunModelSelection | undefined {
-  if (!workloads || !workloads.every((item) => item.graph.canvasId === canvasId)) return undefined;
+  const steps = plan.steps.filter(
+    (step) => step.kind === KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD
+  );
+  if (steps.length !== 1) return undefined;
+  const workload = DvtOperationalRunWorkloadV1Schema.safeParse(steps[0]?.stepTypeConfig);
+  if (!workload.success) return undefined;
+  if (!sameScope(scope, workload.data.scope)) return undefined;
+  if (workload.data.graph.canvasId !== canvasId) return undefined;
+  if (workload.data.output.nodeId !== steps[0]?.stepId) return undefined;
   return {
     binding: {
       schemaVersion: 'canvas-authoring-authority-binding.v1',
       canvasId,
       authority: { kind: 'graph-draft' },
     },
-    modelIds: workloads.map((item) => item.output.nodeId),
+    modelIds: [workload.data.output.nodeId],
   };
 }

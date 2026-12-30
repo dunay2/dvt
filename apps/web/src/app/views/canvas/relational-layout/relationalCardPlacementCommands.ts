@@ -6,11 +6,7 @@ import {
   type CanvasRelationalTreeLayout,
 } from '../canvasRelationalTreeGeometry';
 import type { CanvasRelationalTreeNode } from '../canvasRelationalTreeProjection';
-import { placeNewRelationalCard } from '../canvasRelationalUnplacedCards';
-import {
-  RELATIONAL_CARD_SIZE,
-  type CanvasRelationalTreeNodeSize,
-} from '../canvasRelationalTreeGeometryMetrics';
+import type { CanvasRelationalTreeNodeSize } from '../canvasRelationalTreeGeometryMetrics';
 import type { projectCanvasRelationalMovableCards } from '../projectCanvasRelationalMovableCards';
 
 type Positions = ReadonlyMap<string, CardPosition>;
@@ -87,14 +83,11 @@ export function createRelationalMovementCommands(
     finishMovement: (cancel: boolean) =>
       finishRelationalMovement(context, cancel, onPositionsChange),
     setPosition(id: string, position: CardPosition) {
-      const cards = context.displayedCards.current;
-      const location = cards.some((card) => card.id === id)
-        ? position
-        : placeNewRelationalCard(position, RELATIONAL_CARD_SIZE, cards);
-      const next = placeRelationalCard(context, id, location, emptyPositions);
+      const next = placeRelationalCard(context, id, position, emptyPositions);
       onPositionsChange?.(next);
     },
-    retainPositions: (id?: string) => retainRelationalPositions(context, id, onPositionsChange),
+    retainPositionsAfterRemoval: (id: string) =>
+      retainRelationalPositions(context, id, onPositionsChange),
     arrange: () => arrangeRelationalCards(context, onPositionsChange),
   };
 }
@@ -150,7 +143,7 @@ function finishRelationalMovement(
 
 function retainRelationalPositions(
   context: RelationalCardPlacementContext,
-  removedId: string | undefined,
+  removedId: string,
   onPositionsChange: PositionListener
 ): void {
   const settled = context.provisional.current?.positions ?? context.positionsRef.current;

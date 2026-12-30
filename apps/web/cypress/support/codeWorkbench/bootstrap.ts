@@ -7,14 +7,7 @@ import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../workspaceSessi
 const INITIAL_REVISION = 'a'.repeat(64);
 export const INITIAL_SQL = 'select * from orders';
 
-const CODE_READ_SCOPES = [
-  'workspace:graph-draft:view',
-  'workspace:graph-draft:save',
-  'workspace:files:view',
-] as const;
-export const CODE_WRITE_SCOPES = [...CODE_READ_SCOPES, 'workspace:files:save'] as const;
-
-export function stubCodeWorkbenchBootstrapApis(scopes: readonly string[] = CODE_READ_SCOPES): void {
+export function stubCodeWorkbenchBootstrapApis(scopes?: readonly string[]): void {
   stubShellBootstrapApis({ scopes });
   stubCanvasDraftRead();
 

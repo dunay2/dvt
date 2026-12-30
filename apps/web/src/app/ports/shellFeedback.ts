@@ -1,5 +1,5 @@
 export type ShellCanvasOperation = Readonly<{
-  action: 'create' | 'open' | 'close' | 'delete';
+  action: 'create' | 'open' | 'close';
   title: string;
 }>;
 

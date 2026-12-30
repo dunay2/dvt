@@ -97,16 +97,13 @@ export function createCandidateSql({
   return `CREATE TEMP TABLE ${quoteIdentifier(candidate)} ON COMMIT DROP AS ${projectionSql.trim()}`;
 }
 
-export function publicationSourceLockSql(
-  sources: readonly RelationName[],
-  mode: 'ACCESS SHARE' | 'SHARE'
-): string {
+export function publicationSourceLockSql(sources: readonly RelationName[]): string {
   // Lock order must agree across workers regardless of the host locale.
   const relations = [...new Set(sources.map(qualified))].sort((left, right) => {
     if (left === right) return 0;
     return left < right ? -1 : 1;
   });
-  return `LOCK TABLE ${relations.join(', ')} IN ${mode} MODE`;
+  return `LOCK TABLE ${relations.join(', ')} IN ACCESS SHARE MODE`;
 }
 
 export function lockTargetSql(target: RelationName): string {

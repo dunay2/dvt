@@ -19,7 +19,6 @@ import type { RunSnapshot } from '../../ports/runs';
 
 export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   policy: CanvasOperationalDrawerSurfacePolicy;
-  activeModelId?: string;
   panels: CanvasShellPanels;
   chromeState: CanvasShellChromeState;
   runSnapshot?: RunSnapshot | null;
@@ -33,7 +32,6 @@ export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
 }>;
 
 export function CanvasOperationalDrawerContributionRegistrar({
-  activeModelId,
   onPreviewExecutionPlan,
   onReviewPreviewOutput,
   onStartRun,
@@ -71,7 +69,6 @@ export function CanvasOperationalDrawerContributionRegistrar({
     () =>
       buildCanvasOperationalDrawerContribution({
         allowData,
-        activeModelId,
         canPlan: panels.userPermissions.canPlan,
         activeRunId: panels.activeRunId ?? null,
         observedRun:
@@ -96,7 +93,6 @@ export function CanvasOperationalDrawerContributionRegistrar({
       }),
     [
       readiness,
-      activeModelId,
       canReview,
       chromeState.canPlanGraph,
       chromeState.canStartRun,

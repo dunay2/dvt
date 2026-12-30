@@ -1,5 +1,11 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
-import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
+import {
+  getNodesBounds,
+  getViewportForBounds,
+  useReactFlow,
+  type Node,
+  type ReactFlowProps,
+} from '@xyflow/react';
 import {
   useCallback,
   useContext,
@@ -12,49 +18,35 @@ import {
 } from 'react';
 
 import { ComparisonExplorer, DocumentVisible } from '../../components/shell/workbenchContext';
-import { WorkbenchDocumentVisibility } from '../../components/workbench/WorkbenchDocumentVisibility';
-import {
-  CANVAS_FIT_VIEW_OPTIONS,
-  type CameraFrame,
-  captureCameraFrame,
-  frameChanged,
-  cameraForFrame,
-  cardResized,
-  hasCardArea,
-  recheckCanvasReveal,
-  sameCamera,
-  type CanvasReveal,
-} from './canvasViewportBounds';
-import {
-  useCanvasPlacementReveal,
-  type CanvasCameraMovement as Movement,
-  type CanvasCameraSurface,
-} from './canvasPlacementIntent';
-import { measureCanvasFrame } from './measureCanvasFrame';
+import { hasCardArea, MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
-export { CANVAS_FIT_VIEW_OPTIONS };
+type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
+
+export const CANVAS_FIT_VIEW_OPTIONS = { padding: 0.32, maxZoom: 0.82 } as const;
 
 function cardsMeasured(nodes: readonly Node[]): boolean {
   return nodes.length > 0 && nodes.every(({ measured }) => measured?.width && measured.height);
 }
 
-type DocumentFrame = CanvasCameraSurface &
-  Readonly<{
-    nodes: readonly Node[];
-    inspection?: Readonly<{ id: string; request: number }>;
-  }>;
+type DocumentFrame = Readonly<{
+  canvasId: string | undefined;
+  viewport: CanvasViewportPosition | null;
+  nodes: readonly Node[];
+  viewportRef: RefObject<HTMLDivElement>;
+  onViewportChange?: (position: CanvasViewportPosition) => void;
+}>;
+
+type Movement = 'automatic' | 'control' | 'manual';
 
 /** Fit a document only once all visible cards have dimensions. Never follow an edit or manual pan. */
-export function useCanvasDocumentFraming(surface: DocumentFrame) {
-  const {
-    canvasId,
-    viewport,
-    nodes: placements,
-    inspection,
-    viewportRef,
-    onViewportChange,
-  } = surface;
+export function useCanvasDocumentFraming({
+  canvasId,
+  viewport,
+  nodes: placements,
+  viewportRef,
+  onViewportChange,
+}: DocumentFrame) {
   const { fitView } = useReactFlow();
   const nodes = useMemo(() => placements.filter((node) => !node.hidden), [placements]);
   const frame = useRef({ canvasId, fitted: false });
@@ -72,8 +64,7 @@ export function useCanvasDocumentFraming(surface: DocumentFrame) {
   useLayoutEffect(() => {
     if (cardsMeasured(nodes)) fitInitial();
   }, [fitInitial, nodes]);
-  useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes, inspection });
-  useCanvasPlacementReveal(surface, frame, nodes, movement);
+  useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes });
   return { ...canvasMovementHandlers(movement, onViewportChange), fitInitial };
 }
 
@@ -97,127 +88,70 @@ function canvasMovementHandlers(
   return { onMoveStart, onMoveEnd, onControl };
 }
 
-function useSavedCamera(canvasId: DocumentFrame['canvasId'], viewport: DocumentFrame['viewport']) {
-  const reactFlow = useReactFlow();
-  const setViewport = reactFlow.setViewport;
-  const x = viewport?.x;
-  const y = viewport?.y;
-  const zoom = viewport?.zoom;
-  const saved = useMemo(() => {
-    if (x == null || y == null || zoom == null) return null;
-    return { x, y, zoom };
-  }, [x, y, zoom]);
-  useLayoutEffect(() => {
-    if (saved) void setViewport(saved, { duration: 0 });
-  }, [canvasId, saved, setViewport]);
-  return saved;
-}
-
-function useInspectionTarget(id?: string, request?: number) {
-  return useMemo(() => {
-    if (id == null || request == null) return undefined;
-    return { id, request };
-  }, [id, request]);
-}
-
-function useMeasuredReveal(
-  enabled: boolean,
-  viewportRef: DocumentFrame['viewportRef'],
-  card: Node | undefined
-) {
-  const { getViewport, setViewport } = useReactFlow();
-  const reveal = useRef<CanvasReveal>();
-  useLayoutEffect(() => {
-    const element = viewportRef.current;
-    const before = reveal.current;
-    if (!enabled || !element || !card || !before) return;
-    if (before.node.id !== card.id || !cardResized(before.node, card)) return;
-    if (!hasArea(element)) return;
-    const current = getViewport();
-    const next = recheckCanvasReveal(before, card, current, measureCanvasFrame(element));
-    if (next === current) return;
-    reveal.current = { node: card, camera: next };
-    void setViewport(next, { duration: 0 });
-  }, [enabled, viewportRef, card, getViewport, setViewport]);
-  return reveal;
-}
-
 function useRestoreVisibleCards({
   canvasId,
   movement,
   viewportRef,
   viewport,
   nodes,
-  inspection,
-}: DocumentFrame & Readonly<{ movement: RefObject<Movement> }>) {
+}: Readonly<{
+  canvasId: DocumentFrame['canvasId'];
+  movement: RefObject<Movement>;
+  viewportRef: RefObject<HTMLDivElement>;
+  viewport: CanvasViewportPosition | null;
+  nodes: readonly Node[];
+}>) {
   const { getViewport, setViewport } = useReactFlow();
-  const saved = useSavedCamera(canvasId, viewport);
   const comparison = useContext(ComparisonExplorer);
+  const visible = useRef(nodes);
   const showing = useContext(DocumentVisible);
-  const visible = useContext(WorkbenchDocumentVisibility);
-  const cards = useRef(nodes);
-  const enabled = showing && visible && nodes.length > 0 && nodes.every(hasCardArea);
+  const enabled = showing && viewport == null && nodes.length > 0 && nodes.every(hasCardArea);
   const grouped = nodes.some((node) => node.data.groupedSources != null);
-  const lastFrame = useRef<CameraFrame>();
-  const target = useInspectionTarget(inspection?.id, inspection?.request);
-  const inspectedCard = target && nodes.find((node) => node.id === target.id);
-  const reveal = useMeasuredReveal(enabled, viewportRef, inspectedCard);
+  const lastFrame = useRef<{ size: string; grouped: boolean }>();
   useLayoutEffect(() => {
-    cards.current = nodes;
+    visible.current = nodes;
   }, [nodes]);
   useLayoutEffect(() => {
     lastFrame.current = undefined;
   }, [canvasId]);
   useLayoutEffect(() => {
-    reveal.current = undefined;
-  }, [reveal, canvasId, saved, target]);
-  useLayoutEffect(() => {
     const element = viewportRef.current;
-    if (!enabled || !element) return;
+    if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
+    // Opening Properties redistributes a fixed dock. Only a change to the whole pane
+    // (window or split resize) or a Source expansion can recover an automatic frame.
+    const pane = element.closest('[data-canvas-inspector-dock]') ?? element;
     const recover = () => {
-      if (!hasArea(element)) return;
+      if (movement.current !== 'automatic' || !hasArea(element)) return;
+      const size = `${pane.clientWidth}/${pane.clientHeight}`;
       const previous = lastFrame.current;
+      lastFrame.current = { size, grouped };
+      if (!previous) return;
+      const revealingSources = previous.grouped && !grouped;
+      if (previous.size === size && !revealingSources) return;
       const current = getViewport();
-      const frame = captureCameraFrame(
-        previous,
-        { width: element.clientWidth, height: element.clientHeight, grouped, inspection: target },
-        saved,
-        current
-      );
-      lastFrame.current = frame;
-      if (!frameChanged(previous, frame)) return;
-      const next = cameraForFrame(
-        frame,
-        cards.current,
-        measureCanvasFrame(element),
-        !!saved || movement.current !== 'automatic'
-      );
-      const node = target && cards.current.find((card) => card.id === target.id);
-      if (node) reveal.current = { node, camera: next };
-      if (!sameCamera(current, next)) {
-        void setViewport(next, { duration: 0 });
-      }
+      if (visible.current.some((node) => outsideFrame(node, current, element)))
+        void setViewport(fitMeasuredCards(visible.current, element));
     };
+    // A React layout change has already resized the DOM, but the renderer still has the old size.
     recover();
-    return observePaneSize(element, recover);
-  }, [
-    canvasId,
-    movement,
-    enabled,
-    viewportRef,
-    comparison,
-    grouped,
-    saved,
-    target,
-    reveal,
-    getViewport,
-    setViewport,
-  ]);
+    return observePaneSize(pane, recover);
+  }, [canvasId, movement, enabled, viewportRef, comparison, grouped, getViewport, setViewport]);
+}
+
+function fitMeasuredCards(nodes: readonly Node[], surface: HTMLElement) {
+  const { maxZoom, padding } = CANVAS_FIT_VIEW_OPTIONS;
+  return getViewportForBounds(
+    getNodesBounds([...nodes]),
+    surface.clientWidth,
+    surface.clientHeight,
+    MIN_CANVAS_ZOOM,
+    maxZoom,
+    padding
+  );
 }
 
 // A zoom change can compact the same cards the renderer is currently measuring.
-function observePaneSize(pane: Element, recover: () => void): (() => void) | undefined {
-  if (typeof ResizeObserver === 'undefined') return undefined;
+function observePaneSize(pane: Element, recover: () => void): () => void {
   let frame: number | undefined;
   const observer = new ResizeObserver(() => {
     frame ??= requestAnimationFrame(() => {
@@ -226,8 +160,6 @@ function observePaneSize(pane: Element, recover: () => void): (() => void) | und
     });
   });
   observer.observe(pane);
-  const dock = pane.closest('[data-canvas-inspector-dock]');
-  if (dock) observer.observe(dock);
   return () => {
     observer.disconnect();
     if (frame !== undefined) cancelAnimationFrame(frame);
@@ -238,10 +170,26 @@ export function hasArea(element: HTMLElement) {
   return element.clientWidth > 0 && element.clientHeight > 0;
 }
 
+type CanvasViewportReactFlowApi = Readonly<{
+  setViewport: (
+    viewport: CanvasViewportPosition,
+    options: Readonly<{ duration: number }>
+  ) => Promise<unknown>;
+}>;
+
+type CanvasViewportLifecycleArgs = Readonly<{
+  viewportRef: RefObject<HTMLDivElement>;
+  canvasStyle: CSSProperties;
+  viewport: CanvasViewportPosition | null;
+  reactFlow: CanvasViewportReactFlowApi;
+}>;
+
 export function useCanvasViewportLifecycle({
   viewportRef,
   canvasStyle,
-}: Readonly<{ viewportRef: RefObject<HTMLDivElement>; canvasStyle: CSSProperties }>): void {
+  viewport,
+  reactFlow,
+}: CanvasViewportLifecycleArgs): void {
   useEffect(() => {
     if (viewportRef.current == null) {
       return;
@@ -249,4 +197,15 @@ export function useCanvasViewportLifecycle({
 
     applyCanvasViewportStyle(viewportRef.current, canvasStyle);
   }, [canvasStyle, viewportRef]);
+
+  const setViewport = reactFlow.setViewport;
+  useLayoutEffect(() => {
+    if (viewport == null) {
+      return;
+    }
+
+    setViewport(viewport, { duration: 0 }).catch(() => undefined);
+  }, [setViewport, viewport]);
 }
+
+export type { CanvasViewportPosition, CanvasViewportReactFlowApi };

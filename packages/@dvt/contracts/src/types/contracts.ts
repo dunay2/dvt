@@ -1,6 +1,5 @@
 import type { $brand } from 'zod';
 
-import type { DvtPostgresPluginContextSchemaT } from '../contracts/engine/RunExecutionContext.v1.js';
 import type { ConnectionRef } from '../contracts/source-import/ConnectedSourceRef.v1.js';
 
 import type { DbtProjectBundleRef } from './artifacts.js';
@@ -157,7 +156,8 @@ export interface DvtPostgresPublicationEvidence {
     outcome: 'created' | 'replaced' | 'verified-existing';
   };
   rowsWritten: number;
-  rowsInTarget: number;
+  /** Absent on receipts issued before verification and writes were counted separately. */
+  rowsInTarget?: number | undefined;
   providerQueryId?: NonBlankString | undefined;
   startedAt: IsoUtcString;
   completedAt: IsoUtcString;
@@ -222,7 +222,12 @@ export interface DbtPluginContext {
   credentialRef: NonBlankString;
 }
 
-export type DvtPostgresPluginContext = DvtPostgresPluginContextSchemaT;
+export interface DvtPostgresPluginContext {
+  connectionRef: ConnectionRef & { readonly provider: 'postgres' };
+  credentialRef: NonBlankString;
+  publicationToken: Sha256HexString;
+  expectedPredecessorToken: Sha256HexString | 'absent';
+}
 
 export interface RunExecutionContext {
   schemaVersion: NonBlankString;
@@ -240,7 +245,7 @@ export interface RunExecutionContext {
   targetAdapter: Provider;
   createdAtIso: IsoUtcString;
   createdBy: NonBlankString;
-  pluginContexts: Record<string, GenericPluginContext | DvtPostgresPluginContext>;
+  pluginContexts: Record<string, GenericPluginContext>;
 }
 
 export interface RunContext {

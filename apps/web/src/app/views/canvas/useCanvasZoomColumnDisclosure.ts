@@ -1,7 +1,11 @@
 /** Project temporary column disclosure from the viewport without changing manual preferences. */
-import type { Node } from '@xyflow/react';
+import { useStore, type Node } from '@xyflow/react';
 import { useCallback, useMemo, useState } from 'react';
 import type { CanvasColumnActions } from './canvasNodeInteractionPresentation';
+
+export function useCanvasMaximumZoom(): boolean {
+  return useStore(({ transform, maxZoom }) => transform[2] >= maxZoom);
+}
 
 export function setCanvasColumnDisclosure(
   nodes: Node[],

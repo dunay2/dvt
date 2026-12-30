@@ -1,84 +1,86 @@
-/** Project navigation remains independent of the model's occurrence editor. */
-import type { ReactNode } from 'react';
-import { ProjectFlowExplorer, useMatchingFlows } from './ProjectFlowExplorer';
+/**
+ * Owned concern: expose the existing Model input catalogue and guarded occurrence actions.
+ * @baseline GH-3747: Elements generates instances rather than listing placed cards.
+ * @decision Keep one catalogue under Elements and respect pending forms.
+ * @consequence One occurrence rail owns identity and admission without duplicate controls.
+ * @version 1.0.0
+ */
+import { useState, type ReactNode } from 'react';
+import type { useCanvasRelationalTreeWorkbenchModel } from '../useCanvasRelationalTreeWorkbenchModel';
+import type { CanvasRelationalTreeWorkbenchCopy } from '../canvasRelationalTreeWorkbench.types';
+import { CanvasRelationalTreeSourceCatalogue } from '../CanvasRelationalTreeSourceCatalogue';
 import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorer } from './CanvasExplorer';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
-import {
-  CanvasExplorerSearch,
-  CanvasExplorerSection,
-  CanvasExplorerSources,
-} from './CanvasExplorerCatalog.templates';
+import { CanvasExplorerSearch, CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
 import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
-import {
-  useCanvasExplorerCatalogPresentation,
-  useCatalogueMatches,
-} from './useCanvasExplorerCatalogPresentation';
+import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
+import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
 import styles from './CanvasExplorer.module.css';
 
-function CanvasRelationalCatalogue({
+type Props = Readonly<{
+  model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>;
+  copy: CanvasRelationalTreeWorkbenchCopy;
+  pending: boolean;
+  children: ReactNode;
+}>;
+
+function CanvasRelationalExplorerModels({
   browser,
   copy,
 }: Readonly<{
   browser: NonNullable<ReturnType<typeof useCanvasModelBrowserPresentation>>;
   copy: ReturnType<typeof resolveCanvasExplorerCopy>;
 }>): JSX.Element | null {
-  const { explorerItems, cataloguePresentation: presentation, onSelect } = browser;
-  const { models, sources, hasSources, inline } = useCatalogueMatches(
-    explorerItems ?? [],
-    presentation,
-    copy
-  );
+  const { models, cataloguePresentation: presentation, onSelect } = browser;
+  if (!models?.length) return null;
+  const search = normalizeCanvasExplorerQuery(presentation.query);
+  const matching = models.filter((item) => canvasExplorerSearchText(item, copy).includes(search));
   return (
-    <>
-      {hasSources && (
-        <CanvasExplorerSources
-          sources={sources}
-          presentation={presentation}
-          countKnown
-          inline={inline}
-          copy={copy}
-          onSelect={(nodeId) => {
-            void onSelect({ kind: 'canonical-node', nodeId }, 'overview');
-          }}
-        />
-      )}
-      <ExplorerResources>
-        <CanvasExplorerSection
-          title={copy.models}
-          count={models.length}
-          slot="canvas-explorer-models"
-          open={presentation.open}
-          onOpenChange={presentation.onOpenChange}
-        >
-          <CanvasExplorerResourceRows
-            items={models}
-            copy={copy}
-            expandedIds={presentation.expandedIds}
-            onToggleDetails={presentation.onToggleDetails}
-            onSelect={(nodeId) => {
-              void onSelect({ kind: 'canonical-node', nodeId });
-            }}
-          />
-          {models.length === 0 && <p className={styles.empty}>{copy.noMatches}</p>}
-        </CanvasExplorerSection>
-      </ExplorerResources>
-    </>
+    <CanvasExplorerSection
+      title={copy.models}
+      count={matching.length}
+      slot="canvas-explorer-models"
+      open={presentation.open}
+      onOpenChange={presentation.onOpenChange}
+    >
+      <CanvasExplorerResourceRows
+        items={matching}
+        copy={copy}
+        expandedIds={presentation.expandedIds}
+        onToggleDetails={presentation.onToggleDetails}
+        onSelect={(nodeId) => {
+          void onSelect({ kind: 'canonical-node', nodeId });
+        }}
+      />
+      {matching.length === 0 && <p className={styles.empty}>{copy.noMatches}</p>}
+    </CanvasExplorerSection>
   );
 }
 
-export function CanvasRelationalExplorer({
-  children,
-}: Readonly<{ children: ReactNode }>): JSX.Element {
+export function CanvasRelationalExplorer({ model, copy, pending, children }: Props): JSX.Element {
   const browser = useCanvasModelBrowserPresentation();
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const presentation = browser?.cataloguePresentation ?? localPresentation;
-  const flows = useMatchingFlows(presentation.query);
+  const [inputsOpen, setInputsOpen] = useState(true);
   const language = useApplicationLanguageStore((state) => state.language);
   const explorerCopy = resolveCanvasExplorerCopy(language);
+  const editable = model.authoringAvailable && !pending;
+  const catalogue = (
+    <CanvasRelationalTreeSourceCatalogue
+      items={model.catalogue}
+      query={presentation.query}
+      copy={copy}
+      draggable={editable}
+      onSelect={(item) => {
+        if (!pending) model.selectCatalogueItem(item);
+      }}
+      occurrences={editable ? model.session.occurrences : undefined}
+    />
+  );
   return (
     <CanvasExplorer
       explorerScope={browser?.scopeKey}
@@ -91,13 +93,21 @@ export function CanvasRelationalExplorer({
           <ExplorerResources>
             <CanvasExplorerSearch
               label={explorerCopy.search}
-              clearLabel={explorerCopy.clearFilter}
               value={presentation.query}
               onChange={presentation.onQuery}
             />
-            <ProjectFlowExplorer title={explorerCopy.flows} entries={flows} />
+            <CanvasExplorerSection
+              title={explorerCopy.modelInputs}
+              slot="canvas-model-inputs"
+              open={inputsOpen}
+              onOpenChange={setInputsOpen}
+            >
+              {catalogue}
+            </CanvasExplorerSection>
+            {browser != null && (
+              <CanvasRelationalExplorerModels browser={browser} copy={explorerCopy} />
+            )}
           </ExplorerResources>
-          {browser != null && <CanvasRelationalCatalogue browser={browser} copy={explorerCopy} />}
         </div>
       }
     >

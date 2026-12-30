@@ -21,7 +21,6 @@ export interface PlanStepViewModel {
   name: string;
   nodes: string[];
   policies: PlanStepPoliciesViewModel;
-  dependsOn?: readonly string[];
 }
 
 export interface PlanPreviewSummaryViewModel {

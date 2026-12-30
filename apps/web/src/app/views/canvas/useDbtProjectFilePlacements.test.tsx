@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { CanvasViewportProjection } from './CanvasViewportProjection';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,8 +9,6 @@ import { CANVAS_CATALOG_NODE_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
 import { useDbtProjectFilePlacements } from './useDbtProjectFilePlacements';
 
 vi.mock('@xyflow/react', () => ({
-  useStore: (select: (state: { transform: number[]; maxZoom: number }) => boolean) =>
-    select({ transform: [0, 0, 1], maxZoom: 2 }),
   useReactFlow: () => ({ screenToFlowPosition: () => ({ x: 480, y: 260 }) }),
 }));
 const source: CanonicalNode = {
@@ -58,11 +55,7 @@ function Harness(props: Parameters<typeof useDbtProjectFilePlacements>[0]): null
 }
 function renderPlacements(args: Parameters<typeof useDbtProjectFilePlacements>[0]): void {
   act(() => {
-    root.render(
-      <CanvasViewportProjection>
-        <Harness {...args} />
-      </CanvasViewportProjection>
-    );
+    root.render(<Harness {...args} />);
   });
 }
 describe('file resource placement admission', () => {

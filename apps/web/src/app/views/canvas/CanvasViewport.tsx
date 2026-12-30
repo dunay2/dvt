@@ -37,18 +37,15 @@ import {
   createCanvasNodeContextSurfaceState,
   reduceCanvasNodeContextSurface,
 } from './canvasNodeContextSurfaceModel';
-import type { WorkspaceGraphAuthoringCanvasDocument } from '@dvt/contracts';
-import { canvasGraphLifecycle } from './canvasGraphLifecycle';
 import { CanvasViewportSurfaceView } from './CanvasViewportSurfaceView';
 import { resolveCanvasKeyboardAction } from './canvasViewportInteraction';
-import { FlowPresentation } from './flowVersions/FlowDocumentActions';
+import { FlowViewDensityContext } from './flowViews/FlowViewProject';
 import { CanvasGraphExplorer } from './explorer/CanvasGraphExplorer';
 import type {
   CanvasExplorerActivityRail,
   CanvasExplorerProjectWorkspace,
 } from './explorer/CanvasExplorer.types';
 import { focusCanvasViewportNode } from './canvasViewportNodeFocus';
-import { InspectorRelationshipHighlight } from '../../components/inspector/InspectorRelationshipHighlight';
 import { InspectorRelationshipFocusContext } from '../../components/inspector/inspectorRelationshipFocusContext';
 import { resolveCanvasViewportStyle } from './canvasViewportStyle';
 import {
@@ -59,7 +56,6 @@ import { useCanvasGraphSearchActivation } from './useCanvasGraphSearchActivation
 import { useCanvasGraphFilterController } from './useCanvasGraphFilterController';
 import { useCanvasGraphSearchController } from './useCanvasGraphSearchController';
 import { useCanvasViewportLifecycle } from './useCanvasViewportLifecycle';
-import type { CameraFrame } from './canvasViewportBounds';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
 import type { CanonicalNode } from '../../types/canonical';
@@ -68,7 +64,6 @@ import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasViewportProps = {
   readonly previewReadiness?: PlanRunReadinessReadModel;
-  readonly publicationRequirements?: WorkspaceGraphAuthoringCanvasDocument['publicationRequirements'];
   readonly canEditEdges: boolean;
   readonly canMoveNodes?: boolean;
   readonly referencePlacementScope?: string;
@@ -77,8 +72,8 @@ type CanvasViewportProps = {
   readonly sourceCatalogue?: readonly CanonicalNode[];
   readonly sourceCatalogueCanvasId?: string;
   readonly onInspectNode: CanvasInspectorCommand;
+  readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
-  readonly frameTarget?: CameraFrame['inspection'];
   readonly catalogueScopeKey?: string;
   readonly sqlReferenceScopeKey?: string;
   readonly edges: Edge[];
@@ -521,7 +516,12 @@ function CanvasViewportWithPresenter({
     port: graphSearchActivationPort,
   });
 
-  useCanvasViewportLifecycle({ viewportRef, canvasStyle });
+  useCanvasViewportLifecycle({
+    viewportRef,
+    canvasStyle,
+    viewport: props.viewport,
+    reactFlow,
+  });
 
   const focusOutput = useCallback(
     (id: string) => {
@@ -556,14 +556,9 @@ function CanvasViewportWithPresenter({
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
       inspectOutput={selectedOutputInspection(props)}
-      inspection={props.frameTarget}
       previewReadiness={props.previewReadiness}
       onFocusOutput={focusOutput}
       viewport={props.viewport}
-      onBeforeDelete={canvasGraphLifecycle.node.beforeDelete(
-        props.publicationRequirements,
-        props.nodesWithImpact
-      )}
       onNodesChange={props.onNodesChange}
       onEdgesChange={props.onEdgesChange}
       {...(props.onConnect == null ? {} : { onConnect: props.onConnect })}
@@ -585,7 +580,7 @@ function CanvasViewportWithPresenter({
     />
   );
   return (
-    <FlowPresentation density={density}>
+    <FlowViewDensityContext.Provider value={density}>
       <CanvasGraphExplorer
         workspaceTask={props.workspaceTask}
         projectFiles={props.projectFiles}
@@ -593,6 +588,7 @@ function CanvasViewportWithPresenter({
         catalogue={props.sourceCatalogue}
         sourceCatalogueCanvasId={props.sourceCatalogueCanvasId}
         canPlaceSource={props.canEditEdges}
+        onRemoveEmptyModel={props.canEditEdges ? props.onRemoveEmptyModel : undefined}
         referencePlacementScope={props.referencePlacementScope}
         importedSourceIds={props.importedNodeFocusIds}
         onImportFocusComplete={props.onImportedNodeFocusComplete}
@@ -604,20 +600,10 @@ function CanvasViewportWithPresenter({
         onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
       >
         <InspectorRelationshipFocusContext.Provider value={focusRenderedNode}>
-          <InspectorRelationshipHighlight
-            documentKey={JSON.stringify([props.catalogueScopeKey, props.sourceCatalogueCanvasId])}
-            inspectedId={
-              props.inspectorTarget?.kind === 'canonical-node'
-                ? (props.inspectorTarget.placementId ?? props.inspectorTarget.nodeId)
-                : undefined
-            }
-            edges={props.edges}
-          >
-            {props.wrapInspector?.(surface) ?? surface}
-          </InspectorRelationshipHighlight>
+          {props.wrapInspector?.(surface) ?? surface}
         </InspectorRelationshipFocusContext.Provider>
       </CanvasGraphExplorer>
-    </FlowPresentation>
+    </FlowViewDensityContext.Provider>
   );
 }
 

@@ -2,9 +2,8 @@
  * Owned concern: define protected workspace file-history read models and the
  * outbound repository port for file-scoped Git history queries.
  */
-import { isNativeFlowPath, type WorkspaceGraphDraftRecord } from '@dvt/contracts';
+import type { WorkspaceGraphDraftRecord } from '@dvt/contracts';
 
-import type { DbtProjectCommitReview, DbtProjectGitStatus } from './dbtProjectGit.js';
 import type { WorkspaceStorageScope } from './workspaceFiles.js';
 
 export type WorkspaceFileHistoryEntry = {
@@ -16,17 +15,14 @@ export type WorkspaceFileHistoryEntry = {
   readonly path: string;
 };
 
-export type WorkspaceVersionScope = WorkspaceStorageScope & Readonly<{ dbtProjectRoot?: string }>;
-
 export interface IWorkspaceFileHistoryRepository {
-  getDbtProjectGitStatus(scope: WorkspaceStorageScope, path: string): Promise<DbtProjectGitStatus>;
   listFileHistory(
-    scope: WorkspaceVersionScope,
+    scope: WorkspaceStorageScope,
     path: string,
     before?: string
   ): Promise<readonly WorkspaceFileHistoryEntry[]>;
   getFileVersionContent(
-    scope: WorkspaceVersionScope,
+    scope: WorkspaceStorageScope,
     path: string,
     revision: string
   ): Promise<string | null>;
@@ -35,15 +31,10 @@ export interface IWorkspaceFileHistoryRepository {
 export type NativeRevision = Pick<WorkspaceGraphDraftRecord, 'revision' | 'scope' | 'draft'>;
 
 export function isNativeVersionPath(path: string): boolean {
-  return (
-    path === 'raven/project.json' ||
-    isNativeFlowPath(path) ||
-    /^raven\/models\/[a-f0-9]{64}\.model\.json$/.test(path)
-  );
+  return path === 'raven/project.json' || /^raven\/models\/[a-f0-9]{64}\.model\.json$/.test(path);
 }
 
 export type CommitWorkspaceFileVersionInput = Readonly<{
-  dbtProject?: DbtProjectCommitReview;
   readonly readNative?: () => Promise<NativeRevision>;
   path: string;
   expectedContentSha256: string;

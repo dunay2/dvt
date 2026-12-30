@@ -6,9 +6,13 @@
  * @version 1.1.0
  */
 import { useMemo } from 'react';
+import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 import { useCanvasRelationalSelection } from './useCanvasRelationalSelection';
 
+import type { CanonicalNode } from '../../types/canonical';
+
 import { useCanvasRelationalTreeAnalysis } from './useCanvasRelationalTreeAnalysis';
+import { useCanvasRelationalTreeCatalogue } from './useCanvasRelationalTreeCatalogue';
 import {
   projectCanvasSourceOccurrencePublication,
   unavailableCanvasRelationIds,
@@ -26,6 +30,15 @@ import { getPluginPortMap } from '../../plugins/registry';
 import { useCanvasModelBrowserPresentation } from './CanvasModelBrowser';
 import { discoverCanvasDbtModels } from './canvasDbtModelCompositionDiscovery';
 import { guardDiscoveredDbtCompositionApply } from './canvasDiscoveredDbtCompositionApply';
+
+export function canOpenCanvasRelationalTreeWorkbench(node: CanonicalNode): boolean {
+  return (
+    node.pluginId === 'dvt' &&
+    node.kind === 'dvt:transform' &&
+    node.role === 'transform' &&
+    readWorkspaceDbtModelReference(node) == null
+  );
+}
 
 export function useCanvasRelationalTreeWorkbenchModel(
   inputArgs: Pick<
@@ -95,36 +108,25 @@ export function useCanvasRelationalTreeWorkbenchModel(
     ]
   );
   const selection = useCanvasRelationalSelection(args.transformNode.id, projection);
-  const { selectedLocator } = selection;
+  const { selectedLocator, selectTreeNode } = selection;
 
-  const catalogueQuery = {
+  const catalogue = useCanvasRelationalTreeCatalogue({
+    projection,
     composition,
     pendingAuthoring,
     inputs: sourceInputRecovery.inputs,
     nodes: args.nodes,
     authoringAvailable,
     selectedLocator,
-  };
-  const selectRelation = (id: string | null) => {
-    session.staged.clearSelection();
-    if (session.occurrences.pending.some((item) => item.read.binding.relationId === id)) {
-      session.occurrences.select(id!);
-    } else {
-      session.occurrences.clearSelection();
-      selection.selectRelation(id);
-    }
-  };
-  const selectCatalogueItem = (
-    item: CanvasRelationalTreeCatalogueItem,
-    ids: readonly string[]
-  ): boolean => {
-    if (item.sourceNodeId == null || item.state === 'missing') return false;
-    if (ids.length === 0)
-      return authoringAvailable && session.occurrences.drop(item.sourceNodeId) != null;
-    const current = session.occurrences.selectedId ?? selection.selectedRelationId;
-    const next = (ids.indexOf(current ?? '') + 1) % ids.length;
-    selectRelation(ids[next]!);
-    return true;
+    occurrences: session.occurrences,
+    operations: session.staged.operations,
+  });
+  const selectCatalogueItem = (item: CanvasRelationalTreeCatalogueItem): void => {
+    const locator = projection == null ? null : item.treeLocator;
+    if (!session.active && locator != null) selectTreeNode(locator);
+    else if (authoringAvailable && item.sourceNodeId != null)
+      session.occurrences.add(item.sourceNodeId);
+    else if (locator != null) selectTreeNode(locator);
   };
 
   return {
@@ -136,7 +138,7 @@ export function useCanvasRelationalTreeWorkbenchModel(
     connectedModelRelationIds: analysis.connectedModelRelationIds,
     outputPlanRelationIds,
     authoringAvailable,
-    catalogueQuery,
+    catalogue,
     inputs: sourceInputRecovery.inputs,
     pendingAuthoring,
     projection,
@@ -144,7 +146,15 @@ export function useCanvasRelationalTreeWorkbenchModel(
     ...selection,
     retainAppliedSelection: selection.selectRelation,
     selectedRelationId: session.occurrences.selectedId ?? selection.selectedRelationId,
-    selectRelation,
+    selectRelation: (id: string | null) => {
+      session.staged.clearSelection();
+      if (session.occurrences.pending.some((item) => item.read.binding.relationId === id)) {
+        session.occurrences.select(id!);
+      } else {
+        session.occurrences.clearSelection();
+        selection.selectRelation(id);
+      }
+    },
     selectCatalogueItem,
     session,
     unavailableMessage: relationUnavailableMessage(

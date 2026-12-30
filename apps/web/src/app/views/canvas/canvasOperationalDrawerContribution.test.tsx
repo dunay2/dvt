@@ -33,7 +33,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     expect(runs).toMatchObject({ activeRunId, observedRun, status: posture });
   });
 
-  it('keeps an unresolved output actionable in Problems alongside independent blockers', () => {
+  it('keeps a neutral output choice out of Problems without hiding other blockers', () => {
     const contribution = buildCanvasOperationalDrawerContribution({
       allowData: true,
       canPlan: true,
@@ -56,10 +56,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
         },
       },
     });
-    expect(contribution.problems.items.map((problem) => problem.id)).toEqual([
-      'plan_integrity',
-      'draft_saving',
-    ]);
+    expect(contribution.problems.items.map((problem) => problem.id)).toEqual(['draft_saving']);
   });
 
   it('keeps SQL, History and Metrics alongside the current Data tab', () => {

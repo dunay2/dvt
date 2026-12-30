@@ -463,7 +463,6 @@ describe('CanvasModelEditor navigation', () => {
   });
 
   it('offers Stay or Discard before replacing a Model with unapplied work', async () => {
-    const cancelled = vi.fn();
     const continuation = vi.fn();
     const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' }) as const);
     await act(async () => {
@@ -471,21 +470,15 @@ describe('CanvasModelEditor navigation', () => {
     });
     await beginProjection(container);
 
-    act(() =>
-      useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation, cancelled)
-    );
+    act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
     act(() => findButton('Keep editing').click());
-    expect(cancelled).toHaveBeenCalledOnce();
     expect(continuation).not.toHaveBeenCalled();
     expect(container.querySelector('[data-slot="canvas-relational-tree-apply"]')).not.toBeNull();
 
-    act(() =>
-      useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation, cancelled)
-    );
+    act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
     act(() => findButton('Discard changes').click());
     expect(continuation).toHaveBeenCalledOnce();
-    expect(cancelled).toHaveBeenCalledOnce();
     expect(onApplyNodeDraft).not.toHaveBeenCalled();
   });
 

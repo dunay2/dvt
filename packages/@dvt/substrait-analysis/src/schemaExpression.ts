@@ -11,7 +11,7 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
-import { evaluateSubstraitExpression, type AggregateOperandScope } from './expressionTraversal.js';
+import { evaluateSubstraitExpression } from './expressionTraversal.js';
 import { deriveConditionalType } from './schemaConditional.js';
 import { deriveLiteralType } from './schemaLiteral.js';
 import {
@@ -112,12 +112,9 @@ function structType(children: readonly SchemaField[], nullable: boolean): Type {
 
 export function deriveExpressionSchema(
   expression: Expression,
-  input: readonly SchemaField[],
-  aggregate?: AggregateOperandScope
+  input: readonly SchemaField[]
 ): SchemaField {
-  return evaluateSubstraitExpression<SchemaField>(
-    expression,
-    (node, children) => deriveValue(node, input, children),
-    aggregate
+  return evaluateSubstraitExpression<SchemaField>(expression, (node, children) =>
+    deriveValue(node, input, children)
   );
 }

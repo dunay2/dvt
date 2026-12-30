@@ -1,5 +1,8 @@
 /** Project path-filtered Git log rows into the history read model. */
-import { type WorkspaceFileHistoryEntry } from '../../application/ports/workspaceFileHistory.js';
+import {
+  isNativeVersionPath,
+  type WorkspaceFileHistoryEntry,
+} from '../../application/ports/workspaceFileHistory.js';
 
 import type { FileVersionAddress } from './commitWorkspaceFileBlob.js';
 
@@ -7,7 +10,7 @@ const FIELD_SEPARATOR = '\u001f';
 const HISTORY_FORMAT = `%H${FIELD_SEPARATOR}%h${FIELD_SEPARATOR}%an${FIELD_SEPARATOR}%aI${FIELD_SEPARATOR}%s`;
 
 export async function readWorkspaceVersionLog(
-  { git, workspacePath, treePath }: FileVersionAddress,
+  { git, workspacePath }: FileVersionAddress,
   { tip, before, max }: Readonly<{ tip: string; before: string | undefined; max: number }>
 ): Promise<readonly WorkspaceFileHistoryEntry[]> {
   const stdout = await git.run([
@@ -16,7 +19,9 @@ export async function readWorkspaceVersionLog(
     `--max-count=${max}`,
     `--format=${HISTORY_FORMAT}`,
     ...(before === undefined ? [tip] : ['--skip=1', before]),
-    ...(treePath ? ['--diff-filter=AM', '--', ':(literal)' + treePath] : []),
+    ...(isNativeVersionPath(workspacePath)
+      ? ['--diff-filter=AM', '--', workspacePath.slice(6)]
+      : []),
   ]);
   return stdout
     .split(/\r?\n/)

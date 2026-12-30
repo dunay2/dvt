@@ -12,7 +12,6 @@ import {
   type IndexedRelation,
   type SubstraitRelationIndex,
 } from './relationIndex.js';
-import { isExternalReadRelation } from './relationInput.js';
 
 export type ProducerGraph = Readonly<{
   targetId: string;
@@ -68,27 +67,19 @@ function indexProducer(document: SubstraitDocument): Producer {
   return { document, index: indexed.index };
 }
 
-export type ProducerInputAuthority = Readonly<{
-  entry: IndexedRelation;
-  sourceId: string;
-  connection: ConnectionRef;
-}>;
-
-function physicalAuthority(
-  entry: IndexedRelation,
+function physicalConnection(
   sources: ProducerGraph['sources'],
-  dependencies: ReadonlySet<string>
-): ProducerInputAuthority {
-  const { sourceRef } = entry.binding;
-  if (!sourceRef) return reject('Physical input has no unique authorized direct dependency.');
-  const signature = jcsCanonicalize(sourceRef);
-  const matches = [...dependencies].filter((id) => {
-    const source = sources.get(id);
-    return source != null && jcsCanonicalize(source) === signature;
-  });
+  dependencies: ReadonlySet<string>,
+  source: ConnectedSourceRef | undefined
+): ConnectionRef {
+  if (!source) return reject('Physical input has no unique authorized direct dependency.');
+  const signature = jcsCanonicalize(source);
+  const matches = Array.from(dependencies, (id) => sources.get(id)).filter(
+    (candidate) => candidate != null && jcsCanonicalize(candidate) === signature
+  );
   if (matches.length !== 1)
     return reject('Physical input has no unique authorized direct dependency.');
-  return { entry, sourceId: matches[0]!, connection: sourceRef.connectionRef };
+  return matches[0]!.connectionRef;
 }
 
 function commonConnection(connections: readonly ConnectionRef[]): ConnectionRef {
@@ -98,20 +89,20 @@ function commonConnection(connections: readonly ConnectionRef[]): ConnectionRef 
   return first;
 }
 
-function inputAuthority(
+function inputConnection(
   entry: IndexedRelation,
   graph: ProducerGraph,
   dependencies: ReadonlySet<string>,
   resolved: ReadonlyMap<string, ResolvedProducer>
-): ProducerInputAuthority {
+): ConnectionRef {
   const ref = entry.binding.producerRef;
-  if (!ref) return physicalAuthority(entry, graph.sources, dependencies);
+  if (!ref) return physicalConnection(graph.sources, dependencies, entry.binding.sourceRef);
   if (!dependencies.has(ref.nodeId))
     return reject('Producer reference has no authorized direct dependency.');
   const parent = resolved.get(ref.nodeId);
   if (!parent) return reject('Producer authority is outside the authorized closure.');
   resolveProducerInput(entry, parent.document);
-  return { entry, sourceId: ref.nodeId, connection: parent.connection };
+  return parent.connection;
 }
 
 export function resolveProducerGraph(graph: ProducerGraph): ReadonlyMap<string, ResolvedProducer> {
@@ -129,13 +120,12 @@ export function resolveProducerGraph(graph: ProducerGraph): ReadonlyMap<string, 
       resolved.set(id, { ...producer, connection: leaf });
       continue;
     }
-    const reads = [...producer.index.relations.values()].filter(isExternalReadRelation);
-    const inputs = reads.map((entry) => inputAuthority(entry, graph, dependencies, resolved));
-    const current = {
-      ...producer,
-      connection: commonConnection(inputs.map((input) => input.connection)),
-    };
-    requireProducerPublication(graph, id, { ...producer, inputs });
+    const reads = [...producer.index.relations.values()].filter(
+      (entry) => entry.relation.relType.case === 'read'
+    );
+    const connections = reads.map((entry) => inputConnection(entry, graph, dependencies, resolved));
+    const current = { ...producer, connection: commonConnection(connections) };
+    requireProducerPublication(graph, id, current);
     resolved.set(id, current);
   }
   return resolved;

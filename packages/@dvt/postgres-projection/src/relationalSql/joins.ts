@@ -11,7 +11,7 @@ import {
   inputColumns,
   inputRange,
   unsupported,
-  type SqlBinding,
+  type SqlInput,
   type ExpressionScope,
 } from './scope.js';
 
@@ -28,7 +28,7 @@ const joins: Partial<Record<JoinRel_JoinType, JoinBinding>> = {
 };
 export function joinSql(
   join: JoinRel | CrossRel,
-  inputs: readonly SqlBinding[],
+  inputs: readonly SqlInput[],
   scope: ExpressionScope
 ): Readonly<{
   columns: readonly PostgresAstNode[];

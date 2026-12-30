@@ -28,29 +28,28 @@ async function readTree(git: Git, revision: string | null): Promise<Entries> {
   return entries;
 }
 
-export async function replaceNativeEntry(
+export async function replaceModel(
   git: Git,
   tip: string | null,
   path: string,
   content: string
 ): Promise<string> {
   const root = await readTree(git, tip);
-  const [dir, name] = path.split('/');
-  if (!dir || !name) throw new InvalidWorkspacePathError(path);
-  const items = await readTree(git, root.get(dir)?.split(' ').at(-1) ?? null);
-  items.set(name, '100644 blob ' + (await blob(git, content)));
-  root.set(dir, '040000 tree ' + (await tree(git, items)));
+  const models = await readTree(git, root.get('models')?.split(' ').at(-1) ?? null);
+  models.set(path.slice('models/'.length), '100644 blob ' + (await blob(git, content)));
+  root.set('models', '040000 tree ' + (await tree(git, models)));
   return tree(git, root);
 }
 
 export async function buildProjectTree(
   git: Git,
   entries: Entries,
-  record: NativeRevision
+  record: NativeRevision,
+  views: Record<string, string>
 ): Promise<string> {
   const root: Entries = new Map();
   const groups = new Map<string, Entries>();
-  for (const [path, content] of entries) {
+  for (const [path, content] of [...entries, ...Object.entries(views)]) {
     const [dir, name] = path.split('/');
     if (!dir || !name) throw new InvalidWorkspacePathError(path);
     const group = groups.get(dir) ?? new Map<string, string>();
@@ -59,10 +58,11 @@ export async function buildProjectTree(
   }
   for (const [dir, group] of groups) root.set(dir, '040000 tree ' + (await tree(git, group)));
   const manifest = JSON.stringify({
-    version: 2,
+    version: 1,
     scope: record.scope,
     revision: record.revision,
     draft: record.draft,
+    views,
   });
   root.set('project.json', '100644 blob ' + (await blob(git, manifest)));
   return tree(git, root);

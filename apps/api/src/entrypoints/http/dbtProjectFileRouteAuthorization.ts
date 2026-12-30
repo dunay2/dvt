@@ -67,22 +67,12 @@ export function authorizeScopedDbtProjectFiles(
   request: FastifyRequest<{ Querystring: DbtProjectFileScopeQuery }>,
   reply: FastifyReply,
   deps: DbtProjectFileRouteAuthDeps,
-  fileAction: DbtFileAction | 'read-and-save'
+  fileAction: DbtFileAction
 ): DbtAccess {
   const parsed = parseDbtProjectFileScope(request.query);
   if (!parsed.ok) {
     httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsed.issue));
     return Promise.resolve(false);
-  }
-  if (fileAction === 'read-and-save') {
-    return authorizeDbtProjectActions(request, reply, deps, {
-      accessScope: parsed.value,
-      actions: [
-        AUTHORIZATION_ACTION.workspaceGraphDraftView,
-        AUTHORIZATION_ACTION.workspaceFilesView,
-        AUTHORIZATION_ACTION.workspaceFilesSave,
-      ],
-    });
   }
   return authorizeDbtProjectFileRequest(request, reply, deps, {
     accessScope: parsed.value,
@@ -114,12 +104,12 @@ export async function authorizeDbtProjectActions(
   deps: DbtProjectFileRouteAuthDeps,
   {
     accessScope,
-    actions: [action, ...additional],
+    actions: [action, additional],
   }: Readonly<{
     accessScope: ReturnType<typeof buildEnvironmentAccessScope>;
     actions:
       | DbtImportActions
-      | readonly [typeof AUTHORIZATION_ACTION.workspaceGraphDraftView, ...DbtImportActions];
+      | readonly [typeof AUTHORIZATION_ACTION.workspaceGraphDraftView, DbtFileAction];
   }>
 ): DbtAccess {
   const auth = await authorizeExecutionScope({
@@ -134,10 +124,10 @@ export async function authorizeDbtProjectActions(
     return false;
   }
 
-  for (const requirement of additional) {
+  if (additional) {
     const fileAuthorization = await deps.authorizer.authorize(
       auth.context.principal,
-      { ...accessScope, action: requirement },
+      { ...accessScope, action: additional },
       request.id
     );
     if (!fileAuthorization.ok) {

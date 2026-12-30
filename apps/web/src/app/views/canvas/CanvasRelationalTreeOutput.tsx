@@ -96,7 +96,6 @@ export function CanvasRelationalTreeOutput({
         <button
           type="button"
           data-slot="canvas-relational-tree-output-open"
-          aria-keyshortcuts="Home End"
           data-relational-card-id={CANVAS_RELATIONAL_OUTPUT_POSITION_ID}
           data-movable={movable}
           aria-label={`${outputName} · ${copy.relationalTreeOutputLabel}`}

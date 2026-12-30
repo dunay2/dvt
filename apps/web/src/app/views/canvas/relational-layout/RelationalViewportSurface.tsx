@@ -1,7 +1,6 @@
 /** Owned concern: one cursor and pointer boundary for both relational views. */
 import type { DragEventHandler, ReactNode } from 'react';
 import type { useCanvasRelationalTreeViewport } from '../useCanvasRelationalTreeViewport';
-import { focusRelationalBoundary } from './relationalBoundaryFocus';
 import { useCanvasRelationalFieldSelection } from '../CanvasRelationalFieldSelectionProvider';
 import styles from '../canvasViewportInteraction.module.css';
 import {
@@ -66,7 +65,6 @@ export function RelationalViewportSurface({
         openAt({ x: event.clientX, y: event.clientY }, event.currentTarget);
       }}
       onKeyDown={(event) => {
-        focusRelationalBoundary(event);
         if (
           !menu?.enabled ||
           event.target !== event.currentTarget ||

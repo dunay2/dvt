@@ -8,8 +8,11 @@ import {
 } from '@dvt/contracts';
 
 import { getVisibleCanvasNode } from '../canvasExecutionSelection';
-import { createLiveProjectThroughUi } from '../liveProjectAuthoring';
-import { buildAuthorizationHeaders, buildBearerAuth } from '../liveProtectedRequest';
+import {
+  buildAuthorizationHeaders,
+  buildBearerAuth,
+  readRequiredEnv,
+} from '../liveProtectedRequest';
 import { readLiveGraphDraft, readLiveWorkspaceFile } from '../liveProtectedRuntime';
 import {
   expectedLivePostgresSourceName,
@@ -25,15 +28,16 @@ const yamlPath = 'models/sources/src_public.yml';
 const filesCanvas = 'registered-sources';
 const root = '.';
 
-export function otherProject(): Cypress.Chainable<WorkspaceGraphDraftScope> {
-  return createLiveProjectThroughUi(`Source isolation ${Date.now()}`);
+function otherProject(): WorkspaceGraphDraftScope {
+  return {
+    tenantId: readRequiredEnv('secondaryWorkspaceTenantId'),
+    projectId: readRequiredEnv('secondaryWorkspaceProjectId'),
+    environmentId: readRequiredEnv('secondaryWorkspaceEnvironmentId'),
+  };
 }
 
-function checkIsolation(
-  scope: WorkspaceGraphDraftScope,
-  url: URL,
-  other: WorkspaceGraphDraftScope
-): void {
+function checkIsolation(scope: WorkspaceGraphDraftScope, url: URL): void {
+  const other = otherProject();
   expect(other.projectId).not.to.equal(scope.projectId);
   for (const [key, value] of Object.entries(scope))
     expect(url.searchParams.get(key), key).to.equal(value);
@@ -54,11 +58,7 @@ function checkIsolation(
     .should('equal', 404);
 }
 
-export function previewRegisteredSource(
-  scope: WorkspaceGraphDraftScope,
-  id: string,
-  other: WorkspaceGraphDraftScope
-): void {
+export function previewRegisteredSource(scope: WorkspaceGraphDraftScope, id: string): void {
   cy.intercept('GET', '**/source-data-sample?*').as('registeredSample');
   cy.get('[data-testid="canvas-viewport"] .react-flow__controls-fitview').click();
   hoverWorkbenchCard('.react-flow__node[data-id="' + id + '"] [data-slot="canvas-node-shell"]');
@@ -74,7 +74,7 @@ export function previewRegisteredSource(
       ['2', 'Grace', '98.00'],
       ['3', 'Linus', '212.75'],
     ]);
-    checkIsolation(scope, new URL(request.url), other);
+    checkIsolation(scope, new URL(request.url));
   });
   cy.get('[data-slot="live-preview-facts"]')
     .should('contain.text', 'LIVE')
@@ -115,8 +115,7 @@ function checkFileSources(): Cypress.Chainable<Revision> {
 
 export function inspectRegisteredSourceFiles(
   scope: WorkspaceGraphDraftScope,
-  content: string,
-  other: WorkspaceGraphDraftScope
+  content: string
 ): void {
   Cypress.env('workspaceTenantId', scope.tenantId);
   Cypress.env('workspaceProjectId', scope.projectId);
@@ -141,7 +140,7 @@ export function inspectRegisteredSourceFiles(
   cy.get('@graphBeforeFiles').then((record) => {
     readLiveGraphDraft(scope).its('body.record').should('deep.equal', record);
   });
-  readLiveWorkspaceFile(yamlPath, other, { failOnStatusCode: false })
+  readLiveWorkspaceFile(yamlPath, otherProject(), { failOnStatusCode: false })
     .its('status')
     .should('equal', 404);
 }

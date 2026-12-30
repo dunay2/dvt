@@ -1,8 +1,6 @@
 /** Bind insertion and single-step undo to the exact editable model revision. */
 import { useState } from 'react';
-import type { SubstraitDocument } from '@dvt/substrait-analysis';
-import { configureConnectedOperation } from './canvasOutputConfiguration';
-import { acceptCanonicalInsertion, canonicalConsumer } from './canvasCanonicalInsertion';
+import { projectCanvasCanonicalGraphEditing } from './canvasCanonicalGraphEditing';
 import type { useCanvasRelationalGraphAuthoring } from './useCanvasRelationalGraphAuthoring';
 import { insertOnCanvasEdge, type CanvasConnection } from './canvasEdgeInsertion';
 import {
@@ -22,34 +20,44 @@ function upToDate(analysis: NonNullable<Scope['analysis']>) {
     analysis.session.hasDocument(analysis.document)
   );
 }
-function currentGraph({ state, analysis, outputRelationId }: Scope): GraphSnapshot | null {
+function currentGraph(
+  { state, analysis, sourceNodeIds, outputRelationId }: Scope,
+  edge: CanvasConnection
+): GraphSnapshot | null {
   const snapshot = state.graphSnapshot;
   const current = { ...snapshot, outputRelationId };
   if (analysis?.document == null) return current;
   if (!upToDate(analysis)) return null;
-  return { ...current, joinDraft: analysis.document };
+  const doc = analysis.document;
+  if (edge.consumer == null || snapshot.stagedOperations.some((op) => op.id === edge.consumer)) {
+    return { ...current, joinDraft: doc };
+  }
+  const graph = projectCanvasCanonicalGraphEditing(doc, sourceNodeIds);
+  if (!graph) return null;
+  return {
+    ...current,
+    joinDraft: null,
+    inputRecovery: null,
+    stagedOperations: [...graph.operations, ...snapshot.stagedOperations],
+    pendingSources: [...graph.sources, ...snapshot.pendingSources],
+  };
 }
 
-type Insertion = Readonly<{
-  edge: CanvasConnection;
-  kind: CanvasStagedOperationKind;
-  held?: string;
-  document: SubstraitDocument;
-}>;
-function prepareInsertion(scope: Scope, { edge, kind, held, document }: Insertion) {
-  const graph = currentGraph(scope);
+function prepareInsertion(
+  scope: Scope,
+  edge: CanvasConnection,
+  kind: CanvasStagedOperationKind,
+  held?: string
+) {
+  const graph = currentGraph(scope, edge);
   if (graph == null) return null;
   const operation =
     held == null
       ? createCanvasStagedOperation(kind)
       : graph.stagedOperations.find((op) => op.id === held);
   if (operation?.operation !== kind) return null;
-  if (canonicalConsumer(graph, edge))
-    return acceptCanonicalInsertion(graph, edge, operation, document);
-  const replaced = insertOnCanvasEdge(graph, edge, operation);
-  if (!replaced) return null;
-  const after = configureConnectedOperation(replaced, edge, operation, document);
-  return after == null ? null : { after, id: operation.id, relationId: null };
+  const after = insertOnCanvasEdge(graph, edge, operation);
+  return after == null ? null : { after, id: operation.id };
 }
 
 function undoAction(scope: Scope, previous: Previous | null) {
@@ -63,16 +71,19 @@ export function useCanvasConnectionInsertion(scope: Scope) {
   const snapshot = state.graphSnapshot;
   const restore = () => {
     if (!state.active) state.reset();
-    else state.replaceTopology(snapshot, state.selectedStagedOperationId);
+    else state.replaceTopology(snapshot, state.selectedStagedOperationId, state.operation);
     setPrevious(null);
   };
-  function insert(request: Insertion, select: (id: string) => void) {
+  function insert(edge: CanvasConnection, kind: CanvasStagedOperationKind, held?: string) {
     if (!editable) return false;
-    const change = prepareInsertion(scope, request);
+    const change = prepareInsertion(scope, edge, kind, held);
     if (change == null || !start()) return false;
     setPrevious({ after: change.after, restore });
-    state.replaceTopology(change.after, change.id);
-    if (change.relationId) select(change.relationId);
+    state.replaceTopology(
+      change.after,
+      change.id,
+      change.after.joinDraft == null ? null : state.operation
+    );
     return true;
   }
   return { insert, snapshot, undo: undoAction(scope, previous) };

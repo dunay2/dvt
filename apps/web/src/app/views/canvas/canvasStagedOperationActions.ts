@@ -11,11 +11,9 @@ import {
 import {
   decodeCanvasStagedOperation,
   projectCanvasStagedDocument,
-} from './canvasStagedOperationDocument';
-import {
-  projectConfiguredOperation,
   resolveCanvasStagedEditingDocument,
-} from './canvasConfiguredConsumers';
+} from './canvasStagedOperationDocument';
+import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import {
   admitCanvasStagedConnection,
@@ -141,9 +139,17 @@ export function createCanvasStagedOperationActions(
         return false;
       args.setOperations((current) => {
         if (current !== args.operations) return current;
-        return current.map((operation) =>
-          projectConfiguredOperation(document, operation.id === id ? candidate : operation)
-        );
+        return current.map((operation) => {
+          const projected = projectCanvasStagedDocument(document, operation.id);
+          const { configurationDocument: _retained, ...configured } = operation;
+          return projected == null
+            ? operation
+            : {
+                ...configured,
+                ...(operation.id === id ? { operation: candidate.operation } : {}),
+                semanticDocument: encodeDvtSubstraitSemanticDocument(projected),
+              };
+        });
       });
       return true;
     },

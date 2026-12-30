@@ -149,15 +149,13 @@ it.each([
   render(projectId, canvasId);
   act(() => {
     obsolete.onQuery('obsolete');
-    obsolete.onSourceQuery('stale');
     obsolete.onOpenChange(false);
     obsolete.onSourcesOpenChange(false);
     obsolete.onToggleDetails('orders');
     obsolete.connections.update((value) => ({ ...value, open: true }));
   });
-  expect(activePresentation?.sourceQuery).toBe('');
   expect(activePresentation?.connections.value).toEqual({
-    open: null,
+    open: false,
     selectedId: null,
     expandedIds: new Set(),
   });

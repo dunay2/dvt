@@ -39,7 +39,7 @@ export type CanvasModelWorkspaceTabContribution = Readonly<{
   active: boolean;
   onSelect: () => void;
   onCanvas: () => void;
-  onClose: (afterClose?: () => void, onStay?: () => void) => void;
+  onClose: (afterClose?: () => void) => void;
   views?: Readonly<{
     active: CanvasModelView;
     sqlPanelId: string;

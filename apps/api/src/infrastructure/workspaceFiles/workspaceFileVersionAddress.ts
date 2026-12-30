@@ -2,14 +2,13 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
+import { isNativeVersionPath } from '../../application/ports/workspaceFileHistory.js';
 import {
-  isNativeVersionPath,
-  type WorkspaceVersionScope,
-} from '../../application/ports/workspaceFileHistory.js';
-import { InvalidWorkspacePathError } from '../../application/ports/workspaceFiles.js';
+  InvalidWorkspacePathError,
+  type WorkspaceStorageScope,
+} from '../../application/ports/workspaceFiles.js';
 
 import type { FileVersionAddress } from './commitWorkspaceFileBlob.js';
-import { dbtProjectGitAddress } from './dbtProjectGitAddress.js';
 import { LocalWorkspaceFileVersionGit } from './LocalWorkspaceFileVersionGit.js';
 import {
   buildWorkspaceScopeStorageKey,
@@ -18,18 +17,16 @@ import {
 
 export function workspaceFileVersionAddress(
   root: string,
-  scope: WorkspaceVersionScope,
+  scope: WorkspaceStorageScope,
   requestPath: string
 ): FileVersionAddress {
-  if (scope.dbtProjectRoot !== undefined)
-    return dbtProjectGitAddress(root, scope, requestPath, scope.dbtProjectRoot);
   const { workspacePath } = resolveWorkspaceFileStoragePath(root, scope, requestPath);
   const git = new LocalWorkspaceFileVersionGit(
     path.resolve(root, 'versions', `${buildWorkspaceScopeStorageKey(scope)}.git`)
   );
   if (isNativeVersionPath(workspacePath)) {
     if (workspacePath !== requestPath) throw new InvalidWorkspacePathError(requestPath);
-    return { git, ref: 'refs/heads/raven', workspacePath, treePath: workspacePath.slice(6) };
+    return { git, ref: 'refs/heads/raven', workspacePath };
   }
   const pathDigest = createHash('sha256').update(workspacePath, 'utf8').digest('hex');
   return { git, ref: `refs/heads/files/${pathDigest}`, workspacePath };

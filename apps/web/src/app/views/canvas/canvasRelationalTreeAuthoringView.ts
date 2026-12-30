@@ -3,7 +3,6 @@ import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
 import type { CanvasRelationalOperation } from './canvasRelationalOperationChoices';
-import type { SourceOccurrenceActions } from './relational-source-occurrence/sourceOccurrenceActions';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import type { CanvasStagedOperationActions } from './canvasStagedOperationActions';
@@ -30,16 +29,15 @@ export type CanvasRelationalTreeAuthoringDto = Readonly<{
   sourceInputRecovery?: CanvasSourceInputRecovery;
 }>;
 
-type RelationSelection = (id: string | null) => void;
 export type CanvasRelationalTreeAuthoringActions = Readonly<{
   changeDraft: (document: SubstraitDocument) => void;
-  selectRelation: RelationSelection;
-  reconcileSelection: RelationSelection;
+  selectRelation: (id: string | null) => void;
+  reconcileSelection: (id: string | null) => void;
   remove: (id: string, onAccepted?: (id: string) => void) => void;
-  dropSource: SourceOccurrenceActions['drop'];
-  selectPending: SourceOccurrenceActions['select'];
-  renamePending: SourceOccurrenceActions['rename'];
-  setPendingOutputIncluded: SourceOccurrenceActions['setOutputIncluded'];
+  dropSource: (id: string) => string | null;
+  selectPending: (id: string) => void;
+  renamePending: (id: string, alias: string) => boolean;
+  setPendingOutputIncluded: (id: string, fieldId: string, included: boolean) => boolean;
   stageOperation: CanvasStagedOperationActions['stage'];
   selectStagedOperation: CanvasStagedOperationActions['select'];
   clearStagedOperationSelection: CanvasStagedOperationActions['clearSelection'];
@@ -50,28 +48,6 @@ export type CanvasRelationalTreeAuthoringActions = Readonly<{
   disconnectOutput: () => void;
   updateStagedOperation: CanvasStagedOperationActions['updateConfiguration'];
 }>;
-
-/** Resolve connection and field access equally for staged forms and edge insertion. */
-export function stagedAnalysisBinding({
-  model,
-  transformNode,
-  nodes,
-}: Readonly<{
-  model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>;
-  transformNode: CanonicalNode;
-  nodes: readonly CanonicalNode[];
-}>): CanvasStagedAnalysisBinding {
-  return {
-    inputs: model.inputs,
-    readFieldEligibility: (document) =>
-      resolveCanvasReadFieldEligibility({
-        document,
-        nodeId: transformNode.id,
-        nodes,
-        edges: model.session.sourceInputRecovery.edges,
-      }),
-  };
-}
 
 export function projectCanvasRelationalTreeAuthoringView(
   context: Readonly<{
@@ -95,7 +71,16 @@ export function projectCanvasRelationalTreeAuthoringView(
       nodes,
       edges: session.sourceInputRecovery.edges,
       inputs: model.inputs,
-      analysisBinding: stagedAnalysisBinding(context),
+      analysisBinding: {
+        inputs: model.inputs,
+        readFieldEligibility: (document) =>
+          resolveCanvasReadFieldEligibility({
+            document,
+            nodeId: transformNode.id,
+            nodes,
+            edges: session.sourceInputRecovery.edges,
+          }),
+      },
       draft: session.joinDraft,
       operation: session.operation,
       selectedInputIds: session.selectedInputIds,
