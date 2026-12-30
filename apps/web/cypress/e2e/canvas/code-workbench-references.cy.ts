@@ -116,7 +116,7 @@ describe('Canvas Project Code explicit reference analysis and navigation reuse',
 
     visitWithE2eWorkspaceSession('/canvas');
     cy.get(
-      '[data-slot="canvas-explorer"] [data-element-id="dbt-model-reference:canvas-inline_code_demo:model.demo.ventas"]'
+      '[data-slot="canvas-explorer-panel"]:visible [data-element-id="dbt-model-reference:canvas-inline_code_demo:model.demo.ventas"]'
     ).should('be.visible');
     cy.get('[data-slot="shell-project-code-command"]').click();
     const surface = '[data-slot="canvas-code-workspace-surface"]';
