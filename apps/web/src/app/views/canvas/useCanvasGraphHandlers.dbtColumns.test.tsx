@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
 import { createDbtNodeAuthoringMetadata } from './canvasDbtAuthoringModel';
@@ -21,6 +21,7 @@ const source: CanonicalNode = {
   status: 'idle',
   tags: [],
   metadata: {
+    dbt: { sourceName: 'sales', tableName: 'orders' },
     columns: [
       { name: 'order_id', type: 'integer' },
       { name: 'customer', type: 'text' },
@@ -39,93 +40,82 @@ const model: CanonicalNode = {
   metadata: { dbt: { selectedSourceId: source.id } },
 };
 
+type Handlers = ReturnType<typeof renderGraphHandlersHook>;
+
 describe('Canvas DBT model column handlers', () => {
   beforeEach(resetGraphHandlersTestDoubles);
   afterEach(restoreGraphHandlersTestDoubles);
 
-  it('routes an output toggle through the DBT node authoring command', async () => {
-    const setDraftSession = vi.fn();
+  async function editColumns(
+    input: CanonicalNode,
+    change: (handlers: NonNullable<ReturnType<Handlers['latest']>>) => void
+  ): Promise<CanonicalNode | undefined> {
     const draftSession = {
       ...buildDraftSession(),
       workingSet: {
-        visibleNodeIds: [source.id, model.id],
-        visibleEdges: [{ sourceId: source.id, targetId: model.id }],
+        visibleNodeIds: [input.id, model.id],
+        visibleEdges: [{ sourceId: input.id, targetId: model.id }],
         pendingExplicitNodeIds: [],
       },
     };
     const harness = renderGraphHandlersHook({
       canEditEdges: true,
-      canonicalNodes: [source, model],
+      canonicalNodes: [input, model],
       draftSession,
-      setDraftSession,
     });
-    await harness.render();
+    try {
+      await harness.render();
+      await act(async () => change(harness.latest()!));
+      const update = harness.setDraftSession.mock.calls[0]?.[0];
+      const result = typeof update === 'function' ? update(draftSession) : update;
+      return result?.localNodeCatalog?.[model.id] as CanonicalNode | undefined;
+    } finally {
+      harness.cleanup();
+    }
+  }
 
-    await act(async () => {
-      harness.latest()?.handleToggleCanvasColumnOutput({
+  it('routes an output toggle through the DBT node authoring command', async () => {
+    const updated = await editColumns(source, (handlers) =>
+      handlers.handleToggleCanvasColumnOutput({
         nodeId: model.id,
         columnId: 'customer',
         columnType: 'text',
         output: false,
-      });
-    });
-
-    const sessionUpdate = setDraftSession.mock.calls[0]?.[0];
-    const updatedSession =
-      typeof sessionUpdate === 'function' ? sessionUpdate(draftSession) : sessionUpdate;
-    const updatedModel = updatedSession?.localNodeCatalog?.[model.id];
-    expect(updatedModel).toBeDefined();
-    if (updatedModel == null) {
-      harness.cleanup();
-      return;
-    }
-    expect(createDbtNodeAuthoringMetadata(updatedModel).projectionColumns).toEqual([
+      })
+    );
+    expect(updated).toBeDefined();
+    expect(createDbtNodeAuthoringMetadata(updated!).projectionColumns).toEqual([
       { name: 'order_id', output: true },
       { name: 'customer', output: false },
     ]);
-
-    harness.cleanup();
   });
 
   it('routes column reorder through the DBT node authoring command', async () => {
-    const setDraftSession = vi.fn();
-    const draftSession = {
-      ...buildDraftSession(),
-      workingSet: {
-        visibleNodeIds: [source.id, model.id],
-        visibleEdges: [{ sourceId: source.id, targetId: model.id }],
-        pendingExplicitNodeIds: [],
-      },
-    };
-    const harness = renderGraphHandlersHook({
-      canEditEdges: true,
-      canonicalNodes: [source, model],
-      draftSession,
-      setDraftSession,
-    });
-    await harness.render();
-
-    await act(async () => {
-      harness.latest()?.handleReorderCanvasColumnOutput({
+    const updated = await editColumns(source, (handlers) =>
+      handlers.handleReorderCanvasColumnOutput({
         nodeId: model.id,
         columnId: 'customer',
         targetColumnId: 'order_id',
         placement: 'before',
-      });
-    });
+      })
+    );
+    expect(updated).toBeDefined();
+    expect(createDbtNodeAuthoringMetadata(updated!).projectionColumns).toEqual([
+      { name: 'customer', output: true },
+      { name: 'order_id', output: true },
+    ]);
+  });
 
-    const sessionUpdate = setDraftSession.mock.calls[0]?.[0];
-    const updatedSession =
-      typeof sessionUpdate === 'function' ? sessionUpdate(draftSession) : sessionUpdate;
-    const updatedModel = updatedSession?.localNodeCatalog?.[model.id];
-    expect(updatedModel).toBeDefined();
-    if (updatedModel != null) {
-      expect(createDbtNodeAuthoringMetadata(updatedModel).projectionColumns).toEqual([
-        { name: 'customer', output: true },
-        { name: 'order_id', output: true },
-      ]);
-    }
-
-    harness.cleanup();
+  it('rejects a declared column list without an eligible upstream resource', async () => {
+    const input = { ...source, metadata: { columns: source.metadata?.columns } };
+    const updated = await editColumns(input, (handlers) =>
+      handlers.handleToggleCanvasColumnOutput({
+        nodeId: model.id,
+        columnId: 'customer',
+        columnType: 'text',
+        output: false,
+      })
+    );
+    expect(updated).toBeUndefined();
   });
 });
