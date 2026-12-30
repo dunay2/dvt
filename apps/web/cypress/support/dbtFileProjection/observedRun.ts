@@ -1,5 +1,4 @@
 /** Observe protected browser requests and the terminal state of a file-authoritative dbt run. */
-import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { readLiveRunSnapshot, visitWithLiveWorkspaceSession } from '../liveProtectedRuntime';
 
 export type ObservedRequest = {
@@ -72,11 +71,8 @@ export function visitObservedDbtProject(
   visitWithLiveWorkspaceSession(
     `/canvas?${new URLSearchParams({ authority: 'dbt-project-files', canvasId, projectRoot })}`,
     {
+      language: 'en',
       onBeforeLoad(window) {
-        window.localStorage.setItem(
-          APPLICATION_LANGUAGE_STORAGE_KEY,
-          JSON.stringify({ state: { language: 'en' }, version: 0 })
-        );
         const originalFetch = window.fetch.bind(window);
         window.fetch = (input, init) => {
           const request = input instanceof window.Request ? input : undefined;

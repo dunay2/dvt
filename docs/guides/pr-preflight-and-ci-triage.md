@@ -320,9 +320,14 @@ unconfirmed for application-resource cleanup. This boundary is exercised with
 the actual CLI completion block and a real held module child, not only with a
 deferred JavaScript promise.
 
-On Windows, native Cypress runs up to eight admitted specs per invocation to
-bound memory growth. Each invocation must return fully passing evidence for
-its exact set. The local controlled Chrome command with three explicit
+Native LIVE Cypress runs up to eight admitted specs per invocation on Windows
+and Linux to bound heap growth. The runner preserves the selected order and
+keeps the same database and services across all children. Each invocation must
+return fully passing evidence for its exact set. A failed child stops admission
+of the next batch. The [Linux failure and decision](https://github.com/dunay2/dvt/issues/4593)
+cover the two shards that exhausted the heap with ten and eleven files.
+The same per-process limit applies to controlled Cypress on Windows. The local
+controlled Chrome command with three explicit
 partitions uses up to two isolated processes against one preview. Each process
 has its own evidence folders. A failure stops new work and the runner waits
 for both processes to retire before closing the preview. The shared deadline

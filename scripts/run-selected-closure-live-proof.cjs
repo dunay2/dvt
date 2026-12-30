@@ -335,7 +335,7 @@ function buildLiveProofCypressNativeInvocation(args, platform) {
 
   return {
     command: process.execPath,
-    batches: partitionCypressProofSpecs(specs, platform).map((batch) => [
+    batches: partitionCypressProofSpecs(specs, platform, { live: true }).map((batch) => [
       path.join(__dirname, 'run-selected-closure-cypress.cjs'),
       '--spec',
       batch.join(','),

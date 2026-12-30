@@ -5,6 +5,11 @@
  * @consequence Transport-only stories no longer transitively import canvas scenario builders.
  * @version 1.0.0
  */
+import {
+  APPLICATION_LANGUAGE_STORAGE_KEY,
+  type ApplicationLanguage,
+} from '../../src/app/stores/applicationLanguageStore';
+
 import { installE2eApiFetchStub } from './e2eApiStub';
 import {
   buildAuthorizationHeaders,
@@ -46,6 +51,7 @@ export function resolveLiveWorkspaceSession(): E2eWorkspaceSession {
 export function visitWithLiveWorkspaceSession(
   path: string,
   options: {
+    language?: ApplicationLanguage;
     onBeforeLoad?: (window: Cypress.AUTWindow) => void;
   } = {}
 ): void {
@@ -56,6 +62,12 @@ export function visitWithLiveWorkspaceSession(
       window.localStorage.clear();
       seedE2eWorkspaceSession(window, session);
       installE2eApiFetchStub(window);
+      if (options.language) {
+        window.localStorage.setItem(
+          APPLICATION_LANGUAGE_STORAGE_KEY,
+          JSON.stringify({ state: { language: options.language }, version: 0 })
+        );
+      }
       options.onBeforeLoad?.(window);
     },
   });

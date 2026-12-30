@@ -1,7 +1,6 @@
 /** Compile and inspect a saved model, reusing native parameters across real PostgreSQL Runs. */
 import { parsePlanPreviewPersistResponse } from '@dvt/contracts';
 
-import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { inspectCommandRun, readCommandReceipt } from '../../support/dbtFileProjection/commandRun';
 import { openDbtCodeFile } from '../../support/dbtFileProjection/observedRun';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
@@ -121,14 +120,7 @@ function checkRecordedRevision(path: string, outcome: Attempt, tab = 'Provenance
 
 function revisitFailedRun(): void {
   cy.get<string>('@failedPath').then((path) => {
-    visitWithLiveWorkspaceSession(path, {
-      onBeforeLoad(window) {
-        window.localStorage.setItem(
-          APPLICATION_LANGUAGE_STORAGE_KEY,
-          JSON.stringify({ state: { language: 'es' }, version: 0 })
-        );
-      },
-    });
+    visitWithLiveWorkspaceSession(path, { language: 'es' });
     cy.contains('[data-slot="run-detail-status"]', /^Fallida$/iu, { timeout: 30_000 }).should(
       'be.visible'
     );
