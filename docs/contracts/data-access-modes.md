@@ -219,7 +219,7 @@ filters, literals and relation names. Discard a stale pair before display.
 Estimates cannot establish equivalent results or elapsed time. GET compare
 remains transient for compatibility.
 
-#### Target plan receipts
+### Target plan receipts
 
 [GH-3116](https://github.com/dunay2/dvt/issues/3116#issuecomment-7886389138)
 governs the Canvas model inspection boundary. Its application ports
