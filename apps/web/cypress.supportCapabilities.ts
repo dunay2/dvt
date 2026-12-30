@@ -201,6 +201,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/dbtFileProjection/references.ts': ['available'],
   'apps/web/cypress/support/codeWorkbench/bootstrap.ts': ['controlled'],
   'apps/web/cypress/support/modelSqlAuthoring.ts': ['controlled'],
+  'apps/web/cypress/support/modelSqlProjection.ts': ['controlled'],
   'apps/web/cypress/support/emptyModelDeletion.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/canvasFrameSampler.ts': ['controlled', 'available'],
   'apps/web/cypress/support/canvasDocumentFrames.ts': MODEL_SESSION_CONSUMER,

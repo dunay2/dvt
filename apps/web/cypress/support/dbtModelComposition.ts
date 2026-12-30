@@ -44,7 +44,7 @@ export type DiscoveredDbtCompositionSeed = Omit<DbtCompositionSeed, 'definitionF
   Readonly<{ projection: DbtProjectGraphProjection }>;
 
 export function stubDiscoveredDbtComposition(): DiscoveredDbtCompositionSeed {
-  const initial = stubWorkbenchScenario('saved-join');
+  const initial = stubWorkbenchScenario('saved-join', { allowFiles: true });
   const source = initial.nodes.find((node) => node.role === 'input')!;
   const sourceRef = ConnectedSourceRefSchema.parse(source.metadata?.connectedSourceRef);
   const { definition, projection } = stubDbtModelPublication(sourceRef.connectionRef);
