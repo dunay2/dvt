@@ -176,7 +176,7 @@ describe('file-backed native unit tests', () => {
           inspectUnit(second, 'pass');
         });
       });
-      visitWithLiveWorkspaceSession(failed);
+      visitWithLiveWorkspaceSession(failed, { language: 'es' });
       cy.get('@failure').then((previous) => {
         inspectUnit(failed, 'fail', 'Prueba unitaria').should('equal', previous);
       });
