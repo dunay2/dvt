@@ -2,7 +2,7 @@
  * Owned concern: orchestrate Canvas plan-preview persistence before run start
  * without creating authoritative runtime execution identity.
  */
-import { attachSelectionIntentToOutcome } from './canvasPreviewOutcomeProjection';
+import { DVT_REJECTIONS } from '@dvt/contracts';
 import type { IPlansPort, PlanPreviewOutcome } from '../../ports/plans';
 import type { IGraphDbtWorkspaceArtifactPublicationCommandPort } from '../../ports/graphDbtWorkspaceArtifactPublication';
 import type { IGraphDbtModelCompilationQueryPort } from '../../ports/graphDbtModelCompilation';
@@ -38,7 +38,6 @@ export type CanvasPlanActionArgs = Readonly<{
   selectionIntent: CanvasExecutionSelectionIntent;
   sessionContext: Pick<SessionContextPort, 'buildRunContext' | 'getWorkspaceScopeSnapshot'>;
   workspaceNodeIds: readonly string[];
-  publicationRequirements?: import('./canvasRequirementPolicy').FlowRequirements;
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
 }>;
 
@@ -54,6 +53,36 @@ export type CanvasPlanActionResult = Readonly<{
       }
   );
 
+function attachSelectionIntentToOutcome(
+  outcome: PlanPreviewOutcome,
+  selection: {
+    readonly selectionMode: 'explicit' | 'workspace';
+    readonly requestedRootNodeIds: readonly string[];
+    readonly derivedDependencyNodeIds: readonly string[];
+    readonly scopedNodeIds: readonly string[];
+  }
+): PlanPreviewOutcome {
+  if (outcome.kind === 'selection-rejected') {
+    return outcome;
+  }
+
+  return {
+    ...outcome,
+    plan: {
+      ...outcome.plan,
+      preview: {
+        ...(outcome.plan.preview ?? {}),
+        selectionIntent: {
+          mode: selection.selectionMode,
+          requestedRootNodeIds: [...selection.requestedRootNodeIds],
+          derivedDependencyNodeIds: [...selection.derivedDependencyNodeIds],
+          authorizedScopeNodeIds: [...selection.scopedNodeIds],
+        },
+      },
+    },
+  };
+}
+
 function formatPlanActionErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.trim() : '';
   return message && !/^Request to \/plans\/preview failed \(/.test(message)
@@ -68,7 +97,6 @@ type ProtectedDvtPreviewArgs = Pick<
   | 'canonicalEdges'
   | 'selectionIntent'
   | 'workspaceNodeIds'
-  | 'publicationRequirements'
   | 'plansService'
   | 'sessionContext'
 > & { execution: Extract<CanvasPlanExecution, { kind: 'dvt_protected_preview' }> };
@@ -80,20 +108,21 @@ async function previewProtectedDvtGraph(
     canonicalEdges,
     selectionIntent,
     workspaceNodeIds,
-    publicationRequirements,
     execution,
     plansService,
     sessionContext,
   }: ProtectedDvtPreviewArgs,
   fail: (message: string) => CanvasPlanActionResult
 ): Promise<CanvasPlanActionResult> {
+  if (graphDraftCanvasId == null) {
+    return fail(canvasViewCopy.planGraphAuthorityRefusedMessage);
+  }
   const dvtProjection = buildProtectedDvtPreviewProjection({
     canvasId: graphDraftCanvasId,
     canonicalNodes,
     canonicalEdges,
     selectionIntent,
     workspaceNodeIds,
-    publicationRequirements,
   });
   if (!dvtProjection.ok) {
     return fail(resolveCanvasExecutionGraphFailureMessage(dvtProjection, canvasViewCopy));
@@ -101,21 +130,27 @@ async function previewProtectedDvtGraph(
   const previewOutcome = await plansService.previewPlan({
     previewProfile: execution.previewProfile,
     selection: dvtProjection.selection,
-    concurrency:
-      dvtProjection.review.maxParallel === 1
-        ? { kind: 'sequential' }
-        : { kind: 'bounded', maxParallel: dvtProjection.review.maxParallel },
     context: sessionContext.buildRunContext('preview_context'),
     provenance: {
       kind: 'dvt-protected-workspace-graph',
-      canvasId: dvtProjection.review.canvasId,
+      canvasId: graphDraftCanvasId,
     },
     persist: true,
   });
   return {
     ok: true,
     draftSignature: dvtProjection.draftSignature,
-    previewOutcome: attachSelectionIntentToOutcome(previewOutcome, dvtProjection),
+    previewOutcome:
+      previewOutcome.kind === 'selection-rejected' &&
+      previewOutcome.rejection.cause === DVT_REJECTIONS.runDispositionUnsupported.cause
+        ? {
+            ...previewOutcome,
+            affectedModel: {
+              nodeId: dvtProjection.selectedRoot.id,
+              name: dvtProjection.selectedRoot.name,
+            },
+          }
+        : attachSelectionIntentToOutcome(previewOutcome, dvtProjection),
     writtenArtifactPaths: [],
   };
 }
@@ -179,7 +214,6 @@ export async function executeCanvasPlanAction({
   selectionIntent,
   sessionContext,
   workspaceNodeIds,
-  publicationRequirements,
   flushDraftForExecution,
 }: CanvasPlanActionArgs): Promise<CanvasPlanActionResult> {
   const writtenArtifactPaths: string[] = [];
@@ -202,21 +236,43 @@ export async function executeCanvasPlanAction({
       canonicalNodes,
       canonicalEdges,
       workspaceNodeIds,
-      publicationRequirements,
       flushDraftForExecution,
     });
     if (!flushedDraft.ok) return fail(flushedDraft.message);
-    const input = {
-      ...flushedDraft,
-      graphDraftCanvasId,
-      selectionIntent,
-      plansService,
-      sessionContext,
-    };
+    canonicalNodes = flushedDraft.canonicalNodes;
+    canonicalEdges = flushedDraft.canonicalEdges;
+    workspaceNodeIds = flushedDraft.workspaceNodeIds;
     if (execution.kind === 'dvt_protected_preview') {
-      return await previewProtectedDvtGraph({ ...input, execution }, fail);
+      return await previewProtectedDvtGraph(
+        {
+          graphDraftCanvasId,
+          canonicalNodes,
+          canonicalEdges,
+          selectionIntent,
+          workspaceNodeIds,
+          execution,
+          plansService,
+          sessionContext,
+        },
+        fail
+      );
     }
-    return await previewPlannerGraph({ ...input, canPlan, execution }, writtenArtifactPaths, fail);
+
+    return await previewPlannerGraph(
+      {
+        graphDraftCanvasId,
+        canPlan,
+        canonicalEdges,
+        canonicalNodes,
+        execution,
+        plansService,
+        selectionIntent,
+        sessionContext,
+        workspaceNodeIds,
+      },
+      writtenArtifactPaths,
+      fail
+    );
   } catch (error) {
     return fail(formatPlanActionErrorMessage(error));
   }
@@ -285,11 +341,7 @@ async function previewPlannerGraph(
 async function prepareCanvasPlanDraft(
   args: Pick<
     CanvasPlanActionArgs,
-    | 'canonicalNodes'
-    | 'canonicalEdges'
-    | 'workspaceNodeIds'
-    | 'publicationRequirements'
-    | 'flushDraftForExecution'
+    'canonicalNodes' | 'canonicalEdges' | 'workspaceNodeIds' | 'flushDraftForExecution'
   >
 ): Promise<CanvasExecutionDraftGraph> {
   if (args.flushDraftForExecution) return args.flushDraftForExecution();
@@ -298,6 +350,5 @@ async function prepareCanvasPlanDraft(
     canonicalNodes: args.canonicalNodes,
     canonicalEdges: args.canonicalEdges,
     workspaceNodeIds: args.workspaceNodeIds,
-    publicationRequirements: args.publicationRequirements,
   };
 }

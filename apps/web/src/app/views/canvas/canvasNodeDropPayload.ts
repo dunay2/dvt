@@ -1,6 +1,5 @@
 /** Owned concern: decode Canvas drag identities and canonical node payloads. */
-import type { CanvasGraphStrategy } from '../../plugins/graphStrategyContracts';
-import { CANONICAL_NODE_DRAG_MIME_TYPE, type CanonicalNode } from '../../types/canonical';
+import type { CanonicalNode } from '../../types/canonical';
 import {
   isCanonicalNodeStatus,
   isCoreNodeRole,
@@ -161,37 +160,4 @@ export function parseCanonicalNodeDragPayload(payload: string): CanonicalNode | 
   }
 
   return buildCanonicalNodeFromDropPayload(parsed);
-}
-
-export function canvasNodeDropEffect(
-  transfer: DataTransfer,
-  editable: boolean
-): DataTransfer['dropEffect'] {
-  if (!editable) return 'none';
-  const copy = transfer.types?.some(
-    (type) => type === CANVAS_CATALOG_NODE_DRAG_MIME_TYPE || type === CANONICAL_NODE_DRAG_MIME_TYPE
-  );
-  return copy ? 'copy' : 'move';
-}
-
-type CanvasDrop =
-  | Readonly<{ kind: 'instance'; id: string }>
-  | Readonly<{ kind: 'node'; node: CanonicalNode }>
-  | Readonly<{ kind: 'invalid' }>;
-
-export function readCanvasDraftDrop(
-  transfer: DataTransfer,
-  strategy: CanvasGraphStrategy | null,
-  catalogue: ReadonlyMap<string, CanonicalNode>
-): CanvasDrop | null {
-  if (transfer.types?.includes(CANVAS_CATALOG_NODE_DRAG_MIME_TYPE)) {
-    const reference = readCanvasCatalogNodeDragReference(transfer);
-    if (!reference || reference.scopeKey != null) return { kind: 'invalid' };
-    if (!catalogue.has(reference.id)) return { kind: 'invalid' };
-    return { kind: 'instance', id: reference.id };
-  }
-  const node =
-    parseCanonicalNodeDragPayload(transfer.getData(CANONICAL_NODE_DRAG_MIME_TYPE)) ??
-    strategy?.parseDropPayload(transfer);
-  return node ? { kind: 'node', node } : null;
 }

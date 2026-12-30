@@ -7,23 +7,12 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
-import { stubModelSqlAuthoring } from '../../support/modelSqlAuthoring';
 import {
   filteredModelSqlSource,
   modelSqlSource,
-  renamedModelSqlSource,
-} from '../../support/modelSqlProjection';
-import {
-  pressEditorShortcut,
-  pressNativeKey,
-  replaceNativeEditorText,
-} from '../../support/nativeKeyboard';
-import {
-  browserPoint,
-  moveBrowserPointer,
-  pressBrowserPointer,
-  releaseBrowserPointer,
-} from '../../support/relationalWorkbench/browserPointer';
+  stubModelSqlAuthoring,
+} from '../../support/modelSqlAuthoring';
+import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -49,30 +38,6 @@ const physicalSql = 'SELECT customers.country FROM public.customers';
 type ModelSqlJourney = ReturnType<typeof stubModelSqlAuthoring> & { writesBefore: number };
 
 describe('Model SQL authoring', () => {
-  it('keeps the caret, Backspace and undo aligned with a quote before a comma', () => {
-    const { model, prefix } = stubModelSqlAuthoring();
-    selectModel(model);
-    waitForE2eApiCall(`${prefix}/sql-context`, 'GET');
-    const field = 'staged_sales_lines.customer_id';
-    const line = `${panel} .monaco-editor .view-line`;
-    replaceModelSql(`SELECT\n  ${field}",\n  staged_sales_lines.order_id`);
-    cy.get(line).eq(1).should('contain.text', `${field}",`);
-    cy.document().then((doc) => doc.fonts.ready);
-    pressNativeKey('ArrowUp');
-    pressNativeKey('End');
-    clickBeforeComma(line);
-    pressNativeKey('Backspace');
-    cy.get(line).eq(1).should('contain.text', `${field},`);
-    pressEditorShortcut('z');
-    cy.get(line).eq(1).should('contain.text', `${field}",`);
-    pressNativeKey('End');
-    pressNativeKey('ArrowLeft');
-    pressNativeKey('Backspace');
-    cy.get(line).eq(1).should('contain.text', `${field},`);
-    // Let the next test navigate without triggering the unsaved draft guard.
-    cy.get(`${panel} [aria-label="Discard SQL changes"]`).click();
-  });
-
   it('docks the same SQL draft beside or below its graph and restores the independent sheet', () => {
     const { model, prefix } = stubModelSqlAuthoring(false, undefined, ['workspace:sql:execute']);
     selectModel(model);
@@ -136,9 +101,8 @@ describe('Model SQL authoring', () => {
         positions.set(selector, readWorkbenchCardPosition($card[0]))
       );
     }
-    verifyIdenticalProjection(journey, positions);
-    regenerateWithoutMoving(journey, positions, renamedModelSqlSource);
-    regenerateWithoutMoving(journey, positions, modelSqlSource);
+    regenerateWithoutMoving(journey, positions);
+    regenerateWithoutMoving(journey, positions);
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     cy.get(
       `.react-flow__node[data-id="${journey.model.id}"] [data-slot="canvas-node-shell"]`
@@ -201,31 +165,9 @@ function assertGeneratedFilterLayout(
   });
 }
 
-function verifyIdenticalProjection(
-  journey: ModelSqlJourney,
-  positions: ReadonlyMap<string, { x: number; y: number }>
-): void {
-  openContextualModelSql();
-  cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
-  cy.get(projectCard)
-    .invoke('attr', 'data-relation-id')
-    .then((id) => {
-      const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
-      cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
-      waitForE2eApiCall(`${journey.prefix}/sql-compilation`, 'POST');
-      cy.contains(`${panel} [role="status"]`, 'Valid').should('be.visible');
-      assertModelDraftIsDurable();
-      cy.get(collapseSqlButton).last().click();
-      cy.get(projectCard).should('have.attr', 'data-relation-id', id);
-      cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writes));
-    });
-  assertModelWorldPositions(positions);
-}
-
 function regenerateWithoutMoving(
   journey: ModelSqlJourney,
-  positions: ReadonlyMap<string, { x: number; y: number }>,
-  nextSql: string
+  positions: ReadonlyMap<string, { x: number; y: number }>
 ): void {
   let previousOperation = '';
   cy.get(projectCard)
@@ -237,14 +179,7 @@ function regenerateWithoutMoving(
     journey.writesBefore = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
   });
   openContextualModelSql();
-  cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
-  replaceModelSql(nextSql);
   cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
-  cy.wrap(null).should(() =>
-    expect(
-      getE2eApiCalls(`${journey.prefix}/sql-compilation`, 'POST').at(-1)?.body
-    ).to.have.property('sql', nextSql)
-  );
   assertModelDraftIsDurable();
   cy.wrap(null).should(() =>
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(journey.writesBefore + 1)
@@ -280,9 +215,7 @@ function selectModel(model: ModelSqlJourney['model']): void {
   });
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
   cy.get('#shell-canvas-navigation').click();
-  cy.get('[data-slot="canvas-explorer-catalogue-search"]:visible')
-    .should('have.length', 1)
-    .type(model.name);
+  cy.get('[data-slot="canvas-explorer-panel"]:visible input[type="search"]').type(model.name);
   cy.get(`[data-slot="canvas-explorer-panel"]:visible [data-element-id="${model.id}"]`)
     .click()
     .should('have.attr', 'aria-pressed', 'true');
@@ -313,10 +246,9 @@ function assertSqlViewRetainsSelection(model: ModelSqlJourney['model']): void {
   );
   cy.get('[data-slot="left-navigation-nav"] [data-active="true"]').should('have.length', 1);
   cy.get(panel).should('be.visible');
-  cy.get('[data-slot="comparison-explorer"] [data-slot="canvas-explorer-catalogue-search"]').should(
-    'have.value',
-    model.name
-  );
+  cy.get(
+    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]'
+  ).should('have.value', model.name);
   cy.get('[data-slot="canvas-model-main-tab"][aria-selected="true"]').should(
     'have.text',
     model.name
@@ -461,37 +393,6 @@ function generateSemanticModel(journey: ModelSqlJourney): void {
 function editSqlWithPreviousResults(): void {
   replaceModelSql(physicalSql);
   cy.contains('[data-slot="canvas-model-data"]', 'Previous results').should('be.visible');
-}
-
-/** Measure the rendered comma independently of Monaco's cached column positions. */
-function clickBeforeComma(lineSelector: string): void {
-  cy.get(lineSelector)
-    .eq(1)
-    .then(($line) => {
-      const line = $line[0]!;
-      const doc = line.ownerDocument;
-      const text = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT).lastChild() as Text;
-      const comma = doc.createRange();
-      comma.setStart(text, text.length - 1);
-      comma.setEnd(text, text.length);
-      expect(comma.toString()).to.equal(',');
-      const glyph = comma.getBoundingClientRect();
-      const bounds = line.getBoundingClientRect();
-      const point = browserPoint(line, { x: (glyph.left - bounds.left) / bounds.width });
-      cy.get(`${panel} .monaco-editor .cursors-layer .cursor`)
-        .first()
-        .should(($cursor) => {
-          expect(
-            $cursor[0]!.getBoundingClientRect().left,
-            'End places the caret past the comma'
-          ).to.be.closeTo(glyph.right, 1);
-        });
-      cy.then(async () => {
-        await moveBrowserPointer(point);
-        await pressBrowserPointer(point);
-        await releaseBrowserPointer(point);
-      });
-    });
 }
 
 function replaceModelSql(nextSql: string): void {

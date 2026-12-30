@@ -11,7 +11,6 @@ type Props = Omit<ComponentProps<typeof CanvasRelationalTreeSourceCatalogue>, 'q
 
 export function CanvasRelationalSourceCatalogueTemplate({
   items,
-  instances,
   copy,
   editorCopy,
   draggable,
@@ -25,7 +24,6 @@ export function CanvasRelationalSourceCatalogueTemplate({
           <li key={item.key} className={styles.actionRow}>
             <CanvasRelationalTreeSourceCard
               item={item}
-              count={instances.get(item.sourceNodeId ?? '')?.length ?? 0}
               copy={copy}
               draggable={draggable === true}
               onSelect={onSelect}

@@ -44,15 +44,13 @@ export function CanvasModelDataPanel({
     }>;
     actions: Readonly<{ load: () => Promise<void> }>;
   }>): JSX.Element {
-  const action = sample == null ? copy.preview : copy.refresh;
-  const actionLabel = compact ? action + ' · ' + nodeName : action;
   const previewAction = (
     <Button
       data-slot="canvas-model-preview"
       size="sm"
       variant={compact ? 'ghost' : 'default'}
-      title={actionLabel}
-      aria-label={actionLabel}
+      title={sample == null ? copy.preview : copy.refresh}
+      aria-label={sample == null ? copy.preview : copy.refresh}
       className={styles.previewAction}
       data-compact={compact}
       disabled={!available}

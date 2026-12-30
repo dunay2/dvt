@@ -51,11 +51,7 @@ async function mount(): Promise<Controls> {
     sessionContext,
     workspaceFilesQuery: { getFileContent: read, listFiles: tree },
     workspaceFileContentCommand: { saveFileContent: save },
-    workspaceFileHistoryQuery: {
-      getDbtProjectGitStatus: vi.fn(),
-      getFileHistory: history,
-      getFileVersionContent: vi.fn(),
-    },
+    workspaceFileHistoryQuery: { getFileHistory: history, getFileVersionContent: vi.fn() },
   };
   const view = (text: string): React.JSX.Element => (
     <AppServicesProvider overrides={overrides}>

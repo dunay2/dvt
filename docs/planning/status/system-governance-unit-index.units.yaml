@@ -176,9 +176,6 @@ units:
       - apps/api/test/integration/sqlReadProof/oracle.ts
       - apps/api/test/integration/sqlReadProof/postgres.test.ts
       - apps/api/test/integration/sqlReadProof/postgresSourceTypeDiscovery.test.ts
-      - apps/api/test/integration/sqlReadProof/directRead.test.ts
-      - apps/api/test/integration/sqlReadProof/groupedSelect.fixtures.ts
-      - apps/api/test/integration/sqlReadProof/groupedSelect.test.ts
     governance:
       - >-
         docs/planning/proposals/mandatory/runtime-and-contracts/vtx2-generic-execution-workload-projection-plan-20260903.md
@@ -650,14 +647,6 @@ units:
       - apps/api/test/application/services/readDbtTestFailureSample.test.ts
       - apps/api/test/application/services/dbt/InstallDbtProjectPackages.test.ts
       - apps/api/test/application/services/dbt/CompileDbtAnalysis.test.ts
-      - >-
-        apps/api/test/application/services/graphDbtWorkspaceArtifactPublication/PublishNativeDbtModel.test.ts
-      - apps/api/test/application/services/dvtRunContext.test-support.ts
-      - apps/api/test/application/services/postgresRunSelection.test.ts
-      - apps/api/test/application/services/getRunStatus.test-support.ts
-      - apps/api/test/application/services/getRunStatusUseCase.events.test.ts
-      - apps/api/test/application/services/getRunStatusUseCase.materialization.test.ts
-      - apps/api/test/application/services/getRunStatusUseCase.recovery.test.ts
     excludes:
       - apps/api/src/application/services/StoredExecutablePlanResolver.ts
       - apps/api/src/application/services/StoredPlanExecutabilityValidator.ts
@@ -1278,10 +1267,6 @@ units:
       - apps/api/test/integration/worksheetCanvasLiteralModel.integration.test.ts
       - apps/api/test/integration/worksheetSelfJoinPublication.integration.test.ts
       - apps/api/test/integration/dvtInstancePublication.integration.test.ts
-      - apps/api/test/fixtures/authorizedCanvasProjection.ts
-      - apps/api/test/integration/sqlReadProof/viewProjection.test.ts
-      - apps/api/test/application/services/postgresPlanPublications.test.ts
-      - apps/api/test/fixtures/dvtInstancePublicationDraft.ts
     excludes:
       - apps/web/**
       - apps/api/src/infrastructure/**
@@ -1372,37 +1357,6 @@ units:
       - PreviewPlanUseCase
     governance:
       - docs/architecture/components/api/execution-selection-admission-component.md
-  - id: SYS-API-FLOW-VIEW-REMOVAL
-    name: Named Flow view removal
-    parent: SYS-API-APPLICATION-SERVICES
-    level: component
-    status: superseded
-    childrenRequired: false
-    ownedConcern:
-      Named layouts retired. The current Flow owns its project lifecycle and full Git revision.
-    dddOwner: Workspace Files / named Flow view working copy
-    cqRails:
-      none - named Flow view removal superseded by project Flow lifecycle and Git file history
-    responsibilities:
-      - >-
-        Validate the canonical named view, its stored project scope and the observed revision before
-        invoking the file delete precondition.
-    nonGoals:
-      - Graph editing, git history mutation, physical warehouse changes and authentication.
-    reasonsToChange:
-      - View identity, file scope or compare-and-swap receipt requirements change.
-    owns: []
-    invariants:
-      - No successful receipt without validation and a confirmed conditional repository delete.
-    transitions:
-      - Observed revision to deleted working copy or rejected request.
-    consumers:
-      - Protected Workspace Files HTTP routes.
-    governance:
-      - docs/architecture/components/web/code-workbench-workspace-files-component.md
-      - https://github.com/dunay2/dvt/issues/4490#issuecomment-7943643138
-    fowlerSignals:
-      - boundary_drift
   - id: SYS-API-HTTP-ACCESS
     name: HTTP bearer and requested-scope adaptation
     parent: SYS-API-ROOT
@@ -2328,8 +2282,7 @@ units:
     dddOwner: WorkspaceFile content tree and version-history transport
     cqRails: >-
       ListWorkspaceFiles; GetWorkspaceFileContent; SaveWorkspaceFileContent;
-      GetWorkspaceFileHistory; CommitWorkspaceFileVersion; GetWorkspaceFileVersionContent;
-      GetDbtProjectGitStatus
+      GetWorkspaceFileHistory; CommitWorkspaceFileVersion; GetWorkspaceFileVersionContent
     responsibilities:
       - >-
         Adapt the existing scoped workspace file tree/content/save and history/version ports,
@@ -2350,9 +2303,6 @@ units:
       - apps/api/src/entrypoints/http/workspaceFilesRoutes.ts
       - apps/api/test/entrypoints/http/workspaceFileHistoryRoutes.test.ts
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.test.ts
-      - apps/api/src/entrypoints/http/workspaceFileVersionCommitBody.ts
-      - apps/api/src/entrypoints/http/workspaceFileRevisionInput.ts
-      - apps/api/test/entrypoints/http/workspaceFilesRoutes.fixture.ts
     invariants:
       - >-
         Missing bearer/scope, invalid paths, revoked file capability and stale revisions reject;
@@ -2466,7 +2416,6 @@ units:
       - apps/api/test/infrastructure/projectGitHub/GitHubAppCatalog.test.ts
       - apps/api/test/infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.test.ts
       - apps/api/test/infrastructure/dbt/isolatedDbtPackageInstallation.test.ts
-      - apps/api/test/infrastructure/workspaceFiles/DbtProjectGit.test.ts
     excludes:
       - apps/api/src/infrastructure/startRun/ArtifactBackedRunExecutionContextResolver.ts
       - apps/api/src/infrastructure/startRun/ArtifactStoreDbtProjectBundleBindingPolicy.ts
@@ -5777,8 +5726,6 @@ units:
     owns:
       - scripts/run-selected-closure-live-proof.cjs
       - scripts/run-selected-closure-live-proof.test.cjs
-      - scripts/verify-analytical-worksheet.cjs
-      - scripts/verify-analytical-worksheet.test.cjs
     invariants:
       - >-
         Proof preparation and execution remain scoped, owned and fail closed; no real user workspace
@@ -9518,10 +9465,6 @@ units:
       - apps/web/src/app/components/canvas/canvasNodeFlowActions.ts
       - apps/web/cypress/support/canvasComputedAppearance.ts
       - apps/web/src/app/views/canvas/CanvasGraphSurface.tsx
-      - apps/web/src/app/views/canvas/CanvasViewportProjection.tsx
-      - apps/web/src/app/views/canvas/CanvasViewportProjection.test.tsx
-      - apps/web/cypress/support/workbenchExplorer.ts
-      - apps/web/src/app/views/canvas/canvasSchemaAssignment.ts
     invariants:
       - >-
         Preserve existing typed authority, scope and accepted-state guards; no new product API or
@@ -9756,7 +9699,6 @@ units:
       - apps/web/src/app/views/code/useOperationSqlCompilation.ts
       - apps/web/src/app/views/code/workspaceDbtProjectConfiguration.ts
       - apps/web/src/app/views/code/workspaceFileCreationPath.ts
-      - apps/web/src/app/views/code/WorkspaceCommitForm.tsx
     invariants:
       - >-
         Preserve existing typed authority, scope and accepted-state guards; no new product API or
@@ -9806,10 +9748,6 @@ units:
       - apps/web/src/app/views/canvas/canvasDbtRelationCatalog.ts
       - apps/web/src/app/views/canvas/canvasDbtArtifactSource.ts
       - apps/web/src/app/views/canvas/canvasDbtRelationCatalog.test.ts
-      - apps/web/src/app/views/canvas/CanvasDbtPublication.tsx
-      - apps/web/src/app/views/canvas/useCanvasDbtPublication.ts
-      - apps/web/src/app/views/canvas/CanvasDbtPublication.test.tsx
-      - apps/web/src/app/views/canvas/canvasDbtPublicationCopy.ts
     invariants:
       - Projection has no persistence effects or authorization decisions.
       - Evaluation-local reuse preserves typed failures and isolates authoring overrides.
@@ -10348,7 +10286,7 @@ units:
       ListProjects, SelectWorkspaceScope, ListWorkspaceFiles, GetWorkspaceFileContent,
       GetWorkspaceFileHistory, GetWorkspaceFileVersionContent, CommitWorkspaceFileVersion,
       ListWarehouseConnections, CreateWarehouseConnection, RenameWarehouseConnection,
-      TestWarehouseConnection, GetDbtProjectGitStatus
+      TestWarehouseConnection
     responsibilities:
       - >-
         Present the granted tenant project catalogue and its selected environment on the protected
@@ -11033,4 +10971,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: 31bdc6ebd70a0ab26e32cf86b6debf70141c6562f4a196634caad151fb1b4fdd
+projectionSha256: b1c8178c47633119f853f8c98b029c309f8a46905665a17a23670129453fcd6b

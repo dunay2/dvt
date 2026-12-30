@@ -36,6 +36,7 @@ evidence:
     - pnpm --filter @dvt/web typecheck
     - pnpm --filter @dvt/web test:unit:run src/app/services/dbtProject/dbtProjectImport.api.test.ts src/app/components/dbtProjectImport/dbtProjectImportPresentationModel.test.ts
     - pnpm --filter @dvt/web test:presentation:run src/app/components/dbtProjectImport src/app/services/AppServicesContext.test.tsx
+    - null
     - pnpm --filter @dvt/web exec tsc -p tsconfig.eslint.json --noEmit
     - node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts
 ---

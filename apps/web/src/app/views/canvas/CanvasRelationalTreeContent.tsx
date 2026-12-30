@@ -1,5 +1,4 @@
 /** Owned concern: present the active authoring or inspection view of one Model. */
-import { CanvasModelInputProvider, CanvasModelInspectorDock } from './CanvasModelInspectorDock';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type {
   CanvasRelationalTreeAuthoringContract,
@@ -11,7 +10,7 @@ import { CanvasRelationalTreeAuthoring } from './CanvasRelationalTreeAuthoring';
 import { CanvasPendingJoinDiagnostics } from './CanvasPendingJoinDiagnostics';
 import { projectCanvasRelationalTreeAuthoringView } from './canvasRelationalTreeAuthoringView';
 import { CanvasRelationalTreeInspection } from './CanvasRelationalTreeInspection';
-import type { CanvasModelOutputInspectorState } from './useModelOutputSelection';
+import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
 import { CanvasRelationalFieldSelectionProvider } from './CanvasRelationalFieldSelectionProvider';
 import { CanvasRelationalOperationMenuProvider } from './operation-menu/CanvasRelationalOperationMenuContext';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
@@ -38,7 +37,10 @@ export function CanvasRelationalTreeContent(props: CanvasRelationalTreeContentPr
   const authoringView = projectCanvasRelationalTreeAuthoringView(props, props.onSelectRelation);
   const enabled = props.model.authoringAvailable && !props.pendingCondition;
   return (
-    <CanvasModelInputProvider inspection={props}>
+    <div
+      data-slot="canvas-relational-tree-surface"
+      className="relative h-full min-h-0 w-full min-w-0 overflow-hidden"
+    >
       <CanvasRelationalFieldSelectionProvider
         enabled={enabled}
         onChange={props.model.session.setJoinDraft}
@@ -53,7 +55,7 @@ export function CanvasRelationalTreeContent(props: CanvasRelationalTreeContentPr
           </CanvasJoinTypeChangeProvider>
         </CanvasRelationalOperationMenuProvider>
       </CanvasRelationalFieldSelectionProvider>
-    </CanvasModelInputProvider>
+    </div>
   );
 }
 
@@ -83,15 +85,12 @@ function CanvasRelationalTreeContentView(
   }
   if (model.projection == null || model.session.restorationUnavailable)
     return (
-      <div className="flex h-full min-w-0">
-        <section
-          data-slot="canvas-relational-tree-unavailable"
-          className="grid flex-1 place-items-center p-6 text-center text-sm text-(--text-muted)"
-        >
-          {model.unavailableMessage}
-        </section>
-        <CanvasModelInspectorDock projection={null} />
-      </div>
+      <section
+        data-slot="canvas-relational-tree-unavailable"
+        className="grid min-h-64 place-items-center p-6 text-center text-sm text-(--text-muted)"
+      >
+        {model.unavailableMessage}
+      </section>
     );
   return <CanvasRelationalTreeInspection {...props} />;
 }

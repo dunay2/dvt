@@ -47,10 +47,9 @@ function useTabSwitch(onSelectCanvas: CanvasDocumentNavigation['onSelectCanvas']
 
 // The shell withholds its guarded command while saving. Only a switch started
 // by this strip can collect a later click, never an unrelated draft save.
-export function useCanvasTabSwitch(navigation: CanvasDocumentNavigation, active?: boolean) {
+export function useCanvasTabSwitch(navigation: CanvasDocumentNavigation) {
   const { onSelectCanvas } = navigation;
-  const admitted = useContext(DocumentForeground);
-  const foreground = active ?? admitted;
+  const foreground = useContext(DocumentForeground);
   const { pending, setPending, open, defer } = useTabSwitch(onSelectCanvas);
   useLayoutEffect(() => {
     if (!pending) return;

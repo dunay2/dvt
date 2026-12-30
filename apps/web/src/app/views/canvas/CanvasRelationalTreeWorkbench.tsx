@@ -6,7 +6,6 @@
  * @version 1.1.0
  */
 import { forwardRef, useEffect, useState } from 'react';
-import { stagedAnalysisBinding } from './canvasRelationalTreeAuthoringView';
 import { CanvasConnectionInsertion } from './CanvasConnectionInsertion';
 import { CanvasModelLayoutSession } from './CanvasModelLayoutSession';
 import { CanvasRelationAnalysisContext } from './CanvasRelationAnalysisContext';
@@ -21,10 +20,7 @@ import { useCanvasWorkbenchFocusRecovery } from './useCanvasWorkbenchFocus';
 import { useCanvasRelationalTreeSessionActions } from './useCanvasRelationalTreeSessionActions';
 import { CanvasOperationPreviewProvider } from './CanvasOperationDataPreview';
 import { CanvasOperationInspectorTabs } from './canvasOperationInspectorPresentation';
-import {
-  useModelOutputSelection,
-  type CanvasModelOutputInspectorState,
-} from './useModelOutputSelection';
+import { useCanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
 import styles from './CanvasRelationalTreeWorkbench.module.css';
 import { CanvasModelCompositionDropSurface } from './CanvasModelCompositionDropSurface';
 import { useCanvasModelBrowserPresentation } from './CanvasModelBrowser';
@@ -53,7 +49,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
   const { transformNode, copy, authoring, actionsHost, preview, layoutKey } = props;
   const focus = useCanvasWorkbenchFocusRecovery();
   const model = useCanvasRelationalTreeWorkbenchModel(props);
-  const inspector = useWorkbenchInspectors(model);
+  const inspector = useWorkbenchInspectors(model.session.active);
   const { pendingCondition, modelOutput } = inspector;
   const [presentationRevision, setPresentationRevision] = useState(0);
   const sessionHandle = useCanvasRelationalTreeWorkbenchHandle(ref, model, {
@@ -72,10 +68,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
     editing: model.session.active,
     selectedRelationId: model.selectedRelationId,
     session: sessionHandle,
-    onSelect: (id) => {
-      modelOutput.setOpen(false);
-      model.selectRelation(id);
-    },
+    onSelect: model.selectRelation,
   });
   const appliedRootId = model.projection?.root.relationId;
   const sessionActions = useCanvasRelationalTreeSessionActions({
@@ -89,11 +82,17 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
   return (
     <CanvasOperationPreviewProvider
       ports={preview}
-      {...operationPreviewProps(model, transformNode, {
-        select: navigation.select,
-        pending,
-        target: modelOutput.target,
-      })}
+      scope={{
+        sourceOutputFieldsByRelationId: model.sourceOutputFieldsByRelationId,
+        connectedModelRelationIds: model.connectedModelRelationIds,
+        inputRevision: model.inputRevision,
+        unavailableRelationIds: model.unavailableRelationIds,
+      }}
+      nodeId={transformNode.id}
+      semanticDigest={model.projection?.semanticDigest ?? null}
+      outputPlanRelationIds={model.outputPlanRelationIds}
+      canEditModel={model.authoringAvailable}
+      unapplied={pending || model.session.hasOutputChanges}
     >
       <CanvasModelLayoutSession
         layoutKey={layoutKey}
@@ -114,14 +113,13 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
         >
           <CanvasRelationalTreeSessionActions {...sessionActions} host={actionsHost} />
           <CanvasConnectionInsertion
-            analysisBinding={stagedAnalysisBinding({ model, transformNode, nodes: model.nodes })}
             model={model}
             copy={copy}
             enabled={allowEdit}
             openInspector={inspector.openInspector}
             host={actionsHost}
           >
-            <CanvasRelationalExplorer>
+            <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
               <CanvasCardRemovalContext.Provider value={model.session.removal}>
                 <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
                   <CanvasOperationInspectorTabs
@@ -163,40 +161,10 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
   );
 });
 
-function operationPreviewProps(
-  model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>,
-  transformNode: CanvasRelationalTreeWorkbenchProps['transformNode'],
-  {
-    select,
-    pending,
-    target,
-  }: Readonly<{
-    select: (id: string) => void;
-    pending: boolean;
-    target: CanvasModelOutputInspectorState['target'];
-  }>
-) {
-  return {
-    selection: { ...target, modelName: transformNode.name, select },
-    scope: {
-      sourceOutputFieldsByRelationId: model.sourceOutputFieldsByRelationId,
-      connectedModelRelationIds: model.connectedModelRelationIds,
-      inputRevision: model.inputRevision,
-      unavailableRelationIds: model.unavailableRelationIds,
-    },
-    nodeId: transformNode.id,
-    semanticDigest: model.projection?.semanticDigest ?? null,
-    outputPlanRelationIds: model.outputPlanRelationIds,
-    canEditModel: model.authoringAvailable,
-    unapplied: pending || model.session.hasOutputChanges,
-  };
-}
-
-function useWorkbenchInspectors(model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>) {
-  const editing = model.session.active;
+function useWorkbenchInspectors(editing: boolean) {
   const [pendingCondition, setPendingCondition] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const modelOutput = useModelOutputSelection(model, pendingCondition);
+  const modelOutput = useCanvasModelOutputInspectorState();
   useEffect(() => {
     if (editing) modelOutput.setOpen(false);
     else setPendingCondition(false);

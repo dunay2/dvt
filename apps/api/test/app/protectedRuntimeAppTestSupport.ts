@@ -6,8 +6,6 @@ import { EmbeddedAccessDecisionService } from '../../src/infrastructure/auth/emb
 import { EmbeddedProjectOnboardingRepository } from '../../src/infrastructure/auth/embeddedProjectOnboardingRepository.js';
 import { PostgresCanvasAuthoringAuthorityStore } from '../../src/infrastructure/canvasAuthoringAuthority/PostgresCanvasAuthoringAuthorityStore.js';
 import { PostgresDbtProjectImportProcessStore } from '../../src/infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
-import { PostgresCanvasExperimentStore } from '../../src/infrastructure/postgres/experiment/PostgresCanvasExperimentStore.js';
-import { PostgresCanvasPlanStore } from '../../src/infrastructure/postgres/PostgresCanvasPlanStore.js';
 import { PostgresEntityModelStore } from '../../src/infrastructure/postgres/PostgresEntityModelStore.js';
 import { PostgresProjectGitHubBindingStore } from '../../src/infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
 import { PostgresStartRunRequestIdentityStore } from '../../src/infrastructure/startRun/PostgresStartRunRequestIdentityStore.js';
@@ -42,8 +40,6 @@ type ProtectedRuntimeMigrationCalls = Record<
   | 'requestIdentity'
   | 'entityModels'
   | 'workspaceGraphDraftStore'
-  | 'canvasPostgresPlans'
-  | 'canvasPostgresExperiments'
   | 'canvasAuthoringAuthorityStore'
   | 'dbtProjectImportProcessStore',
   MigrationSpy
@@ -68,8 +64,6 @@ function patchProtectedRuntimeMigrations(): ProtectedRuntimeMigrationCalls {
     entityModels: captureMigration(PostgresEntityModelStore.prototype),
     intentStore: captureMigration(PostgresStartRunIntentStore.prototype),
     workspaceGraphDraftStore: captureMigration(PostgresWorkspaceGraphDraftStore.prototype),
-    canvasPostgresPlans: captureMigration(PostgresCanvasPlanStore.prototype),
-    canvasPostgresExperiments: captureMigration(PostgresCanvasExperimentStore.prototype),
     canvasAuthoringAuthorityStore: captureMigration(
       PostgresCanvasAuthoringAuthorityStore.prototype
     ),

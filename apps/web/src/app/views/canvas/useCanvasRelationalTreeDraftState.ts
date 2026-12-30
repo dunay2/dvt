@@ -60,9 +60,9 @@ export function useCanvasRelationalTreeDraftState() {
     },
     clearModelCopies: () => updateGraph('modelCopies', []),
     graphSnapshot: graph,
-    // Insertion preserves the root kind, including the seed hydrated by start in this event.
-    replaceTopology: (snapshot: GraphSnapshot, selected: string | null) => {
+    replaceTopology: (snapshot: GraphSnapshot, selected: string | null, kind: typeof operation) => {
       setGraph(snapshot);
+      setOperation(kind);
       setPendingSourceId(null);
       setSelectedStagedOperationId(selected);
     },

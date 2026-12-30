@@ -1,5 +1,4 @@
 /** Reconcile the current card and the inspector with the last acknowledged Canvas revision. */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
@@ -26,23 +25,19 @@ function savedNodes({ acknowledgedDraft, activeCanvasId }: Controller) {
   return draft?.canvas.id === activeCanvasId ? draft?.nodes : undefined;
 }
 
-function confirmedDestinations(saved: ReturnType<typeof savedNodes>) {
-  const resolved = resolvePostgresWorkspaceNodeInstances(saved ?? []);
-  return new Map(resolved.map((node) => [node.id, readDestination(node.metadata?.config ?? {})]));
-}
-
-function reconcileDestinations(
-  nodes: Controller['inspectorGraphNodes'],
-  confirmed: ReadonlyMap<string, Destination | undefined>,
-  journal: DestinationJournal
-) {
-  for (const node of nodes) {
+function reconcileDestinations(controller: Controller, journal: DestinationJournal) {
+  const saved = savedNodes(controller);
+  if (!saved) return;
+  const byId = new Map(saved.map((node) => [node.id, node]));
+  for (const node of controller.inspectorGraphNodes) {
     if (!canConfigureNativeMaterialization(node)) continue;
+    const savedNode = byId.get(node.id);
+    if (!savedNode) continue;
+    const confirmed = readDestination(savedNode.metadata?.config ?? {});
     const current = readDestination(node.metadata?.config ?? {});
-    reconcileCard(journal, node.id, current, confirmed.get(node.id));
+    reconcileCard(journal, node.id, current, confirmed);
   }
 }
-
 function reconcileCard(
   journal: DestinationJournal,
   id: string,
@@ -61,13 +56,7 @@ export function useCanvasDestinationRecovery(controller: Controller) {
   const key = destinationJournalKey(user, controller.workspaceScope, controller.activeCanvasId);
   const journal = useMemo(() => new DestinationJournal(key), [key]);
   const pending = useSyncExternalStore(journal.subscribe, journal.snapshot);
-  const saved = savedNodes(controller);
-  const confirmed = useMemo(() => confirmedDestinations(saved), [saved]);
-  const { inspectorGraphNodes } = controller;
-  useLayoutEffect(
-    () => reconcileDestinations(inspectorGraphNodes, confirmed, journal),
-    [inspectorGraphNodes, confirmed, journal]
-  );
+  useLayoutEffect(() => reconcileDestinations(controller, journal), [controller, journal]);
   const ids = new Set(
     controller.inspectorGraphNodes.filter((node) => pending.has(node.id)).map((node) => node.id)
   );

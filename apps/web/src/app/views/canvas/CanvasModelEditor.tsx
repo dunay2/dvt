@@ -383,8 +383,7 @@ function useCanvasModelWorkspaceNavigation(
       semantic: () => sql.setSqlOpen(false),
       sql: sql.openSql,
     },
-    onClose: (continuation, onStay) =>
-      navigation.requestClose(continuation, props.onSelect, onStay),
+    onClose: (continuation) => navigation.requestClose(continuation, props.onSelect),
   });
   return navigation;
 }

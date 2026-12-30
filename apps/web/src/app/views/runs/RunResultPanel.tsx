@@ -17,15 +17,15 @@ import { RunDvtPostgresPublicationCard } from './RunDvtPostgresPublicationCard';
 import { useRunStatesCopy } from './runStatesCopy';
 
 type RunResultPanelProps = Readonly<{
-  publications: RunSnapshot['publications'];
+  publication: RunSnapshot['publication'];
   evidence: MaterializationEvidence | undefined;
   durationLabel: string | undefined;
   locale: string;
-  publicationRows?: (nodeId: string) => ReactNode;
+  publicationRows?: ReactNode;
 }>;
 
 export function RunResultPanel({
-  publications,
+  publication,
   evidence,
   durationLabel,
   locale,
@@ -34,17 +34,13 @@ export function RunResultPanel({
   const { copy } = useRunStatesCopy();
   return (
     <>
-      {publications?.map((receipt) => (
-        <section
-          key={receipt.publication.token}
-          aria-label={`${receipt.target.schema}.${receipt.target.relation}`}
-          data-slot="run-publication"
-        >
-          <RunDvtPostgresPublicationCard evidence={receipt} locale={locale} />
-          {publicationRows?.(receipt.publication.nodeId)}
-        </section>
-      ))}
-      {(evidence || !publications?.length) && (
+      {publication && (
+        <>
+          <RunDvtPostgresPublicationCard evidence={publication} locale={locale} />
+          {publicationRows}
+        </>
+      )}
+      {(evidence || !publication) && (
         <Card data-slot="run-materialization-card">
           <CardHeader>
             <CardTitle>{copy.materializationTitle}</CardTitle>

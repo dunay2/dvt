@@ -33,6 +33,7 @@ type DbtProjectFileExecutionStore = Pick<
   CanvasStoreView,
   | 'currentPlan'
   | 'selectedEnvironment'
+  | 'showBottomDrawer'
   | 'setCurrentPlan'
   | 'userPermissions'
   | 'setExecutionSelectionIntent'
@@ -144,6 +145,7 @@ export function useDbtProjectFileExecution(args: FileExecutionInput) {
     shellFeedback,
     currentPlan: args.store.currentPlan,
     setCurrentPlan: args.store.setCurrentPlan,
+    showBottomDrawer: args.store.showBottomDrawer,
     onRunStarted: navigation.handleRunStarted,
   });
   const selection = useFileSelectionRecovery(args, executionStrategy, command.explicit);

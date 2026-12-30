@@ -88,8 +88,6 @@ export type OperationalDrawerContribution = Readonly<{
   preview: Readonly<{
     status: 'ready' | 'blocked';
     canPreview: boolean;
-    destination?: string;
-    review?: Readonly<{ label: string; detail: string; onReview: () => void }>;
     onPreviewExecutionPlan: () => void;
     selectionRecovery: Readonly<{
       model: CanvasExecutionSelectionRecoveryReadModel;

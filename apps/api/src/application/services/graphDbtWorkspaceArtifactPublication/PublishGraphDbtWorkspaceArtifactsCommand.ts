@@ -3,7 +3,6 @@ import {
   GraphDbtWorkspaceArtifactPublicationResultSchema,
   parseGraphDbtModelDivergenceMarker,
   type GraphDbtWorkspaceArtifactPublicationItem,
-  type PublishGraphDbtWorkspaceArtifactsRequest,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
@@ -16,8 +15,6 @@ import {
 } from '../../ports/workspaceFiles.js';
 import type { CanvasAuthoringAuthorityPolicy } from '../canvasAuthoringAuthorityPolicy.js';
 
-import type { NativeDbtPublication } from './nativeDbtPublication.js';
-
 type ObservedArtifact = Readonly<{
   proposed: GraphDbtWorkspaceArtifactPublicationItem;
   current: WorkspaceFileContent | null;
@@ -27,18 +24,16 @@ export class PublishGraphDbtWorkspaceArtifactsCommand implements IPublishGraphDb
   public constructor(
     private readonly authorityPolicy: CanvasAuthoringAuthorityPolicy,
     private readonly workspaceFiles: Pick<IWorkspaceFileRepository, 'getFileContent'>,
-    private readonly batchMutation: IWorkspaceFileBatchMutationPort,
-    private readonly native: Pick<NativeDbtPublication, 'prepare'>
+    private readonly batchMutation: IWorkspaceFileBatchMutationPort
   ) {}
 
   public async execute(
     input: Parameters<IPublishGraphDbtWorkspaceArtifactsCommand['execute']>[0]
   ): ReturnType<IPublishGraphDbtWorkspaceArtifactsCommand['execute']> {
-    const canvasId = 'nativeModel' in input ? input.nativeModel.canvasId : input.canvasId;
     const publication = await this.authorityPolicy.runAuthorizedGraphArtifactPublication(
       {
         ...input.scope,
-        canvasId,
+        canvasId: input.canvasId,
       },
       '.',
       async () => this.publishAuthorized(input)
@@ -47,7 +42,7 @@ export class PublishGraphDbtWorkspaceArtifactsCommand implements IPublishGraphDb
       return GraphDbtWorkspaceArtifactPublicationResultSchema.parse({
         schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
         kind: 'authority_refused',
-        canvasId,
+        canvasId: input.canvasId,
         reason: publication.reason,
       });
     }
@@ -58,11 +53,17 @@ export class PublishGraphDbtWorkspaceArtifactsCommand implements IPublishGraphDb
   private async publishAuthorized(
     input: Parameters<IPublishGraphDbtWorkspaceArtifactsCommand['execute']>[0]
   ): ReturnType<IPublishGraphDbtWorkspaceArtifactsCommand['execute']> {
-    const prepared =
-      'nativeModel' in input
-        ? await this.native.prepare(input, (path) => this.readOptionalFile(input.scope, path))
-        : await this.preparePluginArtifacts(input);
-    const { observedArtifacts, conflicts, idempotencyKey } = prepared;
+    const observedArtifacts = await Promise.all(
+      input.artifacts.map(async (proposed): Promise<ObservedArtifact> => ({
+        proposed,
+        current: await this.readOptionalFile(input.scope, proposed.path),
+      }))
+    );
+    const conflicts = observedArtifacts.flatMap(({ proposed, current }) =>
+      matchesExpectedRevision(proposed, current) && currentSqlMarkerIsValid(proposed, current)
+        ? []
+        : [{ path: proposed.path, currentContentSha256: current?.contentSha256 ?? null }]
+    );
     if (conflicts.length > 0) {
       return GraphDbtWorkspaceArtifactPublicationResultSchema.parse({
         schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
@@ -78,14 +79,13 @@ export class PublishGraphDbtWorkspaceArtifactsCommand implements IPublishGraphDb
       )
       .map(({ proposed }) => ({ path: proposed.path, content: proposed.content }));
     const result = await this.batchMutation.apply(input.scope, {
-      ...('expectedInventory' in prepared ? { expectedInventory: prepared.expectedInventory } : {}),
       expectedFiles: observedArtifacts.map(({ proposed, current }) => ({
         path: proposed.path,
         ...(current ? { expectedContentSha256: current.contentSha256 } : {}),
       })),
       writes,
       deletes: [],
-      idempotencyKey,
+      idempotencyKey: input.idempotencyKey,
     });
 
     return GraphDbtWorkspaceArtifactPublicationResultSchema.parse(
@@ -104,25 +104,6 @@ export class PublishGraphDbtWorkspaceArtifactsCommand implements IPublishGraphDb
             writes: result.writes,
           }
     );
-  }
-
-  private async preparePluginArtifacts(
-    input: PublishGraphDbtWorkspaceArtifactsRequest & {
-      scope: Parameters<IWorkspaceFileRepository['getFileContent']>[0];
-    }
-  ) {
-    const observedArtifacts = await Promise.all(
-      input.artifacts.map(async (proposed): Promise<ObservedArtifact> => ({
-        proposed,
-        current: await this.readOptionalFile(input.scope, proposed.path),
-      }))
-    );
-    const conflicts = observedArtifacts.flatMap(({ proposed, current }) =>
-      matchesExpectedRevision(proposed, current) && currentSqlMarkerIsValid(proposed, current)
-        ? []
-        : [{ path: proposed.path, currentContentSha256: current?.contentSha256 ?? null }]
-    );
-    return { observedArtifacts, conflicts, idempotencyKey: input.idempotencyKey };
   }
 
   private async readOptionalFile(

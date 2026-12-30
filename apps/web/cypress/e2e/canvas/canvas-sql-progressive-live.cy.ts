@@ -20,7 +20,6 @@ import {
   connectWorkbenchProducer,
   stageWorkbenchUnary,
 } from '../../support/relationalWorkbench/navigation';
-import { selectMeasureField } from '../../support/relationalWorkbench/operatorEditor';
 import { connectStagedTransformChain } from '../../support/relationalWorkbench/transformChainJourney';
 import { readPersistedDocument } from '../../support/semanticLive/canonicalAssertions';
 import { executePersistedModel } from '../../support/semanticLive/execution';
@@ -45,95 +44,6 @@ describe('Progressive SQL verticals', () => {
     seedLiveSelectedClosureDraft({ emptyCanvas: true });
     visitSemanticCanvas();
   });
-
-  function authorRankedRevenue(): void {
-    cy.get('[data-slot="canvas-model-tab-close"]').click();
-    visitSemanticCanvas();
-    openWorkbenchModel(modelId);
-    stageWorkbenchUnary({
-      operation: 'aggregate',
-      producer: '[data-operator="project"]',
-      disconnectOutput: true,
-    });
-    cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
-      cy.contains('label', 'GROUP BY').find('select').select('region');
-      cy.contains('label', 'Aggregate function').find('select').select('SUM');
-      selectMeasureField('label', 'line_total');
-      cy.contains('label', 'Result name').find('input').clear().type('revenue');
-      cy.get('button[type="submit"]').click();
-    });
-    cy.get('[data-operator="aggregate"]').click();
-    stageWorkbenchUnary({ operation: 'window', producer: '[data-operator="aggregate"]' });
-    cy.get('[data-slot="canvas-relational-tree-node"][data-presentation="window"]')
-      .invoke('attr', 'data-relation-id')
-      .should('be.a', 'string')
-      .as('windowRelationId', { type: 'static' });
-    cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
-      cy.contains('label', 'ORDER BY').find('select').select('revenue');
-      cy.contains('label', 'Result name').find('input').clear().type('rank');
-      cy.get('button[type="submit"]').click();
-    });
-    cy.get<string>('@windowRelationId').then((relationId) => {
-      stageWorkbenchUnary({
-        operation: 'sort',
-        producer: `[data-slot="canvas-relational-tree-node"][data-relation-id="${relationId}"]`,
-      });
-    });
-    cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
-      cy.get('select').first().select('revenue');
-      cy.get('select[aria-label="Direction and nulls 1"]').select('DESC · NULLS LAST');
-      cy.get('button[type="submit"]').click();
-    });
-    cy.get('[data-operator="sort"]').click();
-    stageWorkbenchUnary({ operation: 'fetch', producer: '[data-operator="sort"]' });
-    cy.contains('[data-slot="canvas-staged-operation-inspector"] label', 'LIMIT')
-      .find('input')
-      .type('1');
-    cy.get('[data-slot="canvas-staged-operation-inspector"] button[type="submit"]').click();
-    cy.get('[data-operator="fetch"]').closest('li').as('fetchOutput');
-    connectWorkbenchProducer({
-      producer: '@fetchOutput',
-      consumer: '[data-slot="canvas-relational-output-input-port"]',
-      port: null,
-    });
-    cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-    cy.get('[data-pending-operation="true"]').should('not.exist');
-    assertModelDraftIsDurable();
-  }
-
-  function verifyPreview(
-    scenario: (typeof progressiveScenarios)[number],
-    persisted: DvtSubstraitSemanticDocumentV1
-  ): void {
-    previewWorkbenchModel(modelId);
-    cy.wait('@rows', { timeout: 30_000 }).then(({ response }) => {
-      expect(response?.statusCode).to.equal(200);
-      expect(response!.body.semanticPlanSha256).to.equal(persisted.semanticPlan.sha256);
-      expect(response!.body.columns.map((field: { name: string }) => field.name)).to.deep.equal(
-        scenario.columns
-      );
-      expect(
-        response!.body.rows.map((row: { values: unknown[] }) => row.values).sort()
-      ).to.deep.equal([...scenario.rows].sort());
-    });
-    cy.get('[data-slot="bottom-operational-data-table"]')
-      .should('be.visible')
-      .within(() => {
-        cy.get('thead [data-column-id]').should(($columns) => {
-          expect([...$columns].map((column) => column.textContent)).to.deep.equal(scenario.columns);
-        });
-        cy.get('tbody tr').should(($rows) => {
-          const rows = [...$rows].map((row) =>
-            [...row.querySelectorAll('td')].map((cell) => cell.textContent)
-          );
-          expect(rows.sort()).to.deep.equal(
-            scenario.rows.map((row) => row.map((value) => String(value ?? 'NULL'))).sort()
-          );
-        });
-      });
-    cy.screenshot(`sql-vertical-${scenario.level}-preview`);
-  }
-
   for (const scenario of progressiveScenarios) {
     it(`authors, persists, previews and publishes vertical ${scenario.level}`, () => {
       let initial: DvtSubstraitSemanticDocumentV1;
@@ -164,7 +74,60 @@ describe('Progressive SQL verticals', () => {
       }
       cy.get('[data-operator="project"]').first().click();
       for (const [alias, formula] of scenario.formulas) addLiveFormula(alias, formula);
-      if (scenario.level === 3) authorRankedRevenue();
+      if (scenario.level === 3) {
+        cy.get('[data-slot="canvas-model-tab-close"]').click();
+        visitSemanticCanvas();
+        openWorkbenchModel(modelId);
+        stageWorkbenchUnary({
+          operation: 'aggregate',
+          producer: '[data-operator="project"]',
+          disconnectOutput: true,
+        });
+        cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
+          cy.contains('label', 'GROUP BY').find('select').select('region');
+          cy.contains('label', 'Aggregate function').find('select').select('SUM');
+          cy.contains('label', 'Measure field').find('select').select('line_total');
+          cy.contains('label', 'Result name').find('input').clear().type('revenue');
+          cy.get('button[type="submit"]').click();
+        });
+        cy.get('[data-operator="aggregate"]').click();
+        stageWorkbenchUnary({ operation: 'window', producer: '[data-operator="aggregate"]' });
+        cy.get('[data-slot="canvas-relational-tree-node"][data-presentation="window"]')
+          .invoke('attr', 'data-relation-id')
+          .should('be.a', 'string')
+          .as('windowRelationId', { type: 'static' });
+        cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
+          cy.contains('label', 'ORDER BY').find('select').select('revenue');
+          cy.contains('label', 'Result name').find('input').clear().type('rank');
+          cy.get('button[type="submit"]').click();
+        });
+        cy.get<string>('@windowRelationId').then((relationId) => {
+          stageWorkbenchUnary({
+            operation: 'sort',
+            producer: `[data-slot="canvas-relational-tree-node"][data-relation-id="${relationId}"]`,
+          });
+        });
+        cy.get('[data-slot="canvas-staged-operation-inspector"] form').within(() => {
+          cy.get('select').first().select('revenue');
+          cy.get('select[aria-label="Direction and nulls 1"]').select('DESC · NULLS LAST');
+          cy.get('button[type="submit"]').click();
+        });
+        cy.get('[data-operator="sort"]').click();
+        stageWorkbenchUnary({ operation: 'fetch', producer: '[data-operator="sort"]' });
+        cy.contains('[data-slot="canvas-staged-operation-inspector"] label', 'LIMIT')
+          .find('input')
+          .type('1');
+        cy.get('[data-slot="canvas-staged-operation-inspector"] button[type="submit"]').click();
+        cy.get('[data-operator="fetch"]').closest('li').as('fetchOutput');
+        connectWorkbenchProducer({
+          producer: '@fetchOutput',
+          consumer: '[data-slot="canvas-relational-output-input-port"]',
+          port: null,
+        });
+        cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
+        cy.get('[data-pending-operation="true"]').should('not.exist');
+        assertModelDraftIsDurable();
+      }
       cy.then(() => {
         expect(requests, 'Editing does not run data queries').to.equal(0);
       });
@@ -178,7 +141,35 @@ describe('Progressive SQL verticals', () => {
         expect(document).to.deep.equal(persisted);
       });
       cy.screenshot(`sql-vertical-${scenario.level}-reopened`);
-      cy.then(() => verifyPreview(scenario, persisted));
+      previewWorkbenchModel(modelId);
+      cy.wait('@rows', { timeout: 30_000 }).then(({ response }) => {
+        expect(response?.statusCode).to.equal(200);
+        expect(response!.body.semanticPlanSha256).to.equal(persisted.semanticPlan.sha256);
+        expect(response!.body.columns.map((field: { name: string }) => field.name)).to.deep.equal(
+          scenario.columns
+        );
+        expect(
+          response!.body.rows.map((row: { values: unknown[] }) => row.values).sort()
+        ).to.deep.equal([...scenario.rows].sort());
+      });
+      cy.get('[data-slot="bottom-operational-data-table"]')
+        .should('be.visible')
+        .within(() => {
+          cy.get('thead [data-column-id]').should(($columns) => {
+            expect([...$columns].map((column) => column.textContent)).to.deep.equal(
+              scenario.columns
+            );
+          });
+          cy.get('tbody tr').should(($rows) => {
+            const rows = [...$rows].map((row) =>
+              [...row.querySelectorAll('td')].map((cell) => cell.textContent)
+            );
+            expect(rows.sort()).to.deep.equal(
+              scenario.rows.map((row) => row.map((value) => String(value ?? 'NULL'))).sort()
+            );
+          });
+        });
+      cy.screenshot(`sql-vertical-${scenario.level}-preview`);
       readLiveGraphDraft().then(({ body }) => {
         cy.writeFile(
           `../../tmp/sql-vertical-3456/level-${scenario.level}-draft.json`,

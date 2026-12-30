@@ -3,7 +3,6 @@ import {
   parseWorkspaceGraphDraftReadResponse,
   parseWorkspaceGraphDraftSaveResponse,
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-  WORKSPACE_GRAPH_DRAFT_CAPABILITY_REASON,
   WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION,
 } from '@dvt/contracts';
 
@@ -25,23 +24,17 @@ import {
 type DraftResponse =
   WorkspaceGraphDraftAuthoringReadResult | WorkspaceGraphDraftAuthoringSaveResult;
 
-const statusByOutcome = {
+const responseStatus = {
   ok: 200,
   saved: 200,
+  denied: 403,
   not_found: 404,
   conflict: 409,
   idempotency_mismatch: 409,
   authoring_authority_conflict: 409,
   format_error: 422,
   unsupported_schema_version: 422,
-} satisfies Record<Exclude<DraftResponse['kind'], 'denied'>, number>;
-
-function draftResponseStatus(result: DraftResponse): number {
-  if (result.kind !== 'denied') return statusByOutcome[result.kind];
-  return result.capability.reason === WORKSPACE_GRAPH_DRAFT_CAPABILITY_REASON.unauthenticated
-    ? 401
-    : 403;
-}
+} satisfies Record<DraftResponse['kind'], number>;
 
 /** A draft conflict or denial has a typed body. Never acknowledge a mismatched status. */
 async function readDraftResponse<T extends DraftResponse>(
@@ -56,7 +49,7 @@ async function readDraftResponse<T extends DraftResponse>(
   } catch {
     throw invalidDraftResponse(endpoint, response, payload);
   }
-  if (draftResponseStatus(result) !== response.status)
+  if (responseStatus[result.kind] !== response.status)
     throw invalidDraftResponse(endpoint, response, payload);
   return result;
 }

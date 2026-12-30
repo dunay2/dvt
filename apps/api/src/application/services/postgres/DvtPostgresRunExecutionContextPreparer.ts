@@ -8,17 +8,16 @@
 import {
   DVT_REJECTIONS,
   DVT_POSTGRES_PLUGIN_CONTEXT_KEY,
-  createDvtPostgresRunBindings,
-  type DvtPostgresPublicationSeed,
+  DvtOperationalRunWorkloadV1Schema,
   WorkspaceGraphAuthoringDraftSchema,
   type DvtOperationalRunWorkloadV1,
+  KNOWN_STEP_KINDS,
   resolveDvtPostgresPublication,
   type DvtPostgresRelationTargetV1,
   type DvtOperationalRejection,
   type ExecutionPlan,
-  type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
-import { jcsCanonicalize } from '@dvt/crypto';
+import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
 import type {
   IRunExecutionContextPreparer,
@@ -34,29 +33,27 @@ import {
   type IWorkspaceGraphDraftStore,
 } from '../../ports/workspaceGraphDraft.js';
 
-import {
-  includesPublishedInputs,
-  matchesPublicationRequirements,
-} from './postgresPublicationTopology.js';
-import { isPostgresPublication, postgresRunSelection } from './postgresRunSelection.js';
-
 type DraftReader = Pick<IWorkspaceGraphDraftStore, 'read'>;
 
-function matchesSavedDependencies(
-  draft: WorkspaceGraphAuthoringDraft,
-  workloads: readonly DvtOperationalRunWorkloadV1[]
+function matchesSelection(
+  { selection, scope }: RunExecutionContextPreparation,
+  workload: DvtOperationalRunWorkloadV1
 ): boolean {
+  const outputId = resolveDvtPostgresPublication(workload).nodeId;
   return (
-    matchesPublicationRequirements(draft, workloads) && includesPublishedInputs(draft, workloads)
+    selection.mode === 'explicit' &&
+    selection.nodeIds.length === 1 &&
+    selection.nodeIds[0] === outputId &&
+    jcsCanonicalize(scope) === jcsCanonicalize(workload.scope)
   );
 }
 
 async function currentPreview(
   reader: DraftReader,
   input: RunExecutionContextPreparation,
-  workloads: readonly DvtOperationalRunWorkloadV1[]
+  workload: DvtOperationalRunWorkloadV1
 ): Promise<boolean> {
-  const workload = workloads[0]!;
+  if (!matchesSelection(input, workload)) return false;
   const stored = await reader.read(input.scope).catch(() => null);
   if (stored?.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION) return false;
   if (
@@ -66,9 +63,7 @@ async function currentPreview(
     return false;
   const draft = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
   return (
-    draft.success &&
-    (draft.data.activeCanvasId ?? draft.data.canvas.id) === workload.graph.canvasId &&
-    matchesSavedDependencies(draft.data, workloads)
+    draft.success && (draft.data.activeCanvasId ?? draft.data.canvas.id) === workload.graph.canvasId
   );
 }
 
@@ -80,25 +75,25 @@ function postgresCredential(
   return connection.credentialRef;
 }
 
-async function observePublications(
-  reader: DvtPostgresPublicationPredecessorReader,
-  credentialRef: string,
-  workloads: readonly DvtOperationalRunWorkloadV1[]
-): Promise<
-  { ok: true; seeds: DvtPostgresPublicationSeed[] } | ({ ok: false } & DvtOperationalRejection)
-> {
-  const seeds: DvtPostgresPublicationSeed[] = [];
-  for (const workload of workloads) {
-    const { target } = resolveDvtPostgresPublication(workload);
-    const predecessor = await reader.observe({
-      credentialRef,
+function publicationToken(
+  input: RunExecutionContextPreparation,
+  workload: DvtOperationalRunWorkloadV1,
+  target: DvtPostgresRelationTargetV1
+): string {
+  const workloadSha256 = sha256HexUtf8(jcsCanonicalize(workload));
+  return sha256HexUtf8(
+    jcsCanonicalize({
+      schemaVersion: 'dvt-postgres-publication-token.v1',
+      plan: {
+        planId: input.planRef.planId,
+        planVersion: input.planRef.planVersion,
+        sha256: input.planRef.sha256,
+      },
+      workloadSha256,
+      runId: input.runId,
       target,
-      schemaDigestSha256: workload.targetProjection.schemaDigestSha256,
-    });
-    if (!predecessor.ok) return { ok: false, ...PREDECESSOR_REJECTIONS[predecessor.reason] };
-    seeds.push({ workload, expectedPredecessorToken: predecessor.predecessorToken ?? 'absent' });
-  }
-  return { ok: true, seeds };
+    })
+  );
 }
 
 export class DvtPostgresRunExecutionContextPreparer implements IRunExecutionContextPreparer {
@@ -113,26 +108,42 @@ export class DvtPostgresRunExecutionContextPreparer implements IRunExecutionCont
   ) {}
 
   public isRequired(plan: ExecutionPlan): boolean {
-    return plan.steps.some(isPostgresPublication);
+    return plan.steps.some(
+      (step) => step.kind === KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD
+    );
   }
 
   public async prepare(input: RunExecutionContextPreparation): Promise<PreparedRunPluginContext> {
-    const selection = postgresRunSelection(input);
-    if (!selection.ok) return selection;
-    if (!(await currentPreview(this.deps.workspaceGraphDraftStore, input, selection.workloads))) {
+    const steps = input.plan.steps.filter(
+      (step) => step.kind === KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD
+    );
+    if (steps.length !== 1) {
+      return { ok: false, ...DVT_REJECTIONS.runWorkloadCountInvalid };
+    }
+
+    const parsed = DvtOperationalRunWorkloadV1Schema.safeParse(steps[0]!.stepTypeConfig);
+    if (!parsed.success) {
+      return { ok: false, ...DVT_REJECTIONS.runIntentRequired };
+    }
+    const workload = parsed.data;
+    if (!(await currentPreview(this.deps.workspaceGraphDraftStore, input, workload))) {
       return { ok: false, ...DVT_REJECTIONS.projectionStale };
     }
-    return this.preparePublication(input, selection.workloads);
+    return this.preparePublication(input, workload);
   }
 
   private async preparePublication(
-    { scope, planRef, runId }: RunExecutionContextPreparation,
-    workloads: readonly DvtOperationalRunWorkloadV1[]
+    input: RunExecutionContextPreparation,
+    workload: DvtOperationalRunWorkloadV1
   ): Promise<PreparedRunPluginContext> {
-    const { connectionRef } = workloads[0]!;
+    const publication = resolveDvtPostgresPublication(workload);
+    const { connectionRef } = workload;
 
     try {
-      const connection = await this.deps.catalog.getConnection(scope, connectionRef.connectionId);
+      const connection = await this.deps.catalog.getConnection(
+        input.scope,
+        connectionRef.connectionId
+      );
       const credentialRef = postgresCredential(connection, connectionRef.connectionId);
       if (credentialRef === undefined) {
         return { ok: false, ...DVT_REJECTIONS.runConnectionUnavailable };
@@ -143,27 +154,21 @@ export class DvtPostgresRunExecutionContextPreparer implements IRunExecutionCont
           ...DVT_REJECTIONS.runPublicationUnavailable,
         };
       }
-      const observations = await observePublications(
-        this.deps.predecessorReader,
+      const predecessor = await this.deps.predecessorReader.observe({
         credentialRef,
-        workloads
-      );
-      if (!observations.ok) return observations;
+        target: publication.target,
+        schemaDigestSha256: workload.targetProjection.schemaDigestSha256,
+      });
+      if (!predecessor.ok) {
+        return { ok: false, ...PREDECESSOR_REJECTIONS[predecessor.reason] };
+      }
       return {
         ok: true,
         context: {
-          schemaVersion: 'dvt-postgres-run.v1',
           connectionRef,
           credentialRef,
-          publications: createDvtPostgresRunBindings(
-            {
-              runId,
-              planId: planRef.planId,
-              planVersion: planRef.planVersion,
-              planSha256: planRef.sha256,
-            },
-            observations.seeds
-          ),
+          publicationToken: publicationToken(input, workload, publication.target),
+          expectedPredecessorToken: predecessor.predecessorToken ?? 'absent',
         },
       };
     } catch (error) {

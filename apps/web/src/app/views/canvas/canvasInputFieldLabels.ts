@@ -1,5 +1,4 @@
 /** Trace only direct aliases. Never guess which operand of a calculation to name. */
-import { postgresOutputType } from '@dvt/postgres-projection';
 import type { SelectedRelationInput } from './useSelectedRelationInput';
 export function selectedInputFields(input: SelectedRelationInput) {
   const labels = inputFieldLabels(
@@ -17,9 +16,6 @@ export function selectedInputFields(input: SelectedRelationInput) {
       fieldId: field.fieldId,
       name: labels.get(field.fieldId) ?? field.displayName ?? field.fieldId,
       dataType: input.schema.fields[field.outputOrdinal]?.type.kind.case,
-      typeLabel:
-        postgresOutputType(input.schema.fields[field.outputOrdinal]!.type) ??
-        input.schema.fields[field.outputOrdinal]?.type.kind.case,
       ordinal: field.outputOrdinal,
     }));
 }

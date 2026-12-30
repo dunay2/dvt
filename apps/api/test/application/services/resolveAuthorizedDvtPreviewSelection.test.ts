@@ -2,6 +2,7 @@ import {
   ConnectedSourceRefSchema,
   DVT_REJECTIONS,
   parseExecutionSelection,
+  type DvtOperationalWorkloadV1,
   type DvtProtectedWorkspaceGraphProvenance,
   type GenericGraphSourceV1,
   type WorkspaceGraphAuthoringDraft,
@@ -23,8 +24,6 @@ import { buildDvtJoinPreviewDraft } from '../../fixtures/dvtJoinPreviewFixture.j
 import { publicationHarness } from '../../fixtures/dvtProjectionPublicationHarness.js';
 import { buildDvtSinkPublicationDraft } from '../../fixtures/dvtSinkPublicationFixture.js';
 
-import { buildRunWorkload } from './dvtRunContext.test-support.js';
-
 const provenance: DvtProtectedWorkspaceGraphProvenance = {
   kind: 'dvt-protected-workspace-graph',
   canvasId: 'canvas-a',
@@ -41,8 +40,6 @@ const draft = {
   edges: [],
 } as unknown as WorkspaceGraphAuthoringDraft;
 
-const workload = buildRunWorkload();
-workload.graph.draftRevision = 'revision-7';
 const graphSource: GenericGraphSourceV1 = {
   kind: 'generic-graph-v1',
   sourceFamily: 'dvt-operational-workloads',
@@ -52,15 +49,28 @@ const graphSource: GenericGraphSourceV1 = {
       nodeId: 'transform-a',
       stepKind: 'DVT_POSTGRES_OPERATIONAL_WORKLOAD',
       dependsOn: [],
-      stepTypeConfig: workload,
+      stepTypeConfig: {} as DvtOperationalWorkloadV1,
     },
   ],
 };
 
 const targetProjection: DvtTerminalTransformProjectionBinding = {
-  ...workload.targetProjection,
+  sourceSchemas: [],
   outputNodeId: 'transform-a',
-  connectionRef: workload.connectionRef,
+  semanticPlanSha256: 'a'.repeat(64),
+  profileId: 'dvt.vtx2.postgres.project-rel.v1',
+  connectionRef: {
+    schemaVersion: 'connection-ref.v1',
+    connectionId: 'warehouse-main',
+    provider: 'postgres',
+  },
+  artifact: {
+    artifactKind: 'compiled-sql',
+    sha256: 'b'.repeat(64),
+    storageUri: `file:///artifacts/${'b'.repeat(64)}`,
+    sizeBytes: 24,
+    encoding: 'utf-8',
+  },
 };
 
 function context(): AuthorizedCommandExecutionContext {

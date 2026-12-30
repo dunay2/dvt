@@ -69,7 +69,6 @@ suite('Explicit Sink PostgreSQL publication', () => {
       target: publication.target,
       expectedSchemaDigestSha256: workload.targetProjection.schemaDigestSha256,
       sourceSchemas: workload.targetProjection.sourceSchemas,
-      sourcePublications: [],
       publicationToken: 'a'.repeat(64),
       expectedPredecessorToken: null,
     };

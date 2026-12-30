@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Prove explicit SQL actions, late-response fencing and existing Model command handoff. */
-import { act } from 'react';
+import React, { act } from 'react';
 import { getByRole, queryByRole, waitFor } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { MODEL_SQL_MAX_LENGTH, ModelSqlContextResponseSchema } from '@dvt/contracts';
@@ -55,9 +55,7 @@ describe('Model SQL panel', () => {
     await waitFor(() => expect(dataHost.textContent).toContain('SQL_ROW_3944'));
     expect(queryByRole(container, 'alert')).toBeNull();
     const toolbar = dataHost.querySelector('[data-slot="data-grid-toolbar"]')!;
-    const refresh = getByRole(dataHost, 'button', {
-      name: 'Refresh preview · Orders with clients · SQL results',
-    });
+    const refresh = getByRole(dataHost, 'button', { name: 'Refresh preview' });
     expect(getByRole(dataHost, 'searchbox').closest('[data-slot="data-grid-toolbar"]')).toBe(
       toolbar
     );

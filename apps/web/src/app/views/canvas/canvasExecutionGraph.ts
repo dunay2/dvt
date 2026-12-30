@@ -23,7 +23,6 @@ export type CanvasExecutionGraphArgs = Readonly<{
   canonicalEdges: CanonicalEdge[];
   selectionIntent: CanvasExecutionSelectionIntent;
   workspaceNodeIds: string[];
-  publicationRequirements?: import('./canvasRequirementPolicy').FlowRequirements;
   executionScope?: ObjectFilePostgresExecutionScope;
 }>;
 
@@ -51,7 +50,7 @@ function resolveExecutionProjection(args: CanvasExecutionGraphArgs) {
         ...args,
         canvasId: args.graphDraftCanvasId,
       });
-      if (projection.ok || 'review' in projection) return { executionStrategy, projection };
+      if (projection.ok) return { executionStrategy, projection };
       const dbt = buildCanvasDbtExecutionProjection({
         ...args,
         strategy: DBT_COMPATIBLE_PREVIEW_STRATEGY,
@@ -77,13 +76,7 @@ function projectionFailure(
 }
 
 function selectedScope(projection: ReturnType<typeof resolveExecutionProjection>['projection']) {
-  if (!projection?.ok)
-    return {
-      selectedNodeIds: [],
-      ...(projection && 'review' in projection && projection.review
-        ? { outputReview: projection.review }
-        : {}),
-    };
+  if (!projection?.ok) return { selectedNodeIds: [] };
   return {
     selectedNodeIds: projection.selection.nodeIds,
     ...('review' in projection ? { outputReview: projection.review } : {}),

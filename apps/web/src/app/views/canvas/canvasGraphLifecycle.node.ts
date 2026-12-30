@@ -1,6 +1,5 @@
 /** Owned concern: own Canvas node lifecycle transitions and local React Flow node-change application. */
 
-import { effectivePublicationRequirements } from '@dvt/contracts';
 import { applyNodeChanges, type Node, type NodeChange } from '@xyflow/react';
 
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
@@ -11,47 +10,8 @@ import type {
   CanvasGraphLifecycleState,
 } from './canvasGraphLifecycle.types';
 import type { CanonicalNode } from '../../types/canonical';
-
-type RemovalScope = Parameters<CanvasGraphLifecycleNodeApi['beforeDelete']>[0];
-
-function removesRequiredPublication(
-  rules: RemovalScope,
-  visible: readonly string[],
-  removed: readonly string[]
-): boolean {
-  if (!rules) return false;
-  const remaining = new Set(visible);
-  const removedIds = new Set(removed);
-  return rules.some(
-    (rule) =>
-      remaining.has(rule.publicationId) &&
-      !removedIds.has(rule.publicationId) &&
-      rule.requires.some((id) => removedIds.has(id))
-  );
-}
-
-function canRemove(session: CanvasDraftSession, removed: readonly string[]): boolean {
-  return !removesRequiredPublication(
-    effectivePublicationRequirements(session.baseline.record?.draft.canvas),
-    session.workingSet.visibleNodeIds,
-    removed
-  );
-}
-
-function beforeDelete(
-  rules: RemovalScope,
-  visible: readonly Node[]
-): ReturnType<CanvasGraphLifecycleNodeApi['beforeDelete']> {
-  if (!rules) return undefined;
-  return ({ nodes }) =>
-    Promise.resolve(
-      !removesRequiredPublication(
-        rules,
-        visible.map((node) => node.id),
-        nodes.map((node) => node.id)
-      )
-    );
-}
+import { canRemoveEmptyCanvasModel } from './canvasEmptyModelDefinition';
+import { removeEmptyCanvasModelDefinition } from './canvasDraftDefinitionRemoval';
 
 function applyNodeRemovalState(
   state: CanvasGraphLifecycleState,
@@ -85,10 +45,28 @@ function applyNodeRemovalState(
 
 function remove(
   state: CanvasGraphLifecycleState,
-  nodeId: string
+  nodeId: string,
+  intent: 'placement' | 'empty-definition' = 'placement'
 ): CanvasGraphLifecycleNodeRemovalResult {
+  if (intent === 'empty-definition' && !canRemoveEmptyCanvasModel(state.draftSession, nodeId)) {
+    return { outcome: 'rejected', state };
+  }
   const nodeToRemove = state.nodes.find((node) => node.id === nodeId);
-  if (!nodeToRemove || !canRemove(state.draftSession, [nodeId])) return { outcome: 'noop', state };
+  if (!nodeToRemove) {
+    if (intent === 'placement') return { outcome: 'noop', state };
+    const definition =
+      state.draftSession.localNodeCatalog?.[nodeId] ??
+      state.draftSession.baseline.record?.draft.nodes.find((node) => node.id === nodeId);
+    return {
+      outcome: 'removed',
+      removedNodeName: definition?.name ?? nodeId,
+      state: {
+        ...state,
+        draftSession: removeEmptyCanvasModelDefinition(state.draftSession, nodeId),
+      },
+    };
+  }
+
   return {
     outcome: 'removed',
     removedNodeName: String(nodeToRemove.data?.name ?? nodeId),
@@ -121,7 +99,6 @@ function applyChanges(
     };
   }
 
-  if (!canRemove(state.draftSession, removedNodeIds)) return state;
   return applyNodeRemovalState(state, removedNodeIds, nextNodes);
 }
 
@@ -137,7 +114,6 @@ function admitExplicit(
 }
 
 export const canvasGraphLifecycleNode: CanvasGraphLifecycleNodeApi = {
-  beforeDelete,
   applyLocalChanges,
   applyChanges,
   remove,

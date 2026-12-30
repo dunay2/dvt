@@ -12,9 +12,14 @@ import type { Interception } from 'cypress/types/net-stubbing';
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { MIXED_MODEL_ID } from '../../support/dbtFileProjection/mixedModelDraft';
 import {
+  generateMixedModel,
   inspectMixedModel,
+  observeMixedModelSql,
+  openMixedModelSql,
   readMixedDraft,
   seedMixedModel,
+  sqlPanel,
+  waitForEditedSqlContext,
 } from '../../support/dbtFileProjection/mixedModelSql';
 import {
   PROJECT_ROOT,
@@ -22,14 +27,7 @@ import {
   visitProjectCanvas,
 } from '../../support/dbtFileProjection/project';
 import { replaceLiveWorkspaceFile } from '../../support/dbtProjectLive';
-import {
-  generateLiveModel,
-  observeLiveModelSql,
-  openLiveJoinSql,
-  sqlPanel,
-  waitForEditedSqlContext,
-} from '../../support/liveModelSql';
-import { assertDraftWrites, assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   configurePublicationTable,
@@ -117,14 +115,14 @@ function checkLayout(positions: ReadonlyMap<string, Position>): void {
 }
 
 function reapply(document: Document, positions: ReadonlyMap<string, Position>): void {
-  generateLiveModel().then((result) => {
+  generateMixedModel().then((result) => {
     expect(result.semanticDocument).to.deep.equal(document);
     expect(result.inputAdditions).to.deep.equal([]);
   });
   cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
   assertModelDraftIsDurable();
   checkLayout(positions);
-  assertDraftWrites(0);
+  cy.get<Interception[]>('@modelWrites.all').should('have.length', 0);
 }
 
 function changeSelection(sql: string, current: Document, filtered: boolean): void {
@@ -144,12 +142,15 @@ function changeSelection(sql: string, current: Document, filtered: boolean): voi
     .join(' ');
   const statement = 'SELECT ' + fields.join(', ') + ' FROM (' + join + ') AS q' + where;
   replaceNativeEditorText(buffer, statement);
-  generateLiveModel(statement).then(({ semanticDocument }) => {
+  generateMixedModel(statement).then(({ semanticDocument }) => {
     const proposal = facts(semanticDocument);
     expect(proposal.condition).to.deep.equal(original.condition);
     expect(proposal.ids).to.deep.equal([...original.ids].reverse());
     expect(proposal.hasFilter).to.equal(filtered);
     expect(semanticDocument.semanticPlan.sha256).not.to.equal(current.semanticPlan.sha256);
+    cy.wait('@modelWrites', { timeout: 60000 })
+      .its('response.statusCode')
+      .should('be.oneOf', [200, 201]);
     waitForEditedSqlContext(semanticDocument.semanticPlan.sha256);
     cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
     assertModelDraftIsDurable();
@@ -171,20 +172,21 @@ function reopen(): void {
 
 function exerciseChanges(baseline: Draft, positions: ReadonlyMap<string, Position>): void {
   const document = readDocument(baseline);
-  observeLiveModelSql('main-canvas', MIXED_MODEL_ID);
-  openLiveJoinSql().then((seed) => {
+  cy.intercept({ method: 'PUT', pathname: '**/workspace/graph/draft' }).as('modelWrites');
+  observeMixedModelSql();
+  openMixedModelSql().then((seed) => {
     reapply(document, positions);
     replaceNativeEditorText(buffer, '/* ventas */\n' + seed);
     reapply(document, positions);
     reopen();
     checkLayout(positions);
     readMixedDraft().its('body.record').should('deep.equal', baseline);
-    assertDraftWrites(0);
-    openLiveJoinSql().then((recovered) => {
+    cy.get<Interception[]>('@modelWrites.all').should('have.length', 0);
+    openMixedModelSql().then((recovered) => {
       changeSelection(recovered, document, false);
       changeSelection(recovered, document, true);
-      cy.get<Interception[]>('@compileLiveModel.all').should('have.length', 4);
-      assertDraftWrites(2, 60_000);
+      cy.get<Interception[]>('@compileMixedModel.all').should('have.length', 4);
+      cy.get<Interception[]>('@modelWrites.all').should('have.length', 2);
     });
   });
 }

@@ -16,14 +16,12 @@ export function CanvasCalculatedRelationOutputs({
   onChange,
   onPendingChange,
   onSaved,
-  managedFieldId,
   allowCalculatedFields = true,
 }: Readonly<{
   relationId: string;
   onChange: (document: SubstraitDocument) => void | boolean;
   onPendingChange?: (pending: boolean) => void;
   onSaved?: (relationId: string) => void;
-  managedFieldId?: string;
   allowCalculatedFields?: boolean;
 }>): JSX.Element {
   const [setListPending, setFormulaPending] = usePendingRelationEdits(onPendingChange);
@@ -42,7 +40,6 @@ export function CanvasCalculatedRelationOutputs({
       onChange={onChange}
       onPendingChange={setFormulaPending}
       onSaved={onSaved}
-      managedFieldId={managedFieldId}
     >
       {outputs}
     </CanvasDerivedOutputSection>

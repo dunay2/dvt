@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Owned concern: prove publication-bound sampling and stale-response isolation. */
-import { SourceDataSampleResponseSchema } from '@dvt/contracts';
-import { act } from 'react';
+import { asSha256HexString, SourceDataSampleResponseSchema } from '@dvt/contracts';
+import React, { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { RunSnapshot } from '../../ports/runs';
@@ -9,7 +9,7 @@ import type { WarehouseConnection } from '../../ports/workspace';
 import { ApiError } from '../../services/api/createApiClient';
 import { WarehouseSourceDataSampleQueryError } from '../../services/workspace/workspaceErrors';
 import { createRunStatesHarness } from './test/RunStatesHarness';
-import { createRunPublicationSnapshot, confirmedOutput } from './test/runPublicationFixture';
+import { createRunPublicationSnapshot } from './test/runPublicationFixture';
 import { useRunPublicationSample } from './useRunPublicationSample';
 
 const scope: WorkspaceScope = {
@@ -66,13 +66,9 @@ describe('Run publication sample lifecycle', () => {
   const connections = { listWarehouseConnections: vi.fn(async () => [connection]) };
   const samples = { previewSourceObjectRows: vi.fn(async () => sample) };
 
-  function Host({
-    snapshot,
-    nodeId = 'sink-1',
-  }: Readonly<{ snapshot: RunSnapshot; nodeId?: string }>): null {
+  function Host({ snapshot }: { snapshot: RunSnapshot }): null {
     controller = useRunPublicationSample({
       snapshot,
-      nodeId,
       scope: currentScope,
       connections,
       samples,
@@ -103,7 +99,7 @@ describe('Run publication sample lifecycle', () => {
     expect(samples.previewSourceObjectRows).toHaveBeenCalledExactlyOnceWith({
       connectionId: connection.id,
       objectId: sample.objectId,
-      expectedPublicationToken: confirmedOutput().publication.token,
+      expectedPublicationToken: createRunPublicationSnapshot().publication!.publication.token,
       limit: 20,
     });
     expect(controller.state).toEqual({ kind: 'ready', sample });
@@ -111,9 +107,10 @@ describe('Run publication sample lifecycle', () => {
 
   it.each<Partial<RunSnapshot>>([
     { status: 'pending' },
-    { publications: undefined },
-    { publications: [confirmedOutput('sink-2')] },
-    { planId: 'other' },
+    { status: 'running' },
+    { status: 'failed' },
+    { status: 'cancelled' },
+    { publication: undefined },
     { tenantId: undefined },
     { tenantId: 'other' },
     { projectId: 'other' },
@@ -124,25 +121,6 @@ describe('Run publication sample lifecycle', () => {
     expect(controller.state.kind).toBe('unavailable');
     expect(connections.listWarehouseConnections).not.toHaveBeenCalled();
     expect(samples.previewSourceObjectRows).not.toHaveBeenCalled();
-  });
-
-  it('looks up the requested table and token when another step failed', async () => {
-    const snapshot = createRunPublicationSnapshot({
-      status: 'failed',
-      publications: [
-        confirmedOutput('sink-1', 'other', 'a'),
-        confirmedOutput('sink-2', 'orders_result', 'b'),
-      ],
-    });
-    await harness.render(<Host snapshot={snapshot} nodeId="sink-2" />);
-    await act(() => controller.load());
-    expect(samples.previewSourceObjectRows).toHaveBeenCalledExactlyOnceWith({
-      connectionId: connection.id,
-      objectId: sample.objectId,
-      expectedPublicationToken: 'b'.repeat(64),
-      limit: 20,
-    });
-    expect(controller.state).toEqual({ kind: 'ready', sample });
   });
 
   it('rejects missing connection without falling back to another connection', async () => {
@@ -243,7 +221,10 @@ describe('Run publication sample lifecycle', () => {
       request = controller.load();
     });
     const next = createRunPublicationSnapshot();
-    next.publications = [confirmedOutput('sink-1', 'orders_result', 'b')];
+    next.publication = {
+      ...next.publication!,
+      publication: { ...next.publication!.publication, token: asSha256HexString('b'.repeat(64)) },
+    };
     await render(next);
     samples.previewSourceObjectRows.mockResolvedValueOnce({ ...sample, rows: [{ values: ['B'] }] });
     await act(() => controller.load());

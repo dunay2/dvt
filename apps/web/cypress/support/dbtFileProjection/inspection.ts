@@ -2,7 +2,6 @@
 import { requestLiveDbtProjectGraph } from '../dbtProjectLive';
 import { readLiveWorkspaceFile } from '../liveProtectedRuntime';
 import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
-import { openExplorerPanel } from '../workbenchExplorer';
 
 import { CANVAS_ID, PROJECT_FILES, PROJECT_ROOT } from './project';
 
@@ -73,7 +72,6 @@ export function inspectSourceColumns(): void {
   cy.get('a[data-slot="left-navigation-link"][href="/canvas"]')
     .click()
     .should('have.attr', 'aria-expanded', 'true');
-  openExplorerPanel('connections');
   cy.get('[data-element-id="source.analytics.raw.orders"]')
     .filter(':visible')
     .should('be.enabled')

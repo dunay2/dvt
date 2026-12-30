@@ -160,7 +160,6 @@ function buildProjectGraph(bound: boolean): Readonly<Record<string, unknown>> {
 function stubDbtSourceBindingFlow(): void {
   stubShellBootstrapApis({
     scopes: [
-      'workspace:files:view',
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
       'workspace:warehouse-connections:view',

@@ -1,5 +1,4 @@
 /** Render the resolved relations of a Model with the shared field disclosure. */
-import { useHighlightedRelationship } from '../../components/inspector/InspectorRelationshipHighlight';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { GraphNodeColumnSection } from './GraphNodeColumnSection';
 import type { GraphNodeInputResourceView } from './graphNodeColumnContracts';
@@ -50,7 +49,6 @@ export function GraphNodeGroupedSources({
   sources,
 }: Readonly<{ sources?: readonly GroupedSource[] }>) {
   const language = useApplicationLanguageStore((s) => s.language);
-  const link = useHighlightedRelationship();
   if (!sources) return null;
   const copy = resolveGraphNodeCardCopy(language);
   return (
@@ -62,10 +60,7 @@ export function GraphNodeGroupedSources({
       {sources.map((source) => (
         <li
           key={source.id}
-          className={`nodrag nopan nowheel data-[lineage-active=true]:bg-(--surface-selected) data-[lineage-active=true]:ring-2 data-[lineage-active=true]:ring-inset data-[lineage-active=true]:ring-(--focus-ring) ${styles.sourceInstance}`}
-          data-lineage-active={
-            (link?.source === source.sourceId && link.target === source.modelId) || undefined
-          }
+          className={`nodrag nopan nowheel ${styles.sourceInstance}`}
           data-input-id={source.id}
           data-source-id={source.sourceId}
           data-model-id={source.modelId}

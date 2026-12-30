@@ -1,8 +1,10 @@
 /** Bind card Preview to its existing source or selected-relation query. */
 import { useContext, type ContextType } from 'react';
-import { CanvasOperationPreviewContext, type SampleSurface } from './canvasOperationSample';
+import { CanvasOperationPreviewContext } from './CanvasOperationDataPreview';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
+import { resolveCanvasViewCopy } from './canvasCopyCatalog';
+import { resolveCanvasRelationalNodeCopy } from './canvasRelationalNodePresentation';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import { resolveCanvasConnectedSourceDataSampleTarget } from './canvasSourceDataSample';
 
@@ -38,39 +40,22 @@ function sourcePreview(context: Preview, node: CanvasRelationalTreeNode, id: str
   };
 }
 
-function canPreview(context: Preview, id: string, surface: SampleSurface) {
-  return (
-    context.available &&
-    !context.unavailableRelationIds?.has(id) &&
-    hasSampleSurface(context, surface)
-  );
+function canPreview(context: Preview, id: string) {
+  if (context.unapplied) return false;
+  if (context.unavailableRelationIds?.has(id)) return false;
+  if (!context.query || context.semanticDigest == null) return false;
+  if (context.canEditModel && !context.preparePreview) return false;
+  return (context.dataHost ?? context.onOpenData) != null;
 }
 
-function hasSampleSurface(context: Preview, surface: SampleSurface) {
-  return surface === 'inspector' || (context.dataHost ?? context.onOpenData) != null;
-}
-
-function isSource(
-  context: Preview,
-  id: string,
-  node: CanvasRelationalTreeNode,
-  surface: SampleSurface
-) {
-  return (
-    surface === 'drawer' &&
-    node.operator === 'read' &&
-    !context.connectedModelRelationIds?.includes(id)
-  );
-}
-
-function operationPreview(context: Preview, id: string, copy: Copy, surface: SampleSurface) {
+function operationPreview(context: Preview, id: string, label: string, copy: Copy) {
   if (!context.outputPlanRelationIds.has(id)) {
     return unavailable(
       copy,
       context.unapplied ? copy.operationPreviewUnapplied : copy.operationPreviewOutsideOutputPlan
     );
   }
-  if (!canPreview(context, id, surface)) {
+  if (!canPreview(context, id)) {
     return {
       ...unavailable(copy),
       title: context.unapplied ? copy.operationPreviewUnapplied : copy.unavailable,
@@ -81,20 +66,19 @@ function operationPreview(context: Preview, id: string, copy: Copy, surface: Sam
     disabled: false,
     disabledReason: undefined,
     title: copy.previewAction,
-    onExecute: () => context.execute(id, surface),
+    onExecute: () => context.execute(id, label),
   };
 }
 
-export function useCanvasRelationalOperationExecution(
-  node: CanvasRelationalTreeNode,
-  surface: SampleSurface = 'drawer'
-) {
+export function useCanvasRelationalOperationExecution(node: CanvasRelationalTreeNode) {
   const context = useContext(CanvasOperationPreviewContext);
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasSemanticEditorCopy(language);
   const id = node.relationId;
   if (id == null) return null;
   if (!context || node.operator === 'unsupported') return unavailable(copy);
-  if (isSource(context, id, node, surface)) return sourcePreview(context, node, id, copy);
-  return operationPreview(context, id, copy, surface);
+  if (node.operator === 'read' && !context.connectedModelRelationIds?.includes(id))
+    return sourcePreview(context, node, id, copy);
+  const { title } = resolveCanvasRelationalNodeCopy(node, resolveCanvasViewCopy(language));
+  return operationPreview(context, id, title, copy);
 }

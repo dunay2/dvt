@@ -1,6 +1,6 @@
 /** Prepare workspace tab identity, localized copy and navigation callbacks. */
 import { useDocumentTabStrip } from '../../components/shell/useDocumentTabStrip';
-import { DocumentForeground } from '../../components/shell/workbenchContext';
+import { DocumentForeground, WorkbenchActivation } from '../../components/shell/workbenchContext';
 import { useContext, useRef, type DragEvent, type FocusEvent, type MouseEvent } from 'react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasWorkspaceModelTabsTemplate } from './CanvasWorkspaceModelTabs.templates';
@@ -14,11 +14,7 @@ import { canvasModelWorkspaceTabIds } from './canvasWorkspaceTabs';
 import { useCanvasFileTabs } from './useCanvasFileTabs';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
-import {
-  useCanvasDocumentTabs,
-  useDocumentEntry,
-  type CanvasDocumentNavigation,
-} from './useCanvasDocumentTabs';
+import { useCanvasDocumentTabs, type CanvasDocumentNavigation } from './useCanvasDocumentTabs';
 
 export function CanvasWorkspaceModelTabs({
   canvasTitle,
@@ -73,12 +69,14 @@ export function CanvasWorkspaceModelTabs({
         ? `model:${tab.nodeId}`
         : documents.activeKey;
   const pointerFocus = useRef(false);
+  const activate = useContext(WorkbenchActivation);
   const foreground = useContext(DocumentForeground);
-  const enter = useDocumentEntry(foreground);
   const selectTab = (key: string): void => {
     const target = tabs.find((item) => item.key === key);
     if (!target) return;
-    enter(target);
+    const prepare = target.kind === 'canvas' ? target.prepare : undefined;
+    if (!foreground && prepare) activate('canvas', undefined, prepare);
+    else activate('canvas', target.select);
   };
   const revealModelDropTarget = (event: DragEvent<HTMLButtonElement>, key: string): void => {
     if (activeKey !== documents.activeKey) return;

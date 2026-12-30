@@ -81,12 +81,16 @@ export function buildCanvasExecutionSelectionRecoveryReadModel({
     workspaceNodeIdSet.has(nodeId)
   );
   const executableNodeIdSet = new Set(scopedExecutableNodeIds);
-  const unavailableRootNodeIds = requestedNodeIds.filter(
-    (nodeId) => !workspaceNodeIdSet.has(nodeId)
-  );
-  const nonExecutableRootNodeIds = requestedNodeIds.filter(
-    (nodeId) => workspaceNodeIdSet.has(nodeId) && !executableNodeIdSet.has(nodeId)
-  );
+  const unavailableRootNodeIds =
+    selectionIntent.mode === 'explicit'
+      ? requestedNodeIds.filter((nodeId) => !workspaceNodeIdSet.has(nodeId))
+      : [];
+  const nonExecutableRootNodeIds =
+    selectionIntent.mode === 'explicit'
+      ? requestedNodeIds.filter(
+          (nodeId) => workspaceNodeIdSet.has(nodeId) && !executableNodeIdSet.has(nodeId)
+        )
+      : [];
   const resolution = resolveDbtExecutionScope({
     selectionIntent,
     workspaceNodeIds,
@@ -141,7 +145,10 @@ export function recoverCanvasExecutionSelection(
 
   if (args.strategy === 'refresh_analysis') {
     return {
-      nextSelectionIntent: args.selectionIntent,
+      nextSelectionIntent: createCanvasExecutionSelectionIntent(
+        requestedNodeIds,
+        args.selectionIntent.mode
+      ),
       receipt: {
         rail: 'RecoverCanvasExecutionSelection',
         strategy: args.strategy,

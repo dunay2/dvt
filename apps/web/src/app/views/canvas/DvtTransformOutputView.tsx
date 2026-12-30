@@ -8,7 +8,6 @@ import { cn } from '../../components/ui/utils';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
-import { ProjectedModelPublication } from './CanvasDbtPublication';
 import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 
 type TransformOutputViewId = 'substrait' | 'postgres-sql';
@@ -37,19 +36,11 @@ export function DvtTransformOutputView({
       data-slot="dvt-transform-output-view"
       className={cn('flex min-h-0 flex-1 flex-col gap-2', inspectorVisualClasses.inspectorForm)}
     >
-      <label
-        className={cn(
-          inspectorVisualClasses.inspectorLabel,
-          'flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1'
-        )}
-      >
-        <span>{copy.inspectorTransformOutputViewLabel}</span>
+      <label className="flex shrink-0 items-center gap-2 text-xs text-(--text-muted)">
+        <span className="shrink-0">{copy.inspectorTransformOutputViewLabel}</span>
         <select
           data-slot="dvt-transform-output-view-selector"
-          className={cn(
-            inspectorVisualClasses.inspectorSelectInput,
-            'min-w-0 flex-[1_1_12rem] px-2'
-          )}
+          className={cn(inspectorVisualClasses.inspectorSelectInput, 'min-w-0 flex-1')}
           value={selectedView}
           onChange={selectOutputView}
         >
@@ -58,7 +49,6 @@ export function DvtTransformOutputView({
         </select>
       </label>
 
-      {selectedView === 'postgres-sql' && <ProjectedModelPublication projection={derivedSql} />}
       <DvtTransformOutputContent
         view={selectedView}
         derivedSql={derivedSql}

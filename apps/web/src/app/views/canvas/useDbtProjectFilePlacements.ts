@@ -1,7 +1,6 @@
 /** Owned concern: admit and resolve visual resource references through the existing Canvas layout rail. */
 import { useCallback, useMemo, type DragEventHandler } from 'react';
-import type { NodeChange } from '@xyflow/react';
-import { useCanvasDropPosition } from './CanvasViewportProjection';
+import { useReactFlow, type NodeChange } from '@xyflow/react';
 import { randomUuidV4 } from '@dvt/crypto';
 import {
   useCanvasInteractionStore,
@@ -10,6 +9,7 @@ import {
 import type { CanonicalNode } from '../../types/canonical';
 import {
   CANVAS_CATALOG_NODE_DRAG_MIME_TYPE,
+  CANVAS_NODE_DROP_GRAPH_ANCHOR,
   readCanvasCatalogNodeDragReference,
 } from './canvasNodeDropPayload';
 import {
@@ -33,6 +33,7 @@ export function useDbtProjectFilePlacements({
   );
   const place = useCanvasInteractionStore((state) => state.placeCanvasResourceInstance);
   const remove = useCanvasInteractionStore((state) => state.removeCanvasResourceInstance);
+  const { screenToFlowPosition } = useReactFlow();
   const resourcesById = useMemo(
     () => new Map(resources.map((node) => [node.id, node])),
     [resources]
@@ -43,8 +44,7 @@ export function useDbtProjectFilePlacements({
   );
   const removeInstance = useCallback(
     (id: string) => {
-      if (projection.definitionIdByInstanceId.has(id))
-        remove({ workspaceKey: layoutKey, instanceId: id });
+      if (projection.definitionIdByInstanceId.has(id)) remove(layoutKey, id);
     },
     [layoutKey, projection.definitionIdByInstanceId, remove]
   );
@@ -58,50 +58,50 @@ export function useDbtProjectFilePlacements({
     },
     [removeInstance]
   );
+  const onDragOver = useCallback<DragEventHandler<HTMLDivElement>>(
+    (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect =
+        canPlaceReferences && event.dataTransfer.types.includes(CANVAS_CATALOG_NODE_DRAG_MIME_TYPE)
+          ? 'copy'
+          : 'none';
+    },
+    [canPlaceReferences]
+  );
   const placeResource = useCallback(
     (resourceId: string, position: { x: number; y: number }): boolean => {
-      if (!canPlaceReferences) return false;
       const resource = resourcesById.get(resourceId);
-      if (resource == null || !isPlaceableCanvasResource(resource)) return false;
+      if (!canPlaceReferences || resource == null || !isPlaceableCanvasResource(resource))
+        return false;
       place(layoutKey, { id: randomUuidV4(), resourceId }, position);
       return true;
     },
     [canPlaceReferences, layoutKey, place, resourcesById]
   );
-
-  const gestures = useFileReferenceDrag(layoutKey, canPlaceReferences, placeResource);
-  return { ...projection, placeResource, removeInstance, applyNodeChanges, ...gestures };
-}
-
-function useFileReferenceDrag(
-  layoutKey: string,
-  enabled: boolean,
-  placeResource: (id: string, point: { x: number; y: number }) => boolean
-) {
-  const position = useCanvasDropPosition();
-  const accepts = useCallback(
-    (transfer: DataTransfer) =>
-      enabled && transfer.types.includes(CANVAS_CATALOG_NODE_DRAG_MIME_TYPE),
-    [enabled]
-  );
-  const onDragOver = useCallback<DragEventHandler<HTMLDivElement>>(
-    (event) => {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = accepts(event.dataTransfer) ? 'copy' : 'none';
-    },
-    [accepts]
-  );
   const onDrop = useCallback<DragEventHandler<HTMLDivElement>>(
     (event) => {
       event.preventDefault();
-      const { dataTransfer } = event;
-      dataTransfer.dropEffect = 'none';
-      if (!accepts(dataTransfer)) return;
-      const reference = readCanvasCatalogNodeDragReference(dataTransfer);
+      event.dataTransfer.dropEffect = 'none';
+      if (
+        !canPlaceReferences ||
+        !event.dataTransfer.types.includes(CANVAS_CATALOG_NODE_DRAG_MIME_TYPE)
+      )
+        return;
+      const reference = readCanvasCatalogNodeDragReference(event.dataTransfer);
       if (reference?.scopeKey !== layoutKey) return;
-      if (placeResource(reference.id, position(event))) dataTransfer.dropEffect = 'copy';
+      const position = screenToFlowPosition(
+        { x: event.clientX, y: event.clientY },
+        { snapToGrid: false }
+      );
+      if (
+        placeResource(reference.id, {
+          x: position.x - CANVAS_NODE_DROP_GRAPH_ANCHOR.x,
+          y: position.y - CANVAS_NODE_DROP_GRAPH_ANCHOR.y,
+        })
+      )
+        event.dataTransfer.dropEffect = 'copy';
     },
-    [accepts, layoutKey, placeResource, position]
+    [canPlaceReferences, layoutKey, placeResource, screenToFlowPosition]
   );
-  return { onDragOver, onDrop };
+  return { ...projection, placeResource, removeInstance, applyNodeChanges, onDragOver, onDrop };
 }

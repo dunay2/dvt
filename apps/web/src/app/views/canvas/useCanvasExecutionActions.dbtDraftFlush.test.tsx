@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { PublishGraphDbtWorkspaceArtifactsRequestSchema } from '@dvt/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -220,9 +219,7 @@ describe('useCanvasExecutionActions dbt draft flush', () => {
       harness.graphDbtWorkspaceArtifactPublicationCommand.publish
     ).mock.calls[0]![0];
     expect(
-      PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(publicationRequest).artifacts.some(
-        (artifact) => artifact.path === 'models/orders_model.sql'
-      )
+      publicationRequest.artifacts.some((artifact) => artifact.path === 'models/orders_model.sql')
     ).toBe(false);
     expect(plansService.previewPlan).toHaveBeenCalledWith(
       expect.objectContaining({

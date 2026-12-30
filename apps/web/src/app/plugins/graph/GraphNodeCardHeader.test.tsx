@@ -194,15 +194,6 @@ describe('Graph node card header and identity', () => {
     expect(harness.container.textContent).not.toContain('models/marts/orders.sql');
   });
 
-  async function focusSourceIdentity(trigger: HTMLElement): Promise<HTMLElement> {
-    await act(async () => trigger.focus());
-    // jsdom cannot position the floating content. Check the trigger's own description.
-    const tooltip = within(document.body).getByRole('tooltip', { hidden: true });
-    expect(trigger.getAttribute('aria-describedby')).toBe(tooltip.id);
-    expect(tooltip.getAttribute('data-state')).toBe('instant-open');
-    return tooltip;
-  }
-
   it('reveals the structured source identity from the table title on keyboard focus', async () => {
     const trigger = renderSourceIdentity('PostgreSQL local');
     expect(trigger.getAttribute('tabindex')).toBe('0');
@@ -212,7 +203,12 @@ describe('Graph node card header and identity', () => {
     expect(trigger.className).not.toContain('nodrag');
     expect(trigger.className).not.toContain('nopan');
 
-    const tooltip = await focusSourceIdentity(trigger);
+    await act(async () => {
+      trigger.focus();
+      await Promise.resolve();
+    });
+
+    const tooltip = within(document.body).getByRole('tooltip');
     expect(tooltip.textContent).toContain('Base de datosanalytics');
     expect(tooltip.textContent).toContain('ConexiónPostgreSQL local');
     expect(tooltip.textContent).toContain('Esquemaerp');
@@ -223,7 +219,12 @@ describe('Graph node card header and identity', () => {
     const longConnectionName =
       'PostgreSQL de operaciones financieras para Europa occidental y auditoría';
     const trigger = renderSourceIdentity(longConnectionName);
-    const tooltip = await focusSourceIdentity(trigger);
+    await act(async () => {
+      trigger.focus();
+      await Promise.resolve();
+    });
+
+    const tooltip = within(document.body).getByRole('tooltip');
     const connectionValue = [...tooltip.querySelectorAll('dd')].find(
       (value) => value.textContent === longConnectionName
     );

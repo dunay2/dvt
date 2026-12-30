@@ -9,8 +9,10 @@ import { CanvasRelationalTreeInlineEditor } from './CanvasRelationalTreeInlineEd
 import { CanvasStagedOperationInspector } from './CanvasStagedOperationInspector';
 import { CanvasPendingSourceInspector } from './CanvasPendingSourceOutputs';
 import { useCanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
-import { resolveCanvasStagedProducerDocument } from './canvasStagedOperationDocument';
-import { resolveCanvasStagedEditingDocument } from './canvasConfiguredConsumers';
+import {
+  resolveCanvasStagedProducerDocument,
+  resolveCanvasStagedEditingDocument,
+} from './canvasStagedOperationDocument';
 
 export type CanvasRelationalOperationDraftInspectorProps = Readonly<{
   data: CanvasRelationalTreeAuthoringDto;

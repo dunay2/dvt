@@ -256,8 +256,6 @@ export type CanvasViewCopy = {
   readonly planGraphDbtCompilationFailedMessage: string;
   readonly previewOutputLabel: string;
   readonly previewReviewPlan: string;
-  readonly previewPublicationLimit: string;
-  readonly previewOneAtATime: string;
   readonly previewHidePlan: string;
   readonly previewScopeTitle: string;
   readonly previewReviewSources: string;
@@ -265,10 +263,6 @@ export type CanvasViewCopy = {
   readonly previewPendingTarget: string;
   readonly previewNoSources: string;
   readonly previewReviewConfirmed: string;
-  readonly previewReviewInputs: string;
-  readonly previewChooseOutputAction: string;
-  readonly previewReviewDestination: string;
-  readonly previewDifferentModel: string;
   readonly previewChooseOutputMessage: string;
   readonly previewProvenanceTransformPathRequiredMessage: string;
   readonly runNoPlanMessage: string;
@@ -516,10 +510,6 @@ export type CanvasViewCopy = {
   readonly inspectorSqlOriginalLabel: string;
   readonly inspectorSqlReadableLabel: string;
   readonly inspectorSqlUnchangedMessage: string;
-  readonly inspectorSqlViewDirectMessage: string;
-  readonly inspectorSqlViewFusionMessage: string;
-  readonly inspectorSqlViewReferenceMessage: string;
-  readonly inspectorSqlViewDefinitionMessage: string;
   readonly inspectorSqlRewrittenMessage: string;
   readonly inspectorSqlRetainedMessage: string;
   readonly inspectorPlanSingle: string;

@@ -147,9 +147,7 @@ describe('Explorer physical Input occurrences', () => {
       `[data-slot="canvas-relational-tree-source"][data-node-id="${graph.source.id}"]`
     );
     expect(sourceRow?.getAttribute('draggable')).toBe('true');
-    const catalogue = screen.getByRole('region', { name: 'Modelos' });
-    expect(catalogue.getAttribute('data-slot')).toBe('canvas-explorer-models');
-    expect(catalogue.contains(sourceRow)).toBe(false);
+    expect(container.querySelector('[data-slot="canvas-explorer-models"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Añadir modelo' })).toBeNull();
     await dropPhysicalSource(graph.source.id);
     await dropPhysicalSource(graph.source.id);
@@ -194,9 +192,7 @@ describe('Explorer physical Input occurrences', () => {
     expect(graph.edges).toHaveLength(1);
     expect(graph.source).toEqual(before.source);
     await scenario.render('reopened');
-    expect(container.querySelectorAll('[role="treeitem"][data-operator="read"]')).toHaveLength(2);
-    expect(container.querySelectorAll('[data-slot="model-input-count"]')).toHaveLength(1);
-    expect(container.querySelector('[data-slot="model-input-count"]')?.textContent).toBe('2');
+    expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(2);
     expect(scenario.apply).toHaveBeenCalledTimes(1);
   });
 

@@ -8,8 +8,6 @@
  * @consequence Layer iteration remains replay-safe and bounded by the DVT execution model
  * @version 1.2.0
  */
-import { CancellationScope } from '@temporalio/workflow';
-
 import { segmentActivities } from './runPlanWorkflow.activities.js';
 import {
   finalizeCancellationIfRequested,
@@ -25,7 +23,6 @@ import { executeLayerSteps } from './runPlanWorkflow.stepExecution.js';
 import type {
   ExecutePlanLayersArgs,
   LayerLoopOutcome,
-  LayerStepExecution,
   ProcessLayerArgs,
   RunPlanWorkflowResult,
   WorkflowStep,
@@ -121,20 +118,6 @@ async function executeExecutableLayer(
   args: ProcessLayerArgs,
   executableLayer: ReadonlyArray<WorkflowStep>
 ): Promise<RunPlanWorkflowResult | null> {
-  const context = {
-    ctx: args.ctx,
-    planRef: args.planRef,
-    state: args.state,
-    runtime: args.runtime,
-    continuedAsNewCount: args.continuedAsNewCount,
-    runtimeExecutor: args.segment.runtimeExecutor,
-    retainedGatewayDependencyStepIds: args.segment.retainedGatewayDependencyStepIds,
-  };
-  const scope = CancellationScope.current();
-  const publishConfirmed = (completed: LayerStepExecution[]): Promise<void> =>
-    CancellationScope.nonCancellable(async () => {
-      await applyLayerResults({ ...context, layerResults: completed });
-    });
   const layerResults = await executeLayerSteps({
     layer: executableLayer,
     maxInFlight: args.segment.maxInFlight,
@@ -143,14 +126,18 @@ async function executeExecutableLayer(
     ctx: args.ctx,
     state: args.state,
     runtime: args.runtime,
-    onNativeCancellation: publishConfirmed,
   });
 
-  if (scope.consideredCancelled) {
-    await publishConfirmed(layerResults.filter(({ result }) => result.status === 'COMPLETED'));
-    return scope.cancelRequested;
-  }
-  return applyLayerResults({ ...context, layerResults });
+  return applyLayerResults({
+    layerResults,
+    ctx: args.ctx,
+    planRef: args.planRef,
+    state: args.state,
+    runtime: args.runtime,
+    continuedAsNewCount: args.continuedAsNewCount,
+    runtimeExecutor: args.segment.runtimeExecutor,
+    retainedGatewayDependencyStepIds: args.segment.retainedGatewayDependencyStepIds,
+  });
 }
 
 async function finalizeProcessedLayer(args: ProcessLayerArgs): Promise<LayerLoopOutcome | null> {

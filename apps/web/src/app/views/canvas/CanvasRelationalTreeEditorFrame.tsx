@@ -36,7 +36,6 @@ type FrameProps = Readonly<{
   relationId?: string | null;
   hasExpression?: boolean;
   readOnly?: boolean;
-  restriction?: keyof CanvasSemanticEditorCopy['operatorRestrictions'];
   label?: string;
   initialTab?: 'properties' | 'output';
   onEdit?: () => void;
@@ -112,7 +111,6 @@ export function CanvasRelationalTreeEditorFrame({
   relationId,
   hasExpression = true,
   readOnly = false,
-  restriction,
   label,
   initialTab = 'properties',
   onEdit,
@@ -179,7 +177,6 @@ export function CanvasRelationalTreeEditorFrame({
             onSelectedOnlyChange={(next) => updateInspector({ selectedOnly: next })}
             hasExpression={hasExpression}
             setExpressionHost={setExpressionHost}
-            restriction={restriction}
             showInspectionHint={readOnly && onEdit == null}
             sqlBlockedHint={editing && hasSql ? copy.finishEditingForSql : undefined}
             output={output}

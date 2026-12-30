@@ -113,9 +113,7 @@ function renderRunsState(
         <RunWorkspaceState
           workspace={state.workspace}
           runControls={runControls}
-          publicationRows={(nodeId) => (
-            <RunPublicationSample snapshot={state.workspace.snapshot} nodeId={nodeId} />
-          )}
+          publicationRows={<RunPublicationSample snapshot={state.workspace.snapshot} />}
           onRetryEventFeed={onRetryEventFeed}
         />
       );

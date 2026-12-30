@@ -2,10 +2,7 @@
 import type { ExecutionPlan } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
-import {
-  projectRunPlanSource,
-  projectRunPlanEvidence,
-} from '../../../src/application/services/runPlanProvenance.js';
+import { projectRunPlanSource } from '../../../src/application/services/runPlanProvenance.js';
 import { deriveRunReadEvidenceModel } from '../../../src/application/services/runReadEvidenceModel.js';
 
 const scope = { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' };
@@ -158,23 +155,21 @@ describe('retained dbt project in a Run snapshot', () => {
       ...patch,
       observability: { extra: { planPreviewProvenance: source } },
     });
-    const planRecord = { ...record, ...identity, canonicalPlanJson };
     return deriveRunReadEvidenceModel({
       snapshot: { runId: 'run_1', status: 'FAILED' },
       workflowSnapshot: null,
       planId: record.planId,
-      planRecord,
-      retained: projectRunPlanEvidence(planRecord),
+      planRecord: { ...record, ...identity, canonicalPlanJson },
     });
   }
 
   const git = { repo: 'analytics', path: 'models/orders.sql' };
-  it.each([{ sqlArtifact: git }, { graphArtifact: git, sqlArtifact: null }])(
-    'requires explicit current provenance for %o',
-    (source) => {
-      expect(evidence(source).provenance?.authoring).toBeUndefined();
-    }
-  );
+  it('accepts a legacy SQL or graph reference independently of its sibling', () => {
+    expect(evidence({ sqlArtifact: git }).provenance?.authoring).toEqual({ sqlArtifact: git });
+    expect(evidence({ graphArtifact: git, sqlArtifact: null }).provenance?.authoring).toEqual({
+      graphArtifact: git,
+    });
+  });
   it.each([
     { kind: 'unknown', sqlArtifact: git },
     { sqlArtifact: git, dbtProjectContentSetSha256: provenance.contentSetSha256 },

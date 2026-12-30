@@ -7,11 +7,7 @@ import {
   type ModelSqlSourceContext,
   type ModelSqlSourceInput,
 } from '@dvt/postgres-projection';
-import {
-  deriveSubstraitSchemas,
-  isExternalReadRelation,
-  type SubstraitDocument,
-} from '@dvt/substrait-analysis';
+import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
 
 import { parsePostgresTransformSqlStructure } from '../../../src/application/services/postgresTransformSqlPolicy.js';
 
@@ -38,7 +34,7 @@ async function prepareScenario(
   if (!scenario.publicationSubset) return { inputs };
   const currentDocument = await compileModelSource('SELECT * FROM client', { inputs });
   const retainedRead = [...deriveSubstraitSchemas(currentDocument).index.relations.values()].find(
-    isExternalReadRelation
+    (entry) => entry.relation.relType.case === 'read'
   )!;
   const input = inputs[0]!;
   return {
@@ -59,7 +55,9 @@ function physicalOccurrences(
   inputs: readonly ModelSqlSourceInput[]
 ): readonly ModelSqlSourceInput[] {
   const { index } = deriveSubstraitSchemas(document);
-  const reads = [...index.relations.values()].filter(isExternalReadRelation);
+  const reads = [...index.relations.values()].filter(
+    (entry) => entry.relation.relType.case === 'read'
+  );
   return reads.map((retainedRead, ordinal) => {
     const source = inputs.find(
       (input) =>

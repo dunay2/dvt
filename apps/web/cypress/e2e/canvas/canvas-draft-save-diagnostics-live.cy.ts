@@ -11,7 +11,6 @@ import {
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
 import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImport';
-import { assertDraftWrites } from '../../support/modelPersistence';
 import { openWorkbenchProperties } from '../../support/relationalWorkbench/navigation';
 
 const model = 'dvt-transform-1';
@@ -65,24 +64,22 @@ describe('Protected draft failure and recovery', () => {
     if (!hasLiveProtectedRuntimeEnv()) throw new Error('Protected workspace is required');
     openTestModel();
     savedTitle().then((original) => {
-      // Only the local session service is unavailable. The real API rejects both writes.
-      cy.clock(Date.UTC(2100, 0, 1), ['Date']);
-      cy.intercept('POST', '**/__dvt/local-protected-runtime/token', {
-        statusCode: 503,
-        headers: { 'Access-Control-Allow-Origin': '*' },
-      }).as('refresh');
+      const attempts: string[] = [];
+      cy.intercept('PUT', '**/workspace/graph/draft', (request) => {
+        attempts.push(request.body.idempotencyKey);
+        if (attempts.length <= 2) delete request.headers['authorization'];
+        request.continue();
+      }).as('writeDraft');
       applyTitle('Pendiente');
-      cy.wait('@refresh').its('response.statusCode').should('equal', 503);
-      cy.wait('@refresh').its('response.statusCode').should('equal', 503);
-      assertDraftWrites(2);
+      cy.wait('@writeDraft').its('response.statusCode').should('equal', 401);
+      cy.wait('@writeDraft').its('response.statusCode').should('equal', 401);
       cy.contains('[data-slot="canvas-draft-save-status"]', copy.workspaceSignInHint).should(
         'be.visible'
       );
       cy.get(input).should('have.value', 'Pendiente').and('have.focus');
       savedTitle().should('equal', original);
-      cy.clock().then((clock) => clock.restore());
       applyTitle('Ventas revisadas');
-      assertDraftWrites(3);
+      cy.wait('@writeDraft').its('response.statusCode').should('equal', 200);
       cy.get('[data-slot="canvas-draft-save-status"][data-tone="danger"]').should('not.exist');
       savedTitle().should('equal', 'Ventas revisadas');
       cy.reload();
@@ -90,6 +87,12 @@ describe('Protected draft failure and recovery', () => {
         'contain.text',
         'Ventas Revisadas'
       );
+      cy.then(() => {
+        expect(attempts).to.have.length(3);
+        expect(attempts[0]).to.be.a('string').and.not.be.empty;
+        expect(attempts[1]).to.equal(attempts[0]);
+        expect(attempts[2]).not.to.equal(attempts[0]);
+      });
     });
   });
 });

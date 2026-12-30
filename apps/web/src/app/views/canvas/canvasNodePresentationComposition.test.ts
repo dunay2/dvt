@@ -11,7 +11,7 @@ import {
 } from './canvasDvtSubstraitSemanticDocument';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import { canvasFilterComparison } from './canvasFilterComparison';
+import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
 import { projectCanvasNodePresentationTruth } from './canvasNodePresentationProjection';
 import { selectGraphNodeCardColumns } from './canvasGraphNodeColumnProjection';
 import { graphJoin, graphModel } from './canvasRelationGraph.test-support';
@@ -33,7 +33,7 @@ describe('Composed relation card schema', () => {
         relationId: session.rootId,
         expectedRevision: session.revision,
         fieldId: selected.fieldId,
-        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
+        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
         value: 'Ada',
       });
       const changed = applyDvtSubstraitSemanticDocument(

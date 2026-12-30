@@ -58,40 +58,38 @@ export class DbtProjectSourcePolicyError extends Error {
   }
 }
 
-type SourceRevisionInput = Readonly<{
-  projectDirectory: string;
-  limits: ProjectContentLimits;
-  purpose?: 'execution' | 'authored';
-}>;
+type SourceRevisionInput = Readonly<{ projectDirectory: string; limits: ProjectContentLimits }>;
 
 async function withStableSource(
-  source: SourceRevisionInput,
+  projectDirectory: string,
   capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>
 ): Promise<ProjectContentRevision> {
-  const policy = await loadDbtProjectSourcePolicy(source);
+  const policy = await loadDbtProjectSourcePolicy(projectDirectory);
   const revision = await capture(policy.selection);
-  await verifyDbtProjectConfigUnchanged(source.projectDirectory, policy.projectConfig);
+  await verifyDbtProjectConfigUnchanged(projectDirectory, policy.projectConfig);
   return revision;
 }
 
-export function snapshotDbtProjectSource(
-  input: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>
-): Promise<ProjectContentRevision> {
-  return withStableSource(input, (selection) =>
-    snapshotProjectContent(input.projectDirectory, input.snapshotDirectory, input.limits, selection)
-  );
-}
-
-export function hashDbtProjectSource(input: SourceRevisionInput): Promise<ProjectContentRevision> {
-  return withStableSource(input, (selection) =>
-    hashProjectContent(input.projectDirectory, input.limits, selection)
-  );
-}
-
-async function loadDbtProjectSourcePolicy({
+export function snapshotDbtProjectSource({
   projectDirectory,
-  purpose = 'execution',
-}: SourceRevisionInput): Promise<
+  snapshotDirectory,
+  limits,
+}: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>): Promise<ProjectContentRevision> {
+  return withStableSource(projectDirectory, (selection) =>
+    snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection)
+  );
+}
+
+export function hashDbtProjectSource({
+  projectDirectory,
+  limits,
+}: SourceRevisionInput): Promise<ProjectContentRevision> {
+  return withStableSource(projectDirectory, (selection) =>
+    hashProjectContent(projectDirectory, limits, selection)
+  );
+}
+
+async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
   Readonly<{
     projectConfig: string;
     selection: ProjectContentSelection;
@@ -104,18 +102,14 @@ async function loadDbtProjectSourcePolicy({
   }
 
   const partition = resolveDbtProjectDirectoryPartition(projectConfig);
-  const installed = partition.installedDependencyDirectories;
-  const includedDirectories =
-    purpose === 'execution'
-      ? [...partition.sourceDirectories, ...installed]
-      : partition.sourceDirectories;
+  const includedDirectories = [
+    ...partition.sourceDirectories,
+    ...partition.installedDependencyDirectories,
+  ];
   return {
     projectConfig,
     selection: {
-      excludedDirectoryPaths:
-        purpose === 'authored'
-          ? [...partition.generatedArtifactDirectories, ...installed]
-          : partition.generatedArtifactDirectories,
+      excludedDirectoryPaths: partition.generatedArtifactDirectories,
       excludedDirectoryNames: EXCLUDED_DIRECTORY_NAMES,
       shouldIncludeFile: (relativePath) =>
         isCanonicalDbtProjectSourceFile(relativePath, includedDirectories),

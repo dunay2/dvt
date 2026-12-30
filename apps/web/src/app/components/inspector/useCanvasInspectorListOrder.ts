@@ -3,37 +3,38 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import type { CanvasInspectorListId } from '../../stores/canvasInteractionStore';
-import { reorderCanvasIds } from '../canvas/reorderCanvasIds';
 
 export function reconcileCanvasInspectorListOrder(
   persistedOrder: unknown,
   canonicalIds: readonly string[]
 ): string[] {
-  if (!Array.isArray(persistedOrder)) return [...canonicalIds];
-  const remaining = new Set(canonicalIds);
-  const retained = persistedOrder.filter((id): id is string => {
-    if (typeof id !== 'string') return false;
-    return remaining.delete(id);
-  });
-  return [...retained, ...canonicalIds.filter((id) => remaining.has(id))];
+  const canonicalIdSet = new Set(canonicalIds);
+  const seen = new Set<string>();
+  const persistedIds = Array.isArray(persistedOrder)
+    ? persistedOrder.filter((id): id is string => {
+        if (typeof id !== 'string' || !canonicalIdSet.has(id) || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+    : [];
+
+  return [...persistedIds, ...canonicalIds.filter((id) => !seen.has(id))];
 }
 
-function useOrderWriter(
-  workspaceKey: string | null,
-  nodeId: string,
-  listId: CanvasInspectorListId
-) {
-  const hasHydrated = useCanvasInteractionStore((state) => state._hasHydrated);
-  const write = useCanvasInteractionStore((state) => state.setCanvasInspectorListOrder);
-  const canPersist = hasHydrated && workspaceKey != null;
-  const persist = useCallback(
-    (orderedIds: string[]) => {
-      if (!canPersist || workspaceKey == null) return;
-      write({ workspaceKey, nodeId, listId, orderedIds });
-    },
-    [canPersist, workspaceKey, nodeId, listId, write]
-  );
-  return { canPersist, persist };
+export function reorderCanvasInspectorList(
+  orderedIds: readonly string[],
+  movedId: string,
+  targetId: string,
+  placement: 'before' | 'after'
+): string[] {
+  if (movedId === targetId || !orderedIds.includes(movedId) || !orderedIds.includes(targetId)) {
+    return [...orderedIds];
+  }
+
+  const next = orderedIds.filter((id) => id !== movedId);
+  const targetIndex = next.indexOf(targetId);
+  next.splice(placement === 'after' ? targetIndex + 1 : targetIndex, 0, movedId);
+  return next;
 }
 
 export function useCanvasInspectorListOrder(args: {
@@ -49,27 +50,55 @@ export function useCanvasInspectorListOrder(args: {
           args.listId
         ]
   );
-  const { canPersist, persist } = useOrderWriter(args.workspaceLayoutKey, args.nodeId, args.listId);
+  const hasHydrated = useCanvasInteractionStore((state) => state._hasHydrated);
+  const setCanvasInspectorListOrder = useCanvasInteractionStore(
+    (state) => state.setCanvasInspectorListOrder
+  );
   const orderedIds = useMemo(
     () => reconcileCanvasInspectorListOrder(persistedOrder, args.canonicalIds),
     [args.canonicalIds, persistedOrder]
   );
 
   useEffect(() => {
-    if (Array.isArray(persistedOrder)) persist(orderedIds);
-  }, [orderedIds, persistedOrder, persist]);
+    if (
+      !hasHydrated ||
+      args.workspaceLayoutKey == null ||
+      !Array.isArray(persistedOrder) ||
+      (persistedOrder.length === orderedIds.length &&
+        persistedOrder.every((id, index) => id === orderedIds[index]))
+    ) {
+      return;
+    }
+    setCanvasInspectorListOrder(args.workspaceLayoutKey, args.nodeId, args.listId, orderedIds);
+  }, [
+    args.listId,
+    args.nodeId,
+    args.workspaceLayoutKey,
+    hasHydrated,
+    orderedIds,
+    persistedOrder,
+    setCanvasInspectorListOrder,
+  ]);
 
   const move = useCallback(
     (movedId: string, targetId: string, placement: 'before' | 'after') => {
-      if (!canPersist) return;
-      persist(reorderCanvasIds(orderedIds, movedId, targetId, placement));
+      if (!hasHydrated || args.workspaceLayoutKey == null) return;
+      const next = reorderCanvasInspectorList(orderedIds, movedId, targetId, placement);
+      setCanvasInspectorListOrder(args.workspaceLayoutKey, args.nodeId, args.listId, next);
     },
-    [canPersist, orderedIds, persist]
+    [
+      args.listId,
+      args.nodeId,
+      args.workspaceLayoutKey,
+      hasHydrated,
+      orderedIds,
+      setCanvasInspectorListOrder,
+    ]
   );
 
   return {
     orderedIds,
-    canPersist,
+    canPersist: hasHydrated && args.workspaceLayoutKey != null,
     move,
   };
 }

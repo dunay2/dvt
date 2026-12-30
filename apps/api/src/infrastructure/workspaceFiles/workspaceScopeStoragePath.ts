@@ -16,26 +16,22 @@ export const excludedWorkspaceNames = new Set([
   'dist',
   'node_modules',
 ]);
-export const MAX_FILE_BYTES = 1_000_000;
-const workspaceLanguages = new Map([
-  ['.cjs', 'javascript'],
-  ['.csv', 'csv'],
-  ['.css', 'css'],
-  ['.html', 'html'],
-  ['.js', 'javascript'],
-  ['.json', 'json'],
-  ['.md', 'markdown'],
-  ['.mjs', 'javascript'],
-  ['.sql', 'sql'],
-  ['.ts', 'typescript'],
-  ['.tsx', 'typescript'],
-  ['.txt', 'text'],
-  ['.yaml', 'yaml'],
-  ['.yml', 'yaml'],
+const ALLOWED_WORKSPACE_FILE_EXTENSIONS = new Set([
+  '.cjs',
+  '.csv',
+  '.css',
+  '.html',
+  '.js',
+  '.json',
+  '.md',
+  '.mjs',
+  '.sql',
+  '.ts',
+  '.tsx',
+  '.txt',
+  '.yaml',
+  '.yml',
 ]);
-export function workspaceFileLanguage(file: string): string {
-  return workspaceLanguages.get(path.extname(file).toLowerCase()) ?? 'text';
-}
 
 export function buildWorkspaceScopeStorageKey(scope: WorkspaceStorageScope): string {
   const identity = [scope.tenantId, scope.projectId, scope.environmentId]
@@ -75,21 +71,6 @@ export function resolveWorkspaceScopeMutationLockKey(
   return resolveWorkspaceScopeStorageRoot(namespaceRoot, scope);
 }
 
-const invalidSegments = new Set(['', '.', '..']);
-function normalizedWorkspacePath(requestPath: string): string {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(requestPath).replaceAll('\\', '/').trim();
-  } catch {
-    throw new InvalidWorkspacePathError(requestPath);
-  }
-  if (decoded.split('/').some((segment) => invalidSegments.has(segment)))
-    throw new InvalidWorkspacePathError(requestPath);
-  if (!isAllowedWorkspaceFileName(path.basename(decoded)))
-    throw new InvalidWorkspacePathError(requestPath);
-  return decoded;
-}
-
 export function resolveWorkspaceFileStoragePath(
   namespaceRoot: string,
   scope: WorkspaceStorageScope,
@@ -99,7 +80,22 @@ export function resolveWorkspaceFileStoragePath(
   workspacePath: string;
 }> {
   const scopeRoot = resolveWorkspaceScopeStorageRoot(namespaceRoot, scope);
-  const workspacePath = normalizedWorkspacePath(requestPath);
+  let workspacePath: string;
+  try {
+    workspacePath = decodeURIComponent(requestPath).replaceAll('\\', '/').trim();
+  } catch {
+    throw new InvalidWorkspacePathError(requestPath);
+  }
+  const segments = workspacePath.split('/');
+  if (
+    workspacePath.length === 0 ||
+    workspacePath.startsWith('/') ||
+    segments.some((segment) => segment.length === 0 || segment === '.' || segment === '..') ||
+    !isAllowedWorkspaceFileName(path.basename(workspacePath))
+  ) {
+    throw new InvalidWorkspacePathError(requestPath);
+  }
+
   const absolutePath = path.resolve(scopeRoot, workspacePath);
   const relativePath = path.relative(scopeRoot, absolutePath);
   if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
@@ -110,5 +106,5 @@ export function resolveWorkspaceFileStoragePath(
 }
 
 export function isAllowedWorkspaceFileName(fileName: string): boolean {
-  return workspaceLanguages.has(path.extname(fileName).toLowerCase());
+  return ALLOWED_WORKSPACE_FILE_EXTENSIONS.has(path.extname(fileName).toLowerCase());
 }
