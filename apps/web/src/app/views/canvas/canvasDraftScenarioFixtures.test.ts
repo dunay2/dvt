@@ -197,13 +197,20 @@ describe('Shared protected LIVE request contract', () => {
       await expect(read()).resolves.toBeDefined();
       expect(request).toHaveBeenCalledExactlyOnceWith({
         method: 'GET',
-        url: `https://fixture.invalid${pathname}?tenantId=tenant+test&projectId=project+test&environmentId=dev+test`,
+        url: `https://fixture.invalid${pathname}?tenantId=tenant+test&projectId=project+test&environmentId=dev+test${pathname === '/runs' ? '&limit=100' : ''}`,
         headers: { Authorization: 'Bearer test-only-token', Accept: 'application/json' },
         auth: { bearer: 'test-only-token' },
         ...(pathname === '/workspace/graph/draft' ? { failOnStatusCode: undefined } : {}),
       });
     }
   );
+
+  it('rejects a saturated run list before comparing execution histories', async () => {
+    const items = Array.from({ length: 100 }, (_, index) => ({ runId: `run_${index}` }));
+    vi.stubGlobal('Cypress', { env: (name: string) => environment[name] });
+    vi.stubGlobal('cy', { request: () => Promise.resolve({ status: 200, body: { items } }) });
+    await expect(liveRuntime.readLiveRunIds()).rejects.toThrow('Incomplete run history');
+  });
 
   it.each(['apiBaseUrl', 'apiBearerToken'])(
     'rejects blank %s before issuing a request',
