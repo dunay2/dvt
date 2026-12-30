@@ -7,7 +7,6 @@ import { PostgresPlanComparisonSchema } from '@dvt/contracts';
 import type {
   ConnectionRef,
   TransformSqlPresentation,
-  PostgresTargetPlan,
   WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 import {
@@ -104,7 +103,16 @@ export class ProjectCanvasSqlPresentation {
     if (readable === undefined) return { status: 'unchanged', sql: input.sql, steps: [] };
     const rewritten = { status: 'rewritten' as const, sql: readable, steps: [...steps] };
     if (!comparison) return rewritten;
-    return attachObservedComparison(input, rewritten, validation.observation);
+    const observation = validation.observation;
+    if (!observation?.readable) return retained('native_validation_failed');
+    return {
+      ...rewritten,
+      comparison: PostgresPlanComparisonSchema.parse({
+        ...observation,
+        scope: input.scope,
+        connectionRef: input.connectionRef,
+      }),
+    };
   }
 
   async canReadEvidence(
@@ -148,20 +156,4 @@ function rewrite(
 
 function retained(code: string, path = '$'): Retained {
   return { status: 'retained', diagnostic: { code, path } };
-}
-
-function attachObservedComparison(
-  input: PresentationInput,
-  rewritten: Extract<TransformSqlPresentation, { status: 'rewritten' }>,
-  observation: PostgresTargetPlan | undefined
-): TransformSqlPresentation {
-  if (!observation?.readable) return retained('native_validation_failed');
-  return {
-    ...rewritten,
-    comparison: PostgresPlanComparisonSchema.parse({
-      ...observation,
-      scope: input.scope,
-      connectionRef: input.connectionRef,
-    }),
-  };
 }
