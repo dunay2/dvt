@@ -66,6 +66,66 @@ async function harness(candidateSql = sql): Promise<
   return { policy, input, authorize, getConnection, read, execute };
 }
 
+describe('Display-only projection of an opaque view', () => {
+  const view = { schema: 'raw', table: 'client' };
+  const evidence = {
+    currentDatabase: 'warehouse',
+    resolvedColumns: [{ ...view, columns: ['client_id', 'country'] }],
+    viewDefinitions: [
+      { ...view, dependencies: [], sql: 'select current_date as client_id, null as country' },
+    ],
+    scalarSemantics: 'pg_catalog',
+  };
+  const retained = { status: 'retained', diagnostic: { code: 'view_definition_unsupported' } };
+
+  it('binds only the physical view and never admits a display variant for native planning', async () => {
+    const h = await harness();
+    h.read.mockResolvedValue(evidence);
+    const generated = { ...h.input, generatedFromSubstrait: true };
+    const displayed = await h.policy.execute(generated, context);
+    expect(displayed).toMatchObject({
+      status: 'view_projection',
+      steps: [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }],
+      sql: expect.stringMatching(/^SELECT\s+c\.client_id AS id\s+FROM raw\.client AS c$/i),
+    });
+    expect(await h.policy.prepare(generated, context)).toMatchObject(retained);
+    expect(await h.policy.execute({ ...generated, comparePlans: true }, context)).toMatchObject(
+      retained
+    );
+    expect(await h.policy.execute(h.input, context)).toMatchObject(retained);
+    expect(h.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'select client_id from raw.client where country is not null',
+    'select q.id from (select client_id as id, country from raw.client) q',
+    'select q.client_id from raw.client q join raw.client c on q.client_id = c.client_id',
+    'select client_id::text as id from raw.client',
+    'select absent from raw.client',
+    'select client_id from other.raw.client',
+  ])('retains the complete candidate and skips native planning for %s', async (candidate) => {
+    const h = await harness(candidate);
+    h.read.mockResolvedValue(evidence);
+    const result = await h.policy.execute({ ...h.input, generatedFromSubstrait: true }, context);
+    expect(result).toMatchObject(retained);
+    expect(h.execute).not.toHaveBeenCalled();
+  });
+
+  it('cannot use evidence for an unrelated opaque view', async () => {
+    const h = await harness();
+    const other = { schema: 'public', table: 'clientes' };
+    h.read.mockResolvedValue({
+      ...evidence,
+      resolvedColumns: [...evidence.resolvedColumns, { ...other, columns: ['id'] }],
+      viewDefinitions: [{ ...other, sql: 'select random() as id', dependencies: [] }],
+    });
+    expect(
+      await h.policy.execute({ ...h.input, generatedFromSubstrait: true }, context)
+    ).toMatchObject(retained);
+    expect(h.execute).not.toHaveBeenCalled();
+  });
+});
+
 describe('Readable Canvas SQL policy', () => {
   it('uses the existing simplifier with exact scoped evidence and preflights the untouched original', async () => {
     const h = await harness(),

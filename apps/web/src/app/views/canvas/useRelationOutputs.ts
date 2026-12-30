@@ -40,7 +40,9 @@ type Result = Awaited<ReturnType<typeof querySlots>>;
 function visibleSlots(settled: Result | null, analysis: Analysis | null, relationId: string) {
   if (!analysis || analysis.error != null) return null;
   if (settled?.relationId !== relationId) return null;
-  return settled.analysis.session === analysis.session ? settled : null;
+  if (settled.analysis.session !== analysis.session) return null;
+  // Retain the focused form during acknowledgement. Only the current revision can publish lineage.
+  return { ...settled, current: settled.analysis.revision === analysis.revision };
 }
 export function useRelationOutputs(relationId: string) {
   const analysis = useContext(CanvasRelationAnalysisContext);

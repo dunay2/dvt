@@ -8,7 +8,7 @@
  * @version 1.0.0
  */
 import {
-  ComparisonExplorer,
+  WorkbenchExplorerHost,
   ComparisonExplorerFallback,
   DocumentForeground,
 } from '../../../components/shell/workbenchContext';
@@ -25,6 +25,7 @@ import { useShellActivityRail } from '../../../components/shell/ShellActivityRai
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useUiLayoutStore } from '../../../stores/uiLayoutStore';
 import { WorkbenchExplorer } from './WorkbenchExplorer';
+import { useExplorerCollapse } from './ExplorerLayout';
 import { CanvasExplorerTemplate } from './CanvasExplorer.templates';
 import type {
   CanvasExplorerActivityRail,
@@ -33,7 +34,6 @@ import type {
   CanvasExplorerProjectWorkspace,
 } from './CanvasExplorer.types';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
-import { useCanvasExplorerResize } from './useCanvasExplorerResize';
 
 export function CanvasExplorer({
   elements,
@@ -57,14 +57,13 @@ export function CanvasExplorer({
   explorerScope?: string | null;
 }>): JSX.Element {
   const shellOwned = useShellActivityRail();
-  const { mode, widthPercent } = useUiLayoutStore((state) => state.canvasExplorer);
+  const mode = useUiLayoutStore((state) => state.canvasExplorer.mode);
   const dispatch = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const admitted = useContext(DocumentForeground);
-  const sharedDock = useContext(ComparisonExplorer);
+  const sharedDock = useContext(WorkbenchExplorerHost);
   const comparisonFallback = useContext(ComparisonExplorerFallback);
   const ownsDock = admitted || (sharedDock != null && comparisonFallback);
-  // Keep the private dock's width while the inactive Canvas measures its next graph.
-  const expanded = mode === 'expanded' && (ownsDock || sharedDock == null);
+  const expanded = mode === 'expanded' && (ownsDock || sharedDock === undefined);
   const visible = mode !== 'closed';
   const hasProjectFiles = projectFiles != null;
   const id = useId();
@@ -80,13 +79,6 @@ export function CanvasExplorer({
     dispatch({ type: 'collapse' });
     focusOpener();
   };
-  const dock = useCanvasExplorerResize({
-    groupId: `${id}-panels`,
-    expanded,
-    widthPercent,
-    onWidthChange: (size) => dispatch({ type: 'resize', widthPercent: size }),
-    onCollapse: collapse,
-  });
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const toggle = (key: CanvasExplorerNavigationAction): void => {
     if (key === 'git') {
@@ -106,6 +98,7 @@ export function CanvasExplorer({
     if (!event.repeat) toggle(key);
   };
   const foreground = useContext(WorkbenchDocumentVisibility);
+  useExplorerCollapse(collapse, visible && expanded && foreground);
   const browsing =
     ownsDock &&
     expanded &&
@@ -119,7 +112,6 @@ export function CanvasExplorer({
       heading={heading}
       active={visible && expanded ? 'elements' : null}
       visible={visible}
-      dock={dock}
       copy={copy}
       rootRef={rootRef}
       workspaceTask={workspaceTask}

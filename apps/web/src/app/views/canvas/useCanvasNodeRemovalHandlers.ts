@@ -8,13 +8,11 @@ import type { CanvasNodeRemovalContracts } from './canvasGraphHandlerContracts';
 import { applyCanvasGraphLifecycleFallout } from './canvasGraphLifecycleFallout';
 import { canvasViewCopy, formatCanvasNodeRemovedMessage } from './copy';
 import type { CanvasDraftSessionCommandRunner } from './useCanvasWorkspaceDraftSession';
-import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
-import { getApplicationLanguage } from '../../stores/applicationLanguageStore';
 
 type UseCanvasNodeRemovalHandlersArgs = CanvasNodeRemovalContracts;
 
 type UseCanvasNodeRemovalHandlersResult = {
-  handleRemoveNode: (nodeId: string, intent?: 'placement' | 'empty-definition') => void;
+  handleRemoveNode: (nodeId: string) => void;
 };
 
 function usePendingCanvasRemovals(
@@ -45,10 +43,10 @@ function useCanvasNodeRemovalCommit(
     setInspectorNode,
   } = effects;
   return useCallback(
-    (nodeId: string, intent: 'placement' | 'empty-definition' = 'placement') => {
+    (nodeId: string) => {
       const command = runDraftSessionCommand((draftSession) => {
         const currentState = { ...viewState.current, draftSession };
-        const result = canvasGraphLifecycle.node.remove(currentState, nodeId, intent);
+        const result = canvasGraphLifecycle.node.remove(currentState, nodeId);
         if (result.outcome !== 'removed') return { outcome: 'rejected' as const, result };
         return {
           outcome: 'applied' as const,
@@ -59,10 +57,6 @@ function useCanvasNodeRemovalCommit(
       });
       const removeResult = command.result;
       if (command.outcome !== 'applied' || removeResult.outcome !== 'removed') {
-        if (removeResult.outcome === 'rejected')
-          toast.error(
-            resolveCanvasExplorerCopy(getApplicationLanguage()).deleteEmptyModelUnavailable
-          );
         return;
       }
       viewState.current = { ...viewState.current, ...removeResult.state };
@@ -100,7 +94,7 @@ export function useCanvasNodeRemovalHandlers(
   const pendingRemovals = usePendingCanvasRemovals(runDraftSessionCommand, canEditEdges);
   const commitRemoval = useCanvasNodeRemovalCommit(effects, viewState, runDraftSessionCommand);
   const handleRemoveNode = useCallback(
-    (nodeId: string, intent: 'placement' | 'empty-definition' = 'placement') => {
+    (nodeId: string) => {
       if (!canEditEdges) {
         toast.error(canvasViewCopy.mutationUnavailableMessage);
         return;
@@ -108,7 +102,7 @@ export function useCanvasNodeRemovalHandlers(
       // React Flow must finish the activating click before disposing its card.
       const timer = setTimeout(() => {
         pendingRemovals.current.delete(timer);
-        commitRemoval(nodeId, intent);
+        commitRemoval(nodeId);
       }, 0);
       pendingRemovals.current.add(timer);
     },

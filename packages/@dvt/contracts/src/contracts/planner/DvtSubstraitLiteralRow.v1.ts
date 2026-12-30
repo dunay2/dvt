@@ -40,9 +40,12 @@ function fieldMatches(
   );
 }
 
-function hasLiteralBindings(sidecar: Sidecar, read: ReadRel, names: readonly string[]): boolean {
-  if (sidecar.relations.length !== 1) return false;
-  const binding = sidecar.relations[0]!;
+function hasLiteralBindings(
+  binding: Sidecar['relations'][number],
+  fields: readonly Sidecar['fields'][number][],
+  read: ReadRel,
+  names: readonly string[]
+): boolean {
   if (binding.relAnchor !== read.common?.relAnchor) return false;
   if (
     [binding.sourceRef, binding.producerRef, binding.authoringOwnerRelationId].some(
@@ -50,7 +53,6 @@ function hasLiteralBindings(sidecar: Sidecar, read: ReadRel, names: readonly str
     )
   )
     return false;
-  const fields = sidecar.fields;
   if (
     fields.length !== names.length ||
     new Set(fields.map((field) => field.outputOrdinal)).size !== names.length
@@ -100,14 +102,27 @@ function rootRead(plan: Plan): LiteralRead | undefined {
   return { read: input.value, names: root.value.names };
 }
 
+/** A single local row contributes values, never a warehouse or producer identity. */
+export function isDvtSubstraitLiteralRowReadV1(
+  read: ReadRel,
+  binding: Sidecar['relations'][number],
+  fields: readonly Sidecar['fields'][number][],
+  names: readonly string[] = read.baseSchema?.names ?? []
+): boolean {
+  return (
+    isDvtSubstraitLiteralRowValuesV1(read, names) &&
+    hasDirectReadShape(read) &&
+    hasLiteralBindings(binding, fields, read, names)
+  );
+}
+
 export function isDvtSubstraitLiteralRowPlanV1(plan: Plan, sidecar: Sidecar): boolean {
   const root = rootRead(plan);
-  if (!root) return false;
-  const { read, names } = root;
-  if (!isDvtSubstraitLiteralRowValuesV1(read, names)) return false;
-  if (!hasDirectReadShape(read)) return false;
-  if (!hasLiteralBindings(sidecar, read, names)) return false;
-  return hasCurrentLiteralPlan(plan, sidecar);
+  if (!root || sidecar.relations.length !== 1) return false;
+  return (
+    isDvtSubstraitLiteralRowReadV1(root.read, sidecar.relations[0]!, sidecar.fields, root.names) &&
+    hasCurrentLiteralPlan(plan, sidecar)
+  );
 }
 
 export function isSourceFreeDvtSubstraitDocumentV1(

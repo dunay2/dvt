@@ -7,6 +7,7 @@ import {
   MAX_RETRY_POLICY_ATTEMPTS,
   PlannerPolicyClassSetSchema,
   RetryPolicySchema,
+  TEMPORAL_POLICY_MAPPING_TABLE,
   TimeoutPolicySchema,
   UnsupportedPlannerPolicyError,
 } from '../src/index.js';
@@ -63,6 +64,22 @@ describe('contracts: planner policy vocabulary', () => {
       }).success
     ).toBe(false);
     expect(ConcurrencyPolicySchema.safeParse({ kind: 'unbounded' }).success).toBe(true);
+  });
+
+  it('publishes the three Run admission policies independently of worker capacity', () => {
+    const concurrency = TEMPORAL_POLICY_MAPPING_TABLE.entries.filter(
+      (entry) => entry.policyCategory === 'concurrency'
+    );
+    expect(concurrency.map((entry) => entry.policyKind)).toEqual([
+      'sequential',
+      'bounded',
+      'unbounded',
+    ]);
+    for (const entry of concurrency) {
+      expect(entry.canHonor).toBe(true);
+      expect(entry.runtimeEnforcement).not.toContain('maxConcurrentActivityTaskExecutions');
+    }
+    expect(PlannerPolicyClassSetSchema.safeParse({ activitySlots: 1 }).success).toBe(false);
   });
 
   it('validates an aggregated planner policy class set', () => {

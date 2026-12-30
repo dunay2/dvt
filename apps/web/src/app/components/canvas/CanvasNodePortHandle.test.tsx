@@ -116,6 +116,47 @@ describe('CanvasNodePortHandle', () => {
     expect(hint?.getAttribute('data-port-compatibility')).toBe('available');
   });
 
+  it('limits idle port text and keeps every candidate available through focus and hover', () => {
+    const names = Array.from({ length: 1_000 }, (_, i) => 'Orders ' + (i + 1));
+    const full = names.join(', ');
+    const description = 'Compatible with ' + full;
+    act(() => {
+      root.render(
+        <ReactFlowProvider>
+          <CanvasNodePortHandle
+            nodeId="orders"
+            kind="source"
+            id="orders-output"
+            compatibility={{ state: 'available', compatibleNodeNames: names, description }}
+          />
+        </ReactFlowProvider>
+      );
+    });
+
+    const handle = container.querySelector<HTMLElement>('[data-slot="canvas-node-port-handle"]')!;
+    const hint = document.getElementById(handle.getAttribute('aria-describedby')!)!;
+    const summary = 'Orders 1, Orders 2, Orders 3 (+997)';
+    expect(hint.textContent).toBe(summary);
+    expect(handle.title).toBe(summary);
+    act(() => handle.focus());
+    expect(hint.textContent).toBe(full);
+    expect(handle.title).toBe(description);
+    act(() => {
+      fireEvent.pointerOver(handle);
+    });
+    act(() => handle.blur());
+    expect(hint.textContent).toBe(full);
+    act(() => {
+      fireEvent.pointerOut(handle);
+    });
+    expect(hint.textContent).toBe(summary);
+    act(() => {
+      fireEvent.pointerOver(handle);
+    });
+    expect(hint.textContent).toBe(full);
+    expect(handle.getAttribute('aria-describedby')).toBe(hint.id);
+  });
+
   it('activates a compact column port from Enter or Space without simulating drag', () => {
     const onActivate = vi.fn();
     act(() => {

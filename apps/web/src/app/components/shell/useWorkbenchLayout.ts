@@ -35,23 +35,22 @@ function useComparisonDrawer(split: boolean) {
   }, [split]);
 }
 
-function useWorkbenchWidth(explorer: HTMLElement | null) {
+function useWorkbenchWidth() {
   const host = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
 
   useLayoutEffect(() => {
     const node = host.current;
-    if (!node || !explorer) return;
+    if (!node) return;
     if (typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      setAvailable(node.clientWidth - explorer.offsetWidth - 2);
+      setAvailable(node.clientWidth - 2);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    observer.observe(explorer);
     return () => observer.disconnect();
-  }, [explorer]);
+  }, []);
 
   return { host, available };
 }
@@ -62,8 +61,8 @@ function paneMinimum(split: boolean, available: number): number {
   return split ? Math.max(minimumPane, (100 * minimumEditorWidth) / available) : minimumPane;
 }
 
-export function useWorkbenchLayout(storageKey: string | null, explorer: HTMLElement | null) {
-  const { host, available } = useWorkbenchWidth(explorer);
+export function useWorkbenchLayout(storageKey: string | null) {
+  const { host, available } = useWorkbenchWidth();
   const [layout, setLayout] = useState(() => readWorkbenchLayout(storageKey));
   useSingleWorksheet(setLayout);
   useRememberLayout(storageKey, layout);

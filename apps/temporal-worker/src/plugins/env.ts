@@ -45,6 +45,13 @@ const EnvSchema = z
     TEMPORAL_ADDRESS: nonBlankString,
     TEMPORAL_NAMESPACE: nonBlankString,
     TEMPORAL_TASK_QUEUE: nonBlankString,
+    // Preserve the pinned SDK's remote activity pool size unless the deployment chooses another.
+    DVT_TEMPORAL_ACTIVITY_SLOTS: z
+      .string()
+      .regex(/^[1-9]\d*$/)
+      .default('100')
+      .transform(Number)
+      .pipe(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)),
     TEMPORAL_IDENTITY: z.string().optional(),
     TEMPORAL_CONNECT_TIMEOUT_MS: z.string().optional(),
     TEMPORAL_REQUEST_TIMEOUT_MS: z.string().optional(),

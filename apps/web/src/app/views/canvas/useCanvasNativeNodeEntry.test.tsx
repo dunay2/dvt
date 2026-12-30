@@ -43,7 +43,8 @@ function Host({
   const [shown, setShown] = useState(false);
   const capture = useCanvasNativeNodeEntry(canvasId, open);
   return (
-    <div data-testid="boundary" {...capture}>
+    <div className="react-flow" data-testid="boundary" {...capture}>
+      <div className="react-flow__pane" />
       {present ? (
         <div hidden={hidden} className="react-flow__node" data-id="model">
           <div
@@ -65,6 +66,7 @@ function Host({
             </span>
             <button data-canvas-node-control="" onClick={() => setShown(true)}>
               Control
+              <svg aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -133,6 +135,58 @@ it('retains the card second press when layout retargets the later click and doub
   expect(fieldClick).not.toHaveBeenCalled();
 });
 
+function beginMovingCard(): void {
+  const shell = container.querySelector('[data-slot="canvas-node-shell"]')!;
+  const rect = vi.spyOn(shell, 'getBoundingClientRect');
+  rect.mockReturnValue(new DOMRect(-20, -20, 200, 120));
+  begin();
+  rect.mockReturnValue(new DOMRect(-170, -60, 200, 120));
+}
+
+it.each(['.react-flow__pane', 'button'])(
+  'owns the second press over %s after the card moves away',
+  (target) => {
+    const open = vi.fn();
+    render(open, vi.fn());
+    beginMovingCard();
+    const displaced = container.querySelector(target)!;
+    const click = vi.fn();
+    displaced.addEventListener('click', click);
+    finish(displaced);
+    expect(open).toHaveBeenCalledExactlyOnceWith('model');
+    expect(click).not.toHaveBeenCalled();
+  }
+);
+
+it('keeps the original card when only the final event hits the moved plan icon', () => {
+  const open = vi.fn();
+  render(open, vi.fn());
+  beginMovingCard();
+  act(() => {
+    fireEvent.mouseDown(container.querySelector('[data-testid="card"]')!, { detail: 2 });
+    fireEvent.click(container.querySelector('[data-slot="canvas-node-shell"]')!, { detail: 2 });
+    fireEvent.doubleClick(container.querySelector('svg')!, { detail: 2 });
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith('model');
+});
+
+it('leaves a second press at another position to the newly targeted control', () => {
+  const open = vi.fn();
+  render(open, vi.fn());
+  beginMovingCard();
+  const control = container.querySelector('button')!;
+  const click = vi.fn();
+  control.addEventListener('click', click);
+  act(() => {
+    const moved = { detail: 2, clientX: 18 };
+    fireEvent.mouseDown(control, moved);
+    fireEvent.click(control, moved);
+    fireEvent.doubleClick(control, moved);
+  });
+  expect(open).not.toHaveBeenCalled();
+  expect(click).toHaveBeenCalledOnce();
+});
+
 it('respects a native double click cancelled by an outer boundary', () => {
   const open = vi.fn();
   render(open, vi.fn());
@@ -177,9 +231,12 @@ it.each([
     await act(() => fireEvent.mouseDown(boundary, { detail: 2 }));
   if (reason === 'second-control')
     await act(() => fireEvent.mouseDown(container.querySelector('button')!, { detail: 2 }));
-  if (reason === 'canvas-change') render(open, fieldClick, { canvasId: 'other' });
-  if (reason === 'removed') render(open, fieldClick, { present: false });
-  if (reason === 'hidden') render(open, fieldClick, { hidden: true });
+  const rerenders: Partial<Record<typeof reason, Options>> = {
+    'canvas-change': { canvasId: 'other' },
+    removed: { present: false },
+    hidden: { hidden: true },
+  };
+  if (rerenders[reason]) render(open, fieldClick, rerenders[reason]);
   if (reason === 'keyboard') await act(() => fireEvent.keyDown(boundary, { key: 'Escape' }));
   if (reason === 'context-menu') await act(() => fireEvent.contextMenu(boundary));
   if (reason === 'drag') await act(() => fireEvent.dragStart(boundary));

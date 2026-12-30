@@ -3,7 +3,13 @@ import type { CanvasViewCopy } from './canvasCopy.types';
 export const canvasViewAuthoringCopyByKey = {
   // Flow selection and review precede an explicit Execution Preview.
   previewOutputLabel: 'Output',
+  previewReviewInputs: 'Review inputs',
+  previewChooseOutputAction: 'Choose outputs',
+  previewReviewDestination: 'Review output · {output}',
+  previewDifferentModel: 'The plan targets {output}. Review the selection before continuing.',
   previewReviewPlan: 'View plan',
+  previewPublicationLimit: 'Concurrent publications',
+  previewOneAtATime: 'One at a time',
   previewHidePlan: 'Hide plan',
   previewScopeTitle: 'Selected scope',
   previewReviewSources: 'Inputs',
@@ -11,7 +17,7 @@ export const canvasViewAuthoringCopyByKey = {
   previewPendingTarget: 'To confirm in preview',
   previewNoSources: 'No external inputs',
   previewReviewConfirmed: 'Prepared plan',
-  previewChooseOutputMessage: 'Choose an output to view its plan',
+  previewChooseOutputMessage: 'Choose 1 to {limit} outputs to review the plan',
   firstModelDraftTitle: 'Untitled model',
   firstModelDraftNameLabel: 'Model name',
   firstModelDraftAddSourceLabel: 'Add source',
@@ -151,7 +157,13 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorModelSqlGenerateAction: 'Generate SQL',
   inspectorSqlOriginalLabel: 'Original SQL',
   inspectorSqlReadableLabel: 'Simplified SQL',
-  inspectorSqlUnchangedMessage: 'SQL is already at the admitted fixed point.',
+  inspectorSqlUnchangedMessage: 'The query is already simplified.',
+  inspectorSqlViewDirectMessage: 'The query already reads the view columns directly.',
+  inspectorSqlViewFusionMessage:
+    'The outer query was simplified. The original SQL is available for plan inspection.',
+  inspectorSqlViewReferenceMessage: 'The source view reference is preserved.',
+  inspectorSqlViewDefinitionMessage:
+    'The internal definition of a view is outside the analysis. Raven keeps the generated query.',
   inspectorSqlRewrittenMessage: 'Simplification steps: {count}.',
   inspectorSqlRetainedMessage:
     'Original SQL retained. This candidate could not be simplified safely.',

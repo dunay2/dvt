@@ -7,6 +7,7 @@
  */
 import type { ComponentProps } from 'react';
 import styles from './CanvasRelationalTreeInspection.module.css';
+import { CanvasModelInspectorDock } from './CanvasModelInspectorDock';
 import { CanvasRelationalTreeOperationShelf } from './CanvasRelationalTreeOperationShelf';
 import { CanvasRelationalTreeSideInspector } from './CanvasRelationalTreeSideInspector';
 import { CanvasRelationalTreeView } from './CanvasRelationalTreeView';
@@ -42,7 +43,10 @@ export function CanvasRelationalTreeInspection(
           root={model.projection.root}
           selectedLocator={model.selectedLocator}
           copy={copy}
-          onSelect={model.selectTreeNode}
+          onSelect={(locator) => {
+            modelOutput.setOpen(false);
+            model.selectTreeNode(locator);
+          }}
           onDropSource={model.authoringAvailable ? model.session.occurrences.drop : undefined}
           onDropOperation={model.authoringAvailable ? model.session.staged.stage : undefined}
           onRemove={model.authoringAvailable ? model.session.removal.remove : undefined}
@@ -57,10 +61,12 @@ export function CanvasRelationalTreeInspection(
           onOpenOutput={() => {
             selectOutput();
             onExpandedChange(false);
-            modelOutput.setOpen(true);
+            modelOutput.inspect();
           }}
         />
-        <CanvasRelationalTreeSideInspector {...props} />
+        <CanvasModelInspectorDock projection={model.projection}>
+          <CanvasRelationalTreeSideInspector {...props} />
+        </CanvasModelInspectorDock>
       </div>
     </div>
   );

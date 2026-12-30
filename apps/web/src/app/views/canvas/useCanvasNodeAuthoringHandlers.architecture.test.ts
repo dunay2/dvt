@@ -57,9 +57,19 @@ function removalScopeBindings(
 
 describe('useCanvasNodeAuthoringHandlers architecture', () => {
   it('delegates screen coordinates to the viewport without reading nested target bounds', () => {
-    expect(NODE_DROP_HANDLERS_SOURCE).toContain('useReactFlow');
-    expect(NODE_DROP_HANDLERS_SOURCE).toContain('screenToFlowPosition(');
-    expect(NODE_DROP_HANDLERS_SOURCE).toContain('snapToGrid: false');
+    const projection = readArchitectureSiblingSource(
+      import.meta.dirname,
+      'CanvasViewportProjection.tsx'
+    );
+    expect(projection).toContain('useReactFlow');
+    expect(projection).toContain('screenToFlowPosition');
+    expect(NODE_DROP_HANDLERS_SOURCE).toContain('useCanvasDropPosition');
+    expect(
+      readArchitectureSiblingSource(import.meta.dirname, 'useDbtProjectFilePlacements.ts')
+    ).toContain('useCanvasDropPosition');
+    expect(NODE_DROP_HANDLERS_SOURCE).not.toContain('useReactFlow');
+    expect(projection).toContain('screenToFlowPosition(');
+    expect(projection).toContain('snapToGrid: false');
     expect(NODE_DROP_HANDLERS_SOURCE).not.toContain('getBoundingClientRect');
     expect(NODE_DROP_HANDLERS_SOURCE).not.toContain('event.target');
     expect(NODE_ADMISSION_COMMAND_RUNNER_SOURCE).not.toContain('getBoundingClientRect');

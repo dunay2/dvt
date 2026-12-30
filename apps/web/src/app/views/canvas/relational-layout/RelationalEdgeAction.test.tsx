@@ -37,7 +37,16 @@ describe('RelationalEdgeAction', () => {
       root.render(
         <svg>
           <RelationalEdgeAction
-            path="M 0 0 H 100"
+            edge={{
+              key: 'test',
+              parentLocator: 'target',
+              ordinal: 0,
+              role: 'primary',
+              fromX: 0,
+              fromY: 0,
+              toX: 100,
+              toY: 0,
+            }}
             slot="test-edge"
             removeLabel="Remove connection"
             onSelect={onSelect}
@@ -48,6 +57,7 @@ describe('RelationalEdgeAction', () => {
     });
     const edge = container.querySelector<SVGPathElement>('[data-slot="test-edge"]')!;
     expect(edge.classList.contains('focus:outline-none')).toBe(true);
+    expect(container.querySelector('[data-slot="canvas-insert-point"]')).toBeNull();
 
     act(() => {
       fireEvent.click(edge);

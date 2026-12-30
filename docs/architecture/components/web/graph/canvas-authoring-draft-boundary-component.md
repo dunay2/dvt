@@ -7,6 +7,63 @@ planning_type: architecture
 task_id: TF-E2-A
 ---
 
+## Inserting a unary operation at Output (#3269)
+
+[GH-3269](https://github.com/dunay2/dvt/issues/3269#issuecomment-7932841289)
+covers the occupied Output connection. ProjectCanvasRelationalTree supplies the
+producer, the selected port and its typed schema. ConfigureCanvasDvtNode owns
+the edit. SaveWorkspaceGraphDraft remains the only persistence boundary.
+
+Opening the menu, changing the requested operation or editing a parameter
+leaves Output connected to the previous producer. Use the existing staging
+analysis boundary and the selected unary command to build a configured
+operation in isolation. Recheck the input revision, current output, connection
+port and draft identity before applying a single local substitution. Undo
+restores the complete previous topology. Cancel, Escape, missing inputs or a
+stale producer leave the previous topology intact. An aggregate or ranking
+window changes the shape of the result. Limit such insertions to Output until
+a downstream consumer can explicitly validate the new shape.
+
+The [edge insertion gesture](https://github.com/dunay2/dvt/issues/3269#issuecomment-7933413587)
+exposes one action on hover and keyboard focus at the midpoint of each editable
+connection. The action and context menu share the same producer and port. Use
+the measured region of the active editor for keyboard reveal, including a
+horizontal edge with a zero-height SVG path. Render no creation control on
+a read-only edge.
+
+For an internal connection in the canonical tree, configure Filter, Sort,
+Fetch or a passthrough Transform through the selected-relation transaction
+against the full draft. Check that the original consumer and opposite ports
+survive. When configured operations consume the canonical root, edit their
+complete document and project the validated result back to both the root and
+its configured consumers atomically. Reject an inconsistent chain. For example,
+after adding Aggregate and Window to a saved Join, inserting a Filter on its
+left input must retain the Filter through Apply and reopen. A staged connection
+must validate against its producer and retain the existing consumer
+configuration for rebinding. Transform exposes its
+input columns through the existing projection editor. No input data query,
+graph write or implicit fitting belongs to this gesture.
+
+The dependency check covers the resolved source of each instance, source
+occurrences and producer references in incomplete authoring, and connected
+sources addressed by physical identity in the saved plan. A retained input
+edge of an unplaced definition stays in the semantic graph. Validate that
+edge against the saved or locally retained configuration. Compare the
+remaining visible connections to the working set by endpoint identity.
+A hidden edge cannot substitute for a missing visible connection.
+
+```mermaid
+flowchart LR
+  A[Occupied output] --> B[Scoped producer analysis]
+  B --> C[Unary operation form]
+  C -->|Cancel| A
+  C -->|Done| D[Validate revision and connected result]
+  D -->|Rejected| A
+  D -->|Admitted| E[Replace private output once]
+  E -->|Undo| A
+  E -->|Apply| F[Save accepted draft]
+```
+
 # Canvas Authoring Draft Boundary Component
 
 ## Purpose
@@ -69,27 +126,57 @@ message, not the same global summary for every row. A Preview rejection belongs
 to the exact draft signature that produced it and expires when that identity
 changes, including when no PlanRef was accepted.
 
-For the protected DVT materialization rejection, `PreviewPlan` evaluates the
-single terminal Transform selected by the confirmed Canvas graph. The Canvas
-keeps that model's identity and display name on the rejected presentation
-outcome. The typed cause identifies this specific failure before the message
-names the selected model. Other failures can have a different subject and do
-not receive a guessed model. `ObservePlanRunReadiness` consumes the same
-subject and retires it with the rejected draft signature.
+### Reviewing PostgreSQL outputs in Flow
+
+[Decision for #4357](https://github.com/dunay2/dvt/issues/4357#issuecomment-7994428457).
+The output bar, card command and Problems use one execution selection.
+A card reviews a single output. When several outputs are available the
+picker stages the roots and publication limit locally. The initial setting
+is one at a time. Reducing the set to one output restores that setting.
+Cancelling preserves the current selection and plan. Confirming replaces
+the selection once. Workspace
+mode can infer a root only when exactly one output is admissible.
 
 ```mermaid
 flowchart LR
-  Graph[Confirmed Canvas graph] --> Scope[Single requested terminal model]
-  Scope --> Preview[Existing PreviewPlan command]
-  Preview --> Cause[Typed publication rejection]
-  Cause --> Message[Localized correction and affected model]
-  Scope --> Message
-  Message --> Readiness[Existing readiness summary]
-  Message --> Dialog[Preview dialog and technical disclosure]
+  Choices[Eligible terminals] --> Pick[Explicit roots and publication limit]
+  Pick --> Scope[Union of selected closures]
+  Scope --> Readiness[ObservePlanRunReadiness]
+  Scope --> Preview[PreviewPlan upstream]
+  Preview --> Confirmed[Physical tables and verified step limits]
+  Confirmed --> Start[StartRun with admitted steps]
 ```
 
-The dialog presents the correction once and keeps the code and cause
-available through a disclosure. No API request or response contract changes.
+The [dependent closure proof](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095889631)
+uses two island tables created only for the selected test in a disposable
+PostgreSQL database. The protected worksheet service proposes the island
+models first. A first Run publishes their tables so the consolidated query
+can bind actual, typed relations. A second Run reviews all three outputs
+and their dependencies at a limit of two. The total must start
+after both island publications complete. After reloading the Run, each
+receipt opens the corresponding table under its exact token. Gran Canaria
+must return three rows worth 90, Tenerife three worth 120 and the combined
+result six worth 210. Reopen the first Run and compare both original tokens
+against its own plan. The proof records the revision, plan fingerprint,
+publication identities, row counts, SQL digests and ordered step events.
+
+Only complete selections within the contract limit reach PreviewPlan.
+Use a stable root order and count each shared dependency once. A change to
+any selected branch or the publication limit invalidates the plan. The
+review displays the limit and checks each stored step before Run. The
+reviewed steps also show their predecessors from the server plan. The
+[Flow decision](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095343348)
+requires explicit selection of producers for managed inputs. Activating an unrelated model
+blocks execution until review. Inspection never substitutes a different
+destination. Show configured destinations until a current plan confirms the
+physical tables. StartRun uses the steps from that plan. The browser has
+no authority to compile the protected graph or publish a subset.
+
+When a materialization rejection identifies only its cause, the presentation
+can attribute it to a specific terminal only for a single selected root.
+For a set of roots, keep the rejection at plan level. The original code and
+cause remain available in the Preview dialog. Expire the rejection with its
+draft signature.
 
 Autosave scheduling follows semantic draft identity and revision. Equivalent
 projection objects from unrelated renders must not postpone an authorized save
@@ -230,6 +317,44 @@ Missing, self, chained and incompatible references fail closed. Removing one
 instance retains its source definition and siblings. Existing placed definitions
 remain valid without migration. These semantics remain on `CreateCanvasNode`
 and `SaveWorkspaceGraphDraft`, with existing permission and concurrency gates.
+
+#### Confirmed project object removal
+
+A card action and a project action convey different intent. Removing a card
+uses the placement rules above. The project explorer now collects consent for
+a specific saved definition, including an unplaced or empty draft. The
+confirmation names the kind, object, owning Flow and number of incoming
+connections that will be removed. It names the effect on generated warehouse
+source declarations. Physical tables, connections, hand-authored dbt files,
+project files and Git history have independent owners.
+
+`RemoveCanvasNode` evaluates the selected definition on the writable,
+synchronized `CanvasDraftSession`. Never infer disposal authority from an
+empty SQL string, the active card, a filtered list or a display label. Resolve
+the saved identity, native authority and exact project revision. Refuse an
+instance, a file-owned model, an ambiguous definition, unresolved authority,
+unsubmitted work or a changed principal, scope or revision. Block removal for
+remaining instances, outgoing edges, semantic producer references or another
+Flow's use. Show a consumer name when known. Incoming edges belong to the
+consumer being removed. Preserve every producer and unrelated edge.
+
+```mermaid
+flowchart LR
+  Tree[Explorer selection] --> Consent[Confirm named scope and impact]
+  Consent --> Guard[Recheck revision, authority and uses]
+  Guard --> Session[Project removal in the same CanvasDraftSession]
+  Session --> Save[SaveWorkspaceGraphDraft]
+  Save -->|Acknowledged| Replace[Update active document and selection]
+  Save -->|Denied or conflicted| Preserve[Keep definitions and expose recovery]
+```
+
+Project the change through the existing definition exclusion, working set
+and guarded save. Publish the result after acknowledgement. The action
+shares owner, revision, receipt and operation history checks with Flow
+removal. Closing a tab is still navigation. A rejected or cancelled request
+must preserve the catalogue, all sibling documents and the user's edits.
+The browser proof covers a protected source, a model with incoming edges,
+explicit cancellation, confirmation and reload.
 
 #### Explicit empty Model draft deletion
 
@@ -900,19 +1025,27 @@ flowchart TD
 
 > Section status: Active. Owner: Frontend / Architecture. Colocation does not merge component responsibilities.
 
-## Reviewing a native Git revision (#4378)
+## Reviewing a native Git revision (#4378, #4507)
 
-From Models, compare the selected saved model or project with one immutable
-[Git revision](../code-workbench-workspace-files-component.md). A local draft
-candidate has no write effect. Explicit confirmation reuses the guarded
-ImportProjectSnapshot adapter and SaveWorkspaceGraphDraft command with the
-reviewed baseline revision and existing authorization. For a single model
-replace only its definition and incoming edges inside the owning Flow. Keep
-the other models, other Flows and current positions. Reject missing inputs
-and mismatched ownership before saving. For a project, review the entire
-graph replacement separately from the captured view files. Restore view
-files explicitly under the workspace file revision check. The project Git
-commit is atomic. Graph and view recovery are distinct user decisions.
+Models and Flows share the protected [Git history](../code-workbench-workspace-files-component.md)
+queries. A model or project goes through the guarded ImportProjectSnapshot
+adapter. A model replacement changes its definition and incoming edges,
+preserving outgoing consumers and current positions.
+
+A Flow revision contains a single complete authoring workspace. Its optional
+document layout records an explicitly saved camera, card disclosure and
+display options. These fields are presentation data. They cannot change
+admission, compilation or execution. The active document and its workspace
+must agree. Node positions have a single owner in the workspace.
+
+Opening a Flow revision displays the saved graph read-only. Exiting leaves
+the live working set untouched. Explicit confirmation reuses the project
+canvas lifecycle and SaveWorkspaceGraphDraft with the reviewed base revision.
+Replace only the selected document and its active mirror when applicable.
+Preserve the other documents. Reject a change of identity or authority, an
+unconfirmed local draft and a replacement that would strand another Flow.
+The new graph and layout take effect only after a successful save. Selecting
+the Flow again loads the saved layout. A Git commit is a separate user choice.
 
 ## Feedback from a draft save and dbt graph read (#3773)
 

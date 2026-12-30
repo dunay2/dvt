@@ -38,10 +38,10 @@ import { projectDbtCodeReconciliationOutcome } from './dbtProjectCodeReconciliat
 import { projectCanvasNodeAccessibleHealth } from './canvasNodeMapper';
 import { useDbtProjectFileInspector } from './useDbtProjectFileInspector';
 import { useDbtProjectFileWorkbenchSession } from './useDbtProjectFileWorkbenchSession';
+import { useCanvasViewportProjection } from './CanvasViewportProjection';
 import { useDbtProjectFilePlacements } from './useDbtProjectFilePlacements';
 import {
   setCanvasColumnDisclosure,
-  useCanvasMaximumZoom,
   useCanvasZoomColumnDisclosure,
 } from './useCanvasZoomColumnDisclosure';
 
@@ -303,7 +303,7 @@ export function useDbtProjectFilesAuthorityController(
     },
     [setNodes]
   );
-  const atMaximumZoom = useCanvasMaximumZoom();
+  const { atMaximumZoom } = useCanvasViewportProjection();
   const disclosure = useCanvasZoomColumnDisclosure(
     graphModel.nodes,
     atMaximumZoom,

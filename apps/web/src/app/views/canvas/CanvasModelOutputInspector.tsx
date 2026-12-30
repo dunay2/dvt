@@ -10,6 +10,7 @@ import { Database } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CanvasModelOutputSample } from './CanvasModelOutputSample';
 import { CanvasRelationOutputs } from './CanvasRelationOutputs';
 import { projectCanvasModelComposition } from './canvasModelCompositionProjection';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -52,12 +53,18 @@ export function CanvasModelOutputInspector({
     relationId == null ? (
       <output>{copy.relationalTreeUnavailableMessage}</output>
     ) : (
-      <CanvasRelationOutputs
-        relationId={relationId}
-        disabled={!editable}
-        onChange={onOutputChange}
-        onPendingChange={onPendingOutputChange}
-      />
+      <>
+        {root != null && !editing && (
+          <CanvasModelOutputSample key={relationId} root={root} modelName={modelName} />
+        )}
+        <CanvasRelationOutputs
+          modelRoot={root}
+          relationId={relationId}
+          disabled={!editable}
+          onChange={onOutputChange}
+          onPendingChange={onPendingOutputChange}
+        />
+      </>
     );
 
   return (
@@ -108,7 +115,7 @@ function ModelOutputComposition({
           <li
             key={step.locator}
             data-kind={step.kind}
-            data-operator={step.node.operator}
+            data-step-operator={step.node.operator}
             className="flex items-start gap-3 rounded-md border border-(--border-subtle) bg-(--surface-elevated) px-3 py-2.5"
           >
             <span className="grid size-6 shrink-0 place-items-center rounded-full border border-(--border-default) text-[10px] text-(--text-muted)">

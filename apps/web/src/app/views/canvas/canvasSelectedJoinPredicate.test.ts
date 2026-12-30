@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { selectedUnaryScenario } from './canvasSelectedUnary.test-support';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { querySelectedJoin } from './canvasSelectedJoin';
 import { replaceSelectedJoinConditions } from './canvasSelectedJoinPredicate';
 import { resolveDvtSubstraitJoinUnaryFunctions } from './canvasDvtSubstraitJoinOperand';
@@ -291,7 +291,7 @@ describe('selected JOIN predicate', () => {
         expectedRevision: session.revision,
         intent: 'insert',
         fieldId: source.bindings[0]!.fieldId,
-        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
         value: 'selected',
       });
       const selected = await querySelectedJoin(session, root.binding.relationId, session.revision);

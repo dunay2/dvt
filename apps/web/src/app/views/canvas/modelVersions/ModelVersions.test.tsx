@@ -84,6 +84,7 @@ async function mount(kind = 'transform'): Promise<Fixtures> {
     ...createAppServicesTestOverrides(),
     sessionContext,
     workspaceFileHistoryQuery: {
+      getDbtProjectGitStatus: vi.fn(),
       getFileHistory: vi.fn().mockResolvedValue([
         {
           commitSha,

@@ -2,8 +2,7 @@
 import { stubStatefulCanvasDraftAuthoring } from '../canvasDraftAuthoring';
 import { getE2eApiCalls } from '../e2eApiStub';
 
-const search =
-  '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]';
+const search = '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-catalogue-search"]';
 const history = '[data-slot="shell-feedback-history"]';
 
 function returnToInitialCanvas(title: string): void {

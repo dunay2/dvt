@@ -49,11 +49,6 @@ test('source import live proof uses locally resolvable Cypress dependencies on W
         projectId: 'proof-project',
         environmentId: 'dev',
       },
-      secondaryWorkspaceScope: {
-        tenantId: 'tenant-a',
-        projectId: 'proof-project-b',
-        environmentId: 'test',
-      },
       sourceImportRunId: 'run-1',
       postgresDatabaseName: 'dvt_proof_source_import_1234',
     },
@@ -67,9 +62,10 @@ test('source import live proof uses locally resolvable Cypress dependencies on W
   assert.equal(invocation.options.env.CYPRESS_apiBaseUrl, 'http://127.0.0.1:3300');
   assert.equal(invocation.options.env.CYPRESS_workspaceProjectId, 'proof-project');
   assert.equal(invocation.options.env.CYPRESS_firstAuthoringProjectId, 'proof-project');
-  assert.equal(invocation.options.env.CYPRESS_secondaryWorkspaceTenantId, 'tenant-a');
-  assert.equal(invocation.options.env.CYPRESS_secondaryWorkspaceProjectId, 'proof-project-b');
-  assert.equal(invocation.options.env.CYPRESS_secondaryWorkspaceEnvironmentId, 'test');
+  assert.equal(
+    Object.keys(invocation.options.env).some((key) => key.startsWith('CYPRESS_secondaryWorkspace')),
+    false
+  );
   assert.equal(invocation.options.env.CYPRESS_apiBearerToken, 'test-token');
   assert.equal(invocation.options.env.CYPRESS_postgresDatabaseName, 'dvt_proof_source_import_1234');
   assert.equal(invocation.options.env.CYPRESS_requireLiveProtectedRuntime, '1');
@@ -93,11 +89,6 @@ test('source import live proof retains the isolated Docker Cypress lane on POSIX
         projectId: 'proof-project',
         environmentId: 'dev',
       },
-      secondaryWorkspaceScope: {
-        tenantId: 'tenant-a',
-        projectId: 'proof-project-b',
-        environmentId: 'test',
-      },
       sourceImportRunId: 'run-1',
       postgresDatabaseName: 'dvt_proof_source_import_1234',
     },
@@ -108,9 +99,10 @@ test('source import live proof retains the isolated Docker Cypress lane on POSIX
   assert.ok(invocation.args.includes('CYPRESS_baseUrl=http://host.docker.internal:4174'));
   assert.ok(invocation.args.includes('CYPRESS_workspaceProjectId=proof-project'));
   assert.ok(invocation.args.includes('CYPRESS_firstAuthoringProjectId=proof-project'));
-  assert.ok(invocation.args.includes('CYPRESS_secondaryWorkspaceTenantId=tenant-a'));
-  assert.ok(invocation.args.includes('CYPRESS_secondaryWorkspaceProjectId=proof-project-b'));
-  assert.ok(invocation.args.includes('CYPRESS_secondaryWorkspaceEnvironmentId=test'));
+  assert.equal(
+    invocation.args.some((arg) => arg.startsWith('CYPRESS_secondaryWorkspace')),
+    false
+  );
   assert.ok(invocation.args.includes('CYPRESS_postgresDatabaseName=dvt_proof_source_import_1234'));
   assert.ok(invocation.args.includes(runner.cypressImage));
   assert.ok(invocation.args.includes(runner.specPath));

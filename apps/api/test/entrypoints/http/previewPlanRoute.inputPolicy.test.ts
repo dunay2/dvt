@@ -84,6 +84,31 @@ describe('previewPlanRoute input policy', () => {
     expect(deps.planStore.storePlanArtifact).not.toHaveBeenCalled();
   });
 
+  it.each([undefined, { kind: 'bounded', maxParallel: 2 }, { kind: 'unbounded' }])(
+    'rejects invalid publication concurrency before graph resolution %j',
+    async (concurrency) => {
+      const reply = createReply();
+      const execute = vi.fn();
+      const deps = createPreviewDeps({ previewSelectionResolver: { execute } });
+      const body = {
+        previewProfile: PREVIEW_PROFILE_GENERIC,
+        context: VALID_PREVIEW_CONTEXT,
+        persist: true,
+        selection: { mode: 'upstream', nodeIds: ['transform-a'] },
+        provenance: { kind: 'dvt-protected-workspace-graph', canvasId: 'canvas-a' },
+        concurrency,
+      };
+      await previewPlanRoute(
+        createPreviewRequest({ body }) as never,
+        reply as never,
+        deps as never
+      );
+      expect(reply.statusCode).toBe(400);
+      expect(execute).not.toHaveBeenCalled();
+      expect(deps.planner.buildPlan).not.toHaveBeenCalled();
+    }
+  );
+
   it('accepts protected DVT provenance without browser graph semantics', async () => {
     const reply = createReply();
     const rejection = {
@@ -102,7 +127,8 @@ describe('previewPlanRoute input policy', () => {
         canvasId: 'canvas-a',
       },
     });
-    const { graphSource: _graphSource, ...body } = base;
+    const { graphSource: _graphSource, ...input } = base;
+    const body = { ...input, concurrency: { kind: 'sequential' } };
 
     await previewPlanRoute(
       createPreviewRequest({ id: 'req-preview-dvt', body }) as never,

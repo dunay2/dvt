@@ -34,6 +34,7 @@ import {
   visitWorkbenchCanvas,
 } from '../../support/relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+import { openExplorerPanel } from '../../support/workbenchExplorer';
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
@@ -43,12 +44,12 @@ import {
 
 const receiver = 'join-transform';
 const canvasTab = '[data-slot="canvas-workspace-tab"]';
-const row = (id: string): string =>
-  `[data-slot="canvas-workspace-surface"] [data-element-id="${id}"]`;
+const row = (id: string): string => `[data-slot="comparison-explorer"] [data-element-id="${id}"]`;
 const pending = '[data-slot="canvas-model-editor"]:visible [data-pending="true"]';
 
 function openModel(id = receiver): void {
   cy.get(canvasTab).click();
+  openExplorerPanel('resources');
   cy.get(row(id)).click();
   cy.get('[data-slot="shell-model-semantic-command"]').click();
   cy.get(`[id="${canvasModelWorkspaceTabIds(id).tabId}"]`).should(
@@ -58,9 +59,10 @@ function openModel(id = receiver): void {
   );
 }
 
-function dragProjectInput(id: string): void {
+function dragProjectInput(id: string, panel: 'connections' | 'resources' = 'resources'): void {
   const target = `[id="${canvasModelWorkspaceTabIds(receiver).tabId}"]`;
   cy.get(canvasTab).click();
+  openExplorerPanel(panel);
   cy.window().then((window) => {
     const transfer = new window.DataTransfer();
     cy.get(row(id))
@@ -121,7 +123,8 @@ function assertIndependentModelCopy({
 }
 
 function assertPhysicalInputCatalogue(sourceId: string): void {
-  cy.get('[data-slot="canvas-model-editor"]:visible').within(() => {
+  cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
+  cy.get('[data-slot="comparison-explorer"]:visible').within(() => {
     // The active model is a navigation target, never a second draggable input.
     cy.get('[data-slot="canvas-explorer-models"]')
       .should('have.length', 1)
@@ -129,6 +132,9 @@ function assertPhysicalInputCatalogue(sourceId: string): void {
         cy.get(`[data-element-id="${receiver}"]`).should('have.attr', 'aria-pressed', 'true');
         cy.get('[draggable="true"]').should('not.exist');
       });
+    cy.get('[data-slot="canvas-model-inputs"]').should('not.exist');
+  });
+  cy.get('[data-slot="canvas-model-inspector-dock"]').within(() => {
     cy.get('[data-slot="canvas-model-inputs"]').within(() => {
       cy.get('[data-slot="canvas-explorer-models"]').should('not.exist');
       cy.get(`[data-slot="canvas-relational-tree-source"][data-node-id="${sourceId}"]`)
@@ -308,12 +314,19 @@ describe('Model composition inside the selected Model', () => {
   });
 
   it('registers a file-only published model on one Apply and reopens the same linked input', () => {
+    // Measure one fresh catalogue window regardless of the host's scheduling speed.
+    cy.clock(Date.now(), ['Date']);
     const seed = stubDiscoveredDbtComposition();
     let saved: DbtCompositionSeed;
     let instanceId = '';
     cy.viewport(1280, 800);
     visitWorkbenchCanvas();
     openModel();
+    cy.wrap(null).should(() => {
+      expect(getE2eApiCalls('/workspace/files', 'GET'), 'file discovery').not.to.be.empty;
+      expect(getE2eApiCalls('/workspace/files/dbt_project.yml', 'GET'), 'configuration binding').not
+        .to.be.empty;
+    });
     cy.wrap(null).should(() =>
       expect(
         getE2eApiCalls('/workspace/dbt/graph', 'GET'),
@@ -327,6 +340,12 @@ describe('Model composition inside the selected Model', () => {
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
     cy.then(() => expect(getE2eApiCalls('/workspace/dbt/graph', 'GET')).to.have.length(1));
     dragProjectInput(seed.definitionId);
+    cy.then(() =>
+      expect(
+        getE2eApiCalls('/workspace/dbt/graph', 'GET'),
+        'catalogue before Apply'
+      ).to.have.length(1)
+    );
     cy.get('[data-slot="canvas-relational-tree-apply"]:visible').click();
     cy.wrap(null).should(() => {
       saved = captureDiscoveredDbtComposition(seed);
@@ -338,6 +357,9 @@ describe('Model composition inside the selected Model', () => {
         'one pre-Apply revalidation'
       ).to.have.length(2)
     );
+    cy.clock().then((clock) => {
+      clock.restore();
+    });
     revisitWorkbenchCanvas(() => visitWorkbenchCanvas());
     openModel();
     cy.get(pending).should('have.length', 1).and('contain.text', 'clientes');
@@ -444,12 +466,12 @@ describe('Model composition inside the selected Model', () => {
     cy.viewport(1280, 800);
     visitWorkbenchCanvas();
     openModel();
-    dragProjectInput(source.id);
+    dragProjectInput(source.id, 'connections');
     cy.get(pending).should('have.length', 1);
     cy.get('[data-slot="canvas-relational-tree-cancel"]:visible').click();
     cy.get(pending).should('not.exist');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
-    dragProjectInput(source.id);
+    dragProjectInput(source.id, 'connections');
     cy.get('[data-slot="canvas-relational-output-input-port"]').focus().type('{del}');
     cy.get('[data-slot="canvas-relational-output-input-port"]').should(
       'not.have.attr',
@@ -491,13 +513,13 @@ describe('Model composition inside the selected Model', () => {
     openModel();
     let saved: ReturnType<typeof assertSavedPhysicalOccurrences>;
     assertPhysicalInputCatalogue(source.id);
-    dragProjectInput(source.id);
+    dragProjectInput(source.id, 'connections');
     dragWorkbenchSource(source.name);
     cy.get(pending).should('have.length', 2);
     cy.get('[data-slot="canvas-relational-tree-cancel"]:visible').click();
     cy.get(pending).should('not.exist');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
-    dragProjectInput(source.id);
+    dragProjectInput(source.id, 'connections');
     dragWorkbenchSource(source.name);
     cy.get(pending).should('have.length', 2);
     cy.get('[data-slot="canvas-relational-tree-apply"]:visible').click();

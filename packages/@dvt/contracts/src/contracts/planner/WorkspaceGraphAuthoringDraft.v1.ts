@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { isNonBlankString, NON_BLANK_STRING_MESSAGE } from '../../utils/contractPrimitives.js';
+import { FlowLayoutV1Schema, type FlowLayout } from '../canvas/FlowLayout.v1.js';
 
 import {
   CanvasDescriptionV1Schema,
@@ -24,6 +25,13 @@ import {
   validateDvtGraphInputBindings,
   validateDvtInputBindingMetadata,
 } from './DvtInputBindings.v1.js';
+import {
+  DvtPublicationRequirementsSchema,
+  DvtPublicationStagesSchema,
+  type DvtPublicationStages,
+  type DvtPublicationRequirements,
+  validatePublicationReferences,
+} from './DvtPublicationRequirements.v1.js';
 import {
   DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY,
   DvtRelationalAuthoringDraftV1Schema,
@@ -94,6 +102,9 @@ export interface WorkspaceGraphAuthoringCanvasDocument {
   title: string;
   environmentId?: string | undefined;
   defaultPermission?: 'read' | 'write' | undefined;
+  layout?: FlowLayout | undefined;
+  publicationRequirements?: DvtPublicationRequirements | undefined;
+  publicationStages?: DvtPublicationStages | undefined;
 }
 
 export interface WorkspaceGraphAuthoringNode {
@@ -163,6 +174,9 @@ export const WorkspaceGraphAuthoringCanvasDocumentSchema = z
     title: CanvasHumanNameV1Schema,
     environmentId: NonBlankStringSchema.optional(),
     defaultPermission: z.enum(['read', 'write']).optional(),
+    layout: FlowLayoutV1Schema.optional(),
+    publicationRequirements: DvtPublicationRequirementsSchema.optional(),
+    publicationStages: DvtPublicationStagesSchema.optional(),
   })
   .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasDocument>;
 
@@ -264,19 +278,20 @@ export const WorkspaceGraphAuthoringEdgeSchema = z
 
 export const WorkspaceGraphAuthoringCanvasWorkspaceSchema = z
   .object({
-    canvas: WorkspaceGraphAuthoringCanvasDocumentSchema.and(
-      z.object({ id: NonBlankStringSchema }).strict()
-    ),
+    canvas: WorkspaceGraphAuthoringCanvasDocumentSchema.extend({ id: NonBlankStringSchema }),
     nodeIds: z.array(NonBlankStringSchema),
     nodePositions: z.record(NonBlankStringSchema, WorkspaceGraphAuthoringNodePositionSchema),
     nodes: z.array(WorkspaceGraphAuthoringNodeSchema),
     edges: z.array(WorkspaceGraphAuthoringEdgeSchema),
   })
-  .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasWorkspace>;
+  .strict()
+  .superRefine((workspace, ctx) =>
+    addGraphShapeIssues(workspace, ctx)
+  ) satisfies z.ZodType<WorkspaceGraphAuthoringCanvasWorkspace>;
 
 type WorkspaceGraphAuthoringGraphShape = Pick<
   WorkspaceGraphAuthoringDraft,
-  'nodeIds' | 'nodePositions' | 'nodes' | 'edges'
+  'canvas' | 'nodeIds' | 'nodePositions' | 'nodes' | 'edges'
 >;
 
 function addGraphShapeIssues(
@@ -287,9 +302,9 @@ function addGraphShapeIssues(
   validateDvtGraphInputBindings(graph, ctx, pathPrefix);
   validateWorkspaceNodeInstances(graph.nodes, ctx, pathPrefix);
   validatePlacement(graph, ctx, pathPrefix);
-  validateTransformAuthority(graph, ctx, pathPrefix);
-  validateRelationalMetadata(graph, ctx, pathPrefix);
+  validateNodeMetadata(graph, ctx, pathPrefix);
   validateReferences(graph, ctx, pathPrefix);
+  validatePublicationReferences(graph, ctx, pathPrefix);
 }
 
 function validatePlacement(
@@ -320,66 +335,35 @@ function validatePlacement(
   }
 }
 
-function validateTransformAuthority(
+function validateNodeMetadata(
   graph: WorkspaceGraphAuthoringGraphShape,
   ctx: z.RefinementCtx,
   pathPrefix: Array<string | number>
 ): void {
   graph.nodes.forEach((node, index) => {
-    if (
-      !hasTransformMetadata(node) ||
-      !Object.hasOwn(node.metadata, DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY)
-    ) {
-      return;
+    const { metadata } = node;
+    if (!metadata) return;
+    const path = [...pathPrefix, 'nodes', index, 'metadata'];
+    const transform = isDvtTransformNode(node);
+    const authority = DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY;
+    const relational = DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY;
+    if (transform && Object.hasOwn(metadata, authority)) {
+      const parsed = DvtTransformAuthoringAuthorityV1Schema.safeParse(metadata[authority]);
+      if (!parsed.success)
+        ctx.addIssue({
+          code: 'custom',
+          path: [...path, authority],
+          message: 'DVT Transform authoring metadata must contain canonical Substrait authority.',
+        });
     }
-    if (
-      !DvtTransformAuthoringAuthorityV1Schema.safeParse(
-        node.metadata[DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY]
-      ).success
-    ) {
+    if (!Object.hasOwn(metadata, relational)) return;
+    const valid =
+      transform && DvtRelationalAuthoringDraftV1Schema.safeParse(metadata[relational]).success;
+    if (!valid)
       ctx.addIssue({
         code: 'custom',
-        message: 'DVT Transform authoring metadata must contain canonical Substrait authority.',
-        path: [
-          ...pathPrefix,
-          'nodes',
-          index,
-          'metadata',
-          DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY,
-        ],
-      });
-    }
-  });
-}
-
-function validateRelationalMetadata(
-  graph: WorkspaceGraphAuthoringGraphShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: Array<string | number>
-): void {
-  graph.nodes.forEach((node, index) => {
-    if (
-      node.metadata === undefined ||
-      !Object.hasOwn(node.metadata, DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY)
-    )
-      return;
-    const isDvtTransform = isDvtTransformNode(node);
-    if (
-      !isDvtTransform ||
-      !DvtRelationalAuthoringDraftV1Schema.safeParse(
-        node.metadata[DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY]
-      ).success
-    )
-      ctx.addIssue({
-        code: 'custom',
+        path: [...path, relational],
         message: 'DVT relational authoring draft metadata is valid only on a DVT Transform.',
-        path: [
-          ...pathPrefix,
-          'nodes',
-          index,
-          'metadata',
-          DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY,
-        ],
       });
   });
 }
@@ -432,13 +416,8 @@ function areCanvasDocumentsEquivalent(
   left: WorkspaceGraphAuthoringCanvasDocument,
   right: WorkspaceGraphAuthoringCanvasDocument
 ): boolean {
-  return (
-    left.id === right.id &&
-    left.kind === right.kind &&
-    left.title === right.title &&
-    left.environmentId === right.environmentId &&
-    left.defaultPermission === right.defaultPermission
-  );
+  // Both documents have already been parsed by the same strict, ordered object schema.
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function areGraphShapesEquivalent(
@@ -498,10 +477,6 @@ export const WorkspaceGraphAuthoringDraftSchema = z
           'WorkspaceGraphAuthoringDraft activeCanvasId must reference a declared canvas workspace.',
       });
     }
-
-    draft.canvases.forEach((workspace, index) => {
-      addGraphShapeIssues(workspace, ctx, ['canvases', index]);
-    });
 
     const activeWorkspace = draft.canvases.find(
       (workspace) => workspace.canvas.id === draft.activeCanvasId

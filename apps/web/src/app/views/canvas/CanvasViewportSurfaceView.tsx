@@ -57,6 +57,7 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
   density: ReturnType<typeof useCanvasCardDensity>;
   inspectOutput?: () => void;
+  inspection?: Readonly<{ id: string; request: number }>;
   previewReadiness?: PlanRunReadinessReadModel;
   onFocusOutput?: (id: string) => void;
   viewportRef: RefObject<HTMLDivElement>;
@@ -71,6 +72,7 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   gridSize: number;
   canvasSnapToGrid: boolean;
   viewport: { x: number; y: number; zoom: number } | null;
+  onBeforeDelete?: ReactFlowProps<Node, Edge>['onBeforeDelete'];
   onNodesChange: NonNullable<ReactFlowProps<Node, Edge>['onNodesChange']>;
   onEdgesChange: NonNullable<ReactFlowProps<Node, Edge>['onEdgesChange']>;
   onConnect?: NonNullable<ReactFlowProps<Node, Edge>['onConnect']>;
@@ -122,6 +124,7 @@ type CanvasReactFlowSurfaceProps = Omit<
 
 function CanvasViewportReactFlowSurface({
   canvasId,
+  inspection,
   canEditEdges,
   canDeleteWithKeyboard,
   canMoveNodes,
@@ -132,6 +135,7 @@ function CanvasViewportReactFlowSurface({
   gridSize,
   canvasSnapToGrid,
   viewport,
+  onBeforeDelete,
   onNodesChange,
   onEdgesChange,
   onConnect,
@@ -153,6 +157,7 @@ function CanvasViewportReactFlowSurface({
   const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
   const framing = useCanvasDocumentFraming({
     canvasId,
+    inspection,
     viewport,
     nodes: spaced,
     viewportRef: contextMenuPresenter.contextSurfaceRef,
@@ -229,6 +234,7 @@ function CanvasViewportReactFlowSurface({
           onMoveStart={framing.onMoveStart}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
+          onBeforeDelete={onBeforeDelete}
           onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
           onEdgesChange={canEditEdges ? onEdgesChange : undefined}
           onConnect={canEditEdges ? onConnect : undefined}

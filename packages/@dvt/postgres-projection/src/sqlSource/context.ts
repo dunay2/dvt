@@ -46,6 +46,8 @@ export type SqlNameBinding = Readonly<{
   name: string;
   qualifier: string | null;
   physicalPath?: readonly string[];
+  /** A nearer SQL name scope also declares this column. */
+  qualifiedOnly?: boolean;
   ordinal: number;
 }>;
 export type SqlScope = Readonly<{
@@ -56,7 +58,7 @@ export type SqlScope = Readonly<{
 export type SqlNameScope = Readonly<{
   bindings: readonly SqlNameBinding[];
   schema: readonly SchemaField[];
-  aggregateOrdinals?: ReadonlyMap<PostgresAstNode, number>;
+  groupedOrdinals?: ReadonlyMap<PostgresAstNode, number>;
 }>;
 export type SqlCompilationState = {
   ctes: ReadonlyMap<PostgresAstNode, Cte>;

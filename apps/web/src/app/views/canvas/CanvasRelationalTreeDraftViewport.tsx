@@ -36,7 +36,7 @@ function DraftViewport({
 }>): JSX.Element {
   const { draft: joinDraft, pendingSources, transformNode } = data;
   const { projection: draftProjection, selectedLocator, relationIdFor } = projection;
-  const viewport = useCanvasRelationalTreeViewport();
+  const viewport = useCanvasRelationalTreeViewport(32, data.selectedStagedOperationId);
   usePlaceNewOperationInViewport(viewport, data.selectedStagedOperationId);
   const { setPosition } = useRelationalLayout();
 
@@ -107,10 +107,7 @@ function DraftViewport({
             stagedOperations: data.stagedOperations,
           }}
           copy={copy}
-          zoom={viewport.zoom}
-          minimumZoom={viewport.minimumZoom}
-          onChange={viewport.changeZoom}
-          onFit={viewport.fit}
+          viewport={viewport}
         />
       </div>
     </div>

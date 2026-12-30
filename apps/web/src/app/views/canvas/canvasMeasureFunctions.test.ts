@@ -8,30 +8,30 @@ import {
 import { describe, expect, it } from 'vitest';
 import { postgresDefaultWindowBounds } from '@dvt/postgres-projection';
 import { createSourcePlan } from './canvasSourceDocument';
-import { countFunction, rowNumberFunction } from './canvasMeasureFunctions';
+import { countFunction, rankingFunction } from './canvasMeasureFunctions';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
 describe('local measure function grammar', () => {
   it('shares declarations without restricting other functions in the same namespace', () => {
     const plan = createSourcePlan();
-    const reference = rowNumberFunction.ensure(plan);
+    const reference = rankingFunction.ensure(plan, 'row_number');
     dvtSubstraitExpression.ensureScalarFunction(plan, {
       urn: 'extension:io.substrait:functions_arithmetic',
       name: 'add',
     });
     const fn = create(Expression_WindowFunctionSchema, {
       functionReference: reference,
-      outputType: rowNumberFunction.resultType(),
+      outputType: rankingFunction.resultType(),
       phase: AggregationPhase.INITIAL_TO_RESULT,
       invocation: AggregateFunction_AggregationInvocation.ALL,
       partitions: [dvtSubstraitExpression.field(2)],
       ...postgresDefaultWindowBounds,
     });
-    expect(rowNumberFunction.matches(plan, fn)).toBe(true);
-    expect(rowNumberFunction.ensure(plan)).toBe(reference);
+    expect(rankingFunction.read(plan, fn)).toBe('row_number');
+    expect(rankingFunction.ensure(plan, 'row_number')).toBe(reference);
     expect(plan.extensions).toHaveLength(2);
     fn.invocation = AggregateFunction_AggregationInvocation.DISTINCT;
-    expect(rowNumberFunction.matches(plan, fn)).toBe(false);
+    expect(rankingFunction.read(plan, fn)).toBeUndefined();
   });
 
   it('does not present filtered or argument-bearing COUNT as editable COUNT(*)', () => {

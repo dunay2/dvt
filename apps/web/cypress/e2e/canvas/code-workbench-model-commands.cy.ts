@@ -62,15 +62,19 @@ function stubParameterizedProject(
   });
 }
 
+const MODEL_EXECUTION_SCOPES = [
+  'workspace:graph-draft:view',
+  'workspace:files:view',
+  'plan:preview',
+  'run:start',
+] as const;
+
 describe('Canvas Project Code accepted compilation before model execution', () => {
   // Parse/reference inspection must never unlock materialization; only the accepted Preview does.
   it('compiles the open SQL before enabling materialization through its accepted plan', () => {
     const { file, project } = executableContextFixture();
     const planRef = makePlanRef({ planId: sha256HexUtf8('code-model-plan') });
-    stubContextualCodeWorkbenchApis(
-      [file],
-      ['workspace:graph-draft:view', 'plan:preview', 'run:start']
-    );
+    stubContextualCodeWorkbenchApis([file], MODEL_EXECUTION_SCOPES);
     stubE2eJsonApi('GET', '/workspace/dbt/graph', project);
     let acceptCompilation: (() => void) | undefined;
     stubE2eApi(
@@ -78,14 +82,28 @@ describe('Canvas Project Code accepted compilation before model execution', () =
       '/plans/preview',
       ({ body }) =>
         new Promise((resolve) => {
-          const request = body as { provenance: unknown; selection: unknown };
+          const request = body as {
+            provenance: unknown;
+            selection: unknown;
+            inspectDbtModel: unknown;
+          };
+          const selected = { uniqueId: 'model.demo.ventas', fileSha256: file.contentSha256 };
+          expect(request.inspectDbtModel).to.deep.equal(selected);
           expect(request.selection).to.deep.equal({
             mode: 'explicit',
             nodeIds: ['model.demo.ventas'],
           });
           acceptCompilation = () =>
             resolve({
-              body: persistedModelPlan(planRef, request.provenance),
+              body: PlanPreviewPersistResponseSchema.parse({
+                ...persistedModelPlan(planRef, request.provenance),
+                dbtModelSql: {
+                  ...selected,
+                  originalFilePath: 'models/ventas.sql',
+                  dependencyUniqueIds: [],
+                  compiledSql: file.content,
+                },
+              }),
             });
         })
     );
@@ -130,10 +148,7 @@ describe('Canvas Project Code accepted compilation before model execution', () =
   it('reviews effective values, cancels, and starts only the confirmed parameterized plan', () => {
     const { file, project } = executableContextFixture();
     const planRef = makePlanRef({ planId: sha256HexUtf8('confirmed-parameterized-model') });
-    stubContextualCodeWorkbenchApis(
-      [file],
-      ['workspace:graph-draft:view', 'plan:preview', 'run:start']
-    );
+    stubContextualCodeWorkbenchApis([file], MODEL_EXECUTION_SCOPES);
     stubParameterizedProject(project);
     stubE2eApi('POST', '/plans/preview', ({ body }) => {
       const request = body as { provenance: unknown; parameterOverrides: unknown };

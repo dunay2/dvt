@@ -9,6 +9,7 @@ import {
 } from './canvasDraftPresentationStore';
 import { WorkbenchNewDocument } from '../../components/shell/WorkbenchNewDocument';
 import CanvasViewport from './CanvasViewport';
+import { CanvasPlacementIntent, type CanvasPlacementReceiver } from './canvasPlacementIntent';
 import { DEFAULT_CANVAS_PALETTE_ID, type CanvasHexColor } from './canvasPalette';
 import {
   getCanvasViewportRegistryMock as getRegistryMock,
@@ -71,10 +72,12 @@ export function createCanvasViewportHarness(): {
   container: HTMLDivElement;
   render: (props?: Partial<CanvasViewportProps>) => Promise<CanvasViewportProps>;
   unmount: () => void;
+  placed: CanvasPlacementReceiver;
 } {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
+  const placement: React.MutableRefObject<CanvasPlacementReceiver | null> = { current: null };
   (
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -87,13 +90,16 @@ export function createCanvasViewportHarness(): {
 
   return {
     container,
+    placed: (id) => placement.current?.(id),
     render: async (props?: Partial<CanvasViewportProps>) => {
       const resolvedProps = buildCanvasViewportProps(props);
       await act(async () => {
         root.render(
           <>
             <WorkbenchNewDocument active="canvas" onNewSheet={vi.fn()} />
-            <CanvasViewport {...resolvedProps} />
+            <CanvasPlacementIntent.Provider value={placement}>
+              <CanvasViewport {...resolvedProps} />
+            </CanvasPlacementIntent.Provider>
           </>
         );
       });

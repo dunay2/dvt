@@ -22,6 +22,7 @@ export * from './contracts/workspace/WorkspaceDirectoryPage.v1.js';
 export * from './contracts/engine/IOutboxStorage.v1.js';
 export * from './contracts/engine/RunExecutionPolicy.v1.js';
 export * from './contracts/engine/RunExecutionContext.v1.js';
+export * from './contracts/engine/DvtPostgresRunBindings.v1.js';
 export * from './contracts/engine/StartRunBoundary.v1.js';
 export * from './contracts/engine/RunControlBoundary.v1.js';
 export { CURRENT_WORKFLOW_SNAPSHOT_SCHEMA_VERSION } from './contracts/engine/RunStateVocabulary.v1.js';
@@ -57,6 +58,7 @@ export * from './contracts/planner/DvtPostgresOutputSchema.v1.js';
 export * from './contracts/planner/DvtTransformResultTarget.v1.js';
 export * from './contracts/planner/postgres/DvtPostgresRelationTarget.v1.js';
 export * from './contracts/planner/postgres/DvtPostgresPublicationBoundary.v1.js';
+export { effectivePublicationRequirements } from './contracts/planner/DvtPublicationRequirements.v1.js';
 export {
   DVT_TRANSFORM_MATERIALIZATIONS,
   DVT_SINK_NODE_KINDS,
@@ -171,7 +173,6 @@ export {
   policyErrorToExecutabilityResult,
 } from './contracts/planner/PlannerPolicyVocabulary.v2.js';
 export type {
-  AdapterPolicyMapper,
   ConcurrencyPolicy,
   PlannerPolicyCategory,
   PlannerPolicyClassSet,

@@ -87,6 +87,8 @@
 }
 
 .portCompatibilityHint {
+  /* The description stays linked for assistive technology. Only a visible list needs layout. */
+  display: none;
   position: absolute;
   top: 50%;
   z-index: 6;
@@ -100,14 +102,10 @@
   font-size: var(--text-meta);
   font-weight: 600;
   line-height: var(--text-meta-line-height);
-  opacity: 0;
   overflow: hidden;
   padding: 0.35rem 0.5rem;
   pointer-events: none;
   text-overflow: ellipsis;
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
   white-space: nowrap;
 }
 
@@ -121,7 +119,7 @@
 
 .portHandle:hover + .portCompatibilityHint,
 .portHandle:focus-visible + .portCompatibilityHint {
-  opacity: 1;
+  display: block;
 }
 
 .portHandle:hover + .portCompatibilityHint[data-port='source'],

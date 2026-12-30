@@ -1,14 +1,41 @@
 /** Owned concern: render one directed Canvas dependency without owning graph semantics. */
 import { BaseEdge, getSmoothStepPath, type Edge, type EdgeProps } from '@xyflow/react';
-import { useId, type ReactElement } from 'react';
+import { useId, type CSSProperties, type ReactElement } from 'react';
 
+import { useHighlightedRelationship } from '../../components/inspector/InspectorRelationshipHighlight';
 import { createGraphFlowEdgeStyle, graphFlowPalette } from '../../plugins/graph/graphVisualTokens';
 import {
   readCanvasDependencyEdgeData,
   type CanvasDependencyEdgeData,
 } from './canvasDependencyEdgeModel';
 
+function dependencyStyle(
+  style: CSSProperties | undefined,
+  closed: boolean,
+  selected: boolean | undefined,
+  highlighted: boolean
+): CSSProperties {
+  return {
+    ...(style ?? createGraphFlowEdgeStyle()),
+    ...(closed
+      ? {
+          strokeDasharray: graphFlowPalette.closedEdgeDashArray,
+          opacity: graphFlowPalette.closedEdgeOpacity,
+        }
+      : {}),
+    ...(selected
+      ? {
+          strokeWidth: graphFlowPalette.selectedEdgeStrokeWidth,
+        }
+      : {}),
+    ...(highlighted
+      ? { stroke: 'var(--focus-ring)', strokeWidth: graphFlowPalette.selectedEdgeStrokeWidth + 1 }
+      : {}),
+  };
+}
+
 export function CanvasDependencyEdge({
+  id,
   sourceX,
   sourceY,
   targetX,
@@ -31,22 +58,10 @@ export function CanvasDependencyEdge({
     targetPosition,
     borderRadius: 12,
   });
+  const highlighted = useHighlightedRelationship()?.id === id;
   const execution = dependency?.execution;
   const closed = execution?.gateState === 'closed';
-  const resolvedStyle = {
-    ...(style ?? createGraphFlowEdgeStyle()),
-    ...(closed
-      ? {
-          strokeDasharray: graphFlowPalette.closedEdgeDashArray,
-          opacity: graphFlowPalette.closedEdgeOpacity,
-        }
-      : {}),
-    ...(selected
-      ? {
-          strokeWidth: graphFlowPalette.selectedEdgeStrokeWidth,
-        }
-      : {}),
-  };
+  const resolvedStyle = dependencyStyle(style, closed, selected, highlighted);
   const stroke =
     typeof resolvedStyle.stroke === 'string' ? resolvedStyle.stroke : graphFlowPalette.edgeStroke;
   return (
@@ -69,6 +84,7 @@ export function CanvasDependencyEdge({
         </marker>
       </defs>
       <BaseEdge
+        data-lineage-active={highlighted || undefined}
         path={edgePath}
         markerEnd={`url(#${markerId})`}
         style={resolvedStyle}

@@ -42,6 +42,14 @@ current positions. Organize writes its settled positions through
 `PersistCanvasLayout`, including for expanded cards, without writing the
 protected draft.
 
+The [layout command decision](https://github.com/dunay2/dvt/issues/3766#issuecomment-8081321495)
+uses a named target for each card. Metric visibility and appearance share
+the placement ID and layout key. A file reference also carries its placement
+layout key. Removing an instance uses its placement ID and workspace key.
+Inspector order uses the workspace key, node ID, list ID and ordered IDs.
+Each command updates only the addressed layout. The persisted projection
+retains the same keys and values.
+
 Canonical local C&Q catalog:
 `docs/architecture/components/web/graph/canvas-workbench-command-query-catalog.md`.
 
@@ -247,6 +255,37 @@ retain semantic invalidation and rendered data, and verify final scoped diagram
 coordinates independently of pan/zoom. Preserve multiselection, immediate
 non-drag changes and all persistence/permission guards. No debounce threshold,
 new operation, store or semantic authority is introduced.
+
+### Viewport projection lifetime
+
+[GH-3766-ISOLATE-VIEWPORT-PROJECTION](https://github.com/dunay2/dvt/issues/3766#issuecomment-7999197646)
+keeps renderer readiness within the viewport adapter. Subscribing the graph
+controller to the whole React Flow instance previously fed initialization back
+into the controlled node render after reopening and dragging a card.
+
+```mermaid
+flowchart LR
+  Renderer[React Flow provider] --> Adapter[Viewport projection]
+  Adapter -->|Live coordinate function| Gesture[Drop and context menu]
+  Adapter -->|Maximum zoom threshold| Columns[Column disclosure]
+  Gesture --> Admission[Existing layout command]
+  Admission --> Cards[Rendered cards]
+```
+
+Each workbench provides one projection to both draft and dbt file consumers.
+The function reads the current transform at the gesture, including the surface
+offset. Initialization, ordinary pan and zoom, and card adoption leave the
+projection identity stable. Crossing the maximum zoom threshold updates column
+disclosure. Neither the placement command nor its authorization changes.
+
+[GH-3763-DROP-AUTHORITY-AND-PLACEMENT](https://github.com/dunay2/dvt/issues/3763#issuecomment-7999443334)
+routes both drop handlers through this projection. The renderer converts a
+client point without snapping, then the adapter subtracts the one graph-space
+anchor. The draft checks the catalogue identity or an explicit placement
+payload. A dbt file reference requires its own document scope. Assigning a
+schema updates the owning definition and its visible instances, independently
+of pointer positioning. The user must have permission to change the draft
+and the selected Flow must be confirmed before document navigation resumes.
 
 ## Viewport input policy
 

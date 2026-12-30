@@ -61,14 +61,21 @@ function rewire(graph: GraphSnapshot, edge: CanvasConnection, id: string): Graph
   return stagedOperations == null ? null : { ...graph, stagedOperations };
 }
 
+export function availableOperation(graph: GraphSnapshot, operation: CanvasStagedOperation) {
+  const { id } = operation;
+  if (!acceptsCanvasInsertion(operation)) return false;
+  return (
+    graph.outputRelationId !== id && !graph.stagedOperations.some((op) => op.inputs.includes(id))
+  );
+}
+
 export function insertOnCanvasEdge(
   graph: GraphSnapshot,
   edge: CanvasConnection,
   operation: CanvasStagedOperation
 ): GraphSnapshot | null {
   const { id } = operation;
-  if (!acceptsCanvasInsertion(operation) || graph.outputRelationId === id) return null;
-  if (graph.stagedOperations.some((op) => op.inputs.includes(id))) return null;
+  if (!availableOperation(graph, operation)) return null;
   const next = rewire(graph, edge, id);
   if (next == null) return null;
   const operations = next.stagedOperations.filter((op) => op.id !== id);

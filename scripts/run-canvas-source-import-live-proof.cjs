@@ -202,9 +202,6 @@ class CanvasSourceImportLiveProofRunner {
         workspaceProjectId: args.workspaceScope.projectId,
         workspaceEnvironmentId: args.workspaceScope.environmentId,
         firstAuthoringProjectId: args.workspaceScope.projectId,
-        secondaryWorkspaceTenantId: args.secondaryWorkspaceScope.tenantId,
-        secondaryWorkspaceProjectId: args.secondaryWorkspaceScope.projectId,
-        secondaryWorkspaceEnvironmentId: args.secondaryWorkspaceScope.environmentId,
         firstAuthoringRunId: args.sourceImportRunId,
         postgresDatabaseName: args.postgresDatabaseName,
         requireLiveProtectedRuntime: '1',
@@ -315,14 +312,7 @@ class CanvasSourceImportLiveProofRunner {
         name: `Source import ${sourceImportRunId}`,
         idempotencyKey: `source-import-${sourceImportRunId}-a`,
       });
-      const secondaryWorkspaceScope = await createGovernedProject({
-        apiBaseUrl,
-        bearerToken,
-        tenantId: baseWorkspaceScope.tenantId,
-        name: `Source import ${sourceImportRunId} B`,
-        idempotencyKey: `source-import-${sourceImportRunId}-b`,
-      });
-      const workspaceScopes = [sourceImportWorkspaceScope, secondaryWorkspaceScope];
+      const workspaceScopes = [sourceImportWorkspaceScope];
 
       await startCompiledLiveProofWeb(
         {
@@ -358,7 +348,6 @@ class CanvasSourceImportLiveProofRunner {
         webPort: this.webPort,
         apiBearerToken: processContext.localProtectedRuntimeAuth.webEnv.VITE_API_BEARER_TOKEN,
         workspaceScope: sourceImportWorkspaceScope,
-        secondaryWorkspaceScope,
         sourceImportRunId,
         postgresDatabaseName: lease.name,
       });

@@ -4,6 +4,7 @@ import { isDvtSubstraitLiteralRowPlanV1 } from '@dvt/contracts';
 import {
   deriveSubstraitPublication,
   deriveSubstraitSchemas,
+  isExternalReadRelation,
   type IndexedRelation,
   type SchemaField,
   type SubstraitSchemas,
@@ -20,20 +21,28 @@ import { literalModelSelect } from './literalRow.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
 import { selectAst, unsupported, type SqlInput } from './scope.js';
+import type { SelectSource } from './selectSource.js';
 import { SharedSources } from './sharedSources.js';
+import { singleSelect } from './singleSelect.js';
 
 function logicalReads(
   analysis: SubstraitSchemas,
   inputs: readonly ModelSqlSourceInput[]
-): { reads: Map<string, SqlInput>; unavailable: Set<string> } {
+): { reads: Map<string, SqlInput>; unavailable: Set<string>; logical: Map<string, SelectSource> } {
+  const logical = new Map<string, SelectSource>();
   const reads = new Map<string, SqlInput>();
   const unavailable = new Set<string>();
   for (const [id, entry] of analysis.index.relations) {
-    if (entry.relation.relType.case !== 'read') continue;
+    if (!isExternalReadRelation(entry)) continue;
     const input = inputs.find((candidate) => candidate.retainedRead?.binding.relationId === id);
     if (!input) return unsupported('Saved Read has no current logical input.');
     const ordinals = sourcePublicationOrdinals(entry, input);
     const visible = new Set(ordinals);
+    const names: string[] = [];
+    ordinals.forEach((ordinal, i) => {
+      names[ordinal] = input.columns[i]!.name;
+    });
+    logical.set(id, { table: input.sqlName, names });
     entry.fields
       .filter((field) => !visible.has(field.outputOrdinal))
       .forEach((field) => unavailable.add(field.fieldId));
@@ -47,7 +56,7 @@ function logicalReads(
       orderBy: [],
     });
   }
-  return { reads, unavailable };
+  return { reads, unavailable, logical };
 }
 
 function fetchLiteral(expr: Expression | undefined): PostgresAstNode | undefined {
@@ -109,11 +118,13 @@ function logicalModelSelect(
   inputs: readonly ModelSqlSourceInput[]
 ): PostgresAstNode {
   const shared = new SharedSources(inputs.map((i) => i.sqlName));
-  const { reads: rendered, unavailable } = logicalReads(analysis, inputs);
+  const { reads: rendered, unavailable, logical } = logicalReads(analysis, inputs);
   const publication = deriveSubstraitPublication(document, unavailable);
   const root = publication.get(analysis.index.rootId)!;
   if (root.rowUnavailable || root.unavailableFieldIds.length > 0)
     return unsupported('The saved output depends on unpublished logical input fields.');
+  const bound = unavailable.size === 0 ? singleSelect(document, analysis, { logical }) : undefined;
+  if (bound) return projectSqlResult(document, analysis.index.rootId, bound).ast;
   for (const id of analysis.index.postorder) {
     if (rendered.has(id)) continue;
     const validity = publication.get(id)!;

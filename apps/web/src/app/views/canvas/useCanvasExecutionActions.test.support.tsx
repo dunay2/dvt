@@ -1,5 +1,9 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { asSha256HexString, GraphDbtModelCompilationResultSchema } from '@dvt/contracts';
+import {
+  PublishGraphDbtWorkspaceArtifactsRequestSchema,
+  asSha256HexString,
+  GraphDbtModelCompilationResultSchema,
+} from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -50,7 +54,6 @@ type ExecutionActionsHookCommonProps = Readonly<{
   workspaceNodeIds: string[];
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan: boolean;
-  showBottomDrawer: () => void;
 }>;
 
 type ControlledExecutionActionsHookHostProps = Readonly<
@@ -87,7 +90,6 @@ export type RenderExecutionActionsHarnessArgs = {
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan?: boolean;
   canRun?: boolean;
-  showBottomDrawer?: () => void;
 };
 
 type ResolvedExecutionActionsHarnessArgs = Omit<
@@ -109,7 +111,6 @@ type ResolvedExecutionActionsHarnessArgs = Omit<
   | 'flushDraftForExecution'
   | 'canPlan'
   | 'canRun'
-  | 'showBottomDrawer'
 > & {
   currentPlan: PlanViewModel | null;
   initialPlan: PlanViewModel | null;
@@ -130,7 +131,6 @@ type ResolvedExecutionActionsHarnessArgs = Omit<
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan: boolean;
   canRun: boolean;
-  showBottomDrawer: () => void;
 };
 
 function ExecutionActionsHookView({
@@ -228,7 +228,6 @@ function resolveCommonHookProps(
     runAdmission: args.canRun
       ? { allowed: true }
       : { allowed: false, reason: 'authorization_denied' },
-    showBottomDrawer: args.showBottomDrawer,
   };
 }
 
@@ -264,7 +263,6 @@ function resolveHarnessArgs(
     selectionIntent: args.selectionIntent ?? createCanvasExecutionSelectionIntent([]),
     canPlan: args.canPlan ?? true,
     canRun: args.canRun ?? true,
-    showBottomDrawer: args.showBottomDrawer ?? vi.fn<() => void>(),
   };
 }
 
@@ -349,8 +347,9 @@ export function createWorkspaceFilesQueryMock(
 
 export function createGraphDbtWorkspaceArtifactPublicationCommandMock(): IGraphDbtWorkspaceArtifactPublicationCommandPort {
   return {
-    publish: vi.fn<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>(
-      async (request) => ({
+    publish: vi.fn<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>(async (input) => {
+      const request = PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(input);
+      return {
         schemaVersion: 'graph-dbt-workspace-artifact-publication.v1' as const,
         kind: 'applied' as const,
         idempotencyKey: request.idempotencyKey,
@@ -362,8 +361,8 @@ export function createGraphDbtWorkspaceArtifactPublicationCommandMock(): IGraphD
             path: artifact.path,
             contentSha256: sha256HexUtf8(artifact.content),
           })),
-      })
-    ),
+      };
+    }),
   };
 }
 
@@ -506,7 +505,6 @@ export function renderExecutionActionsHarness(initialArgs: RenderExecutionAction
   workspaceFilesQuery: IWorkspaceFilesQueryPort;
   graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
-  showBottomDrawer: ResolvedExecutionActionsHarnessArgs['showBottomDrawer'];
   queryClient: QueryClient;
 } {
   let currentArgs = resolveHarnessArgs(initialArgs);
@@ -577,7 +575,6 @@ export function renderExecutionActionsHarness(initialArgs: RenderExecutionAction
     graphDbtWorkspaceArtifactPublicationCommand:
       currentArgs.graphDbtWorkspaceArtifactPublicationCommand,
     graphDbtModelCompilationQuery: currentArgs.graphDbtModelCompilationQuery,
-    showBottomDrawer: currentArgs.showBottomDrawer,
     queryClient,
   };
 }

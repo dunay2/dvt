@@ -13,6 +13,7 @@ import {
 import { skipWhenFirstAuthoringLiveEnvIsMissing } from '../../support/canvasFirstAuthoring';
 import {
   previewRegisteredSource,
+  otherProject,
   inspectRegisteredSourceFiles,
 } from '../../support/dbtFileProjection/registeredSources';
 import { createLiveProjectThroughUi } from '../../support/liveProjectAuthoring';
@@ -28,6 +29,7 @@ import {
   placeRegisteredSource,
 } from '../../support/liveWarehouseSourceImport';
 import { openWorkbenchProperties } from '../../support/relationalWorkbench/navigation';
+import { openExplorerPanel } from '../../support/workbenchExplorer';
 import { seedE2eWorkspaceSession } from '../../support/workspaceSession';
 
 function panCanvasViewport(): void {
@@ -177,17 +179,21 @@ function registeredSource(session: WorkspaceGraphDraftScope): Cypress.Chainable<
 }
 
 function inspectWithoutPlacement({ session, id }: RegisteredSource): void {
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`, {
+    timeout: 20_000,
+  }).should('have.length', 1);
   cy.get('.react-flow__node').should('not.exist');
   cy.reload();
+  openExplorerPanel('connections');
   cy.get(`[data-element-id="${id}"]:visible`, { timeout: 20_000 }).should('be.visible');
   cy.get('.react-flow__node').should('not.exist');
   const canceledTransfer = new DataTransfer();
-  cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`)
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`)
     .trigger('dragstart', { dataTransfer: canceledTransfer })
     .trigger('dragend', { dataTransfer: canceledTransfer });
   cy.get('.react-flow__node').should('not.exist');
   // Catalogue inspection must never create the occurrence subsequently proved by drag.
-  cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`).click();
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).click();
   cy.get('[data-slot="canvas-node-workbench-panel"]').should('be.visible');
   cy.contains('[data-slot="canvas-node-workbench-panel"] [role="tab"]', 'Overview').should(
     'have.attr',
@@ -223,7 +229,12 @@ function placeTwoInstances(source: RegisteredSource): void {
     });
     cy.get(`.react-flow__node[data-id="${instanceId}"]`, { timeout: 20_000 }).should('be.visible');
     cy.get('.react-flow__node').should('have.length', 2);
-    cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`).should(
+    openExplorerPanel('resources');
+    cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
+      'not.exist'
+    );
+    openExplorerPanel('connections');
+    cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
       'have.length',
       1
     );
@@ -232,7 +243,8 @@ function placeTwoInstances(source: RegisteredSource): void {
 
 function registerAnotherSource(
   session: WorkspaceGraphDraftScope,
-  placedDraft: WorkspaceGraphAuthoringDraft
+  placedDraft: WorkspaceGraphAuthoringDraft,
+  other: WorkspaceGraphDraftScope
 ): void {
   expect(
     placedDraft.nodes.filter((node) => workspaceNodeDefinitionId(node) != null)
@@ -255,13 +267,16 @@ function registerAnotherSource(
     // The second drop deliberately covers the first occurrence.
     cy.get<string>('@upperSourceId').then((instanceId) => {
       expect(placedDraft.nodeIds).to.include(instanceId);
-      previewRegisteredSource(session, instanceId);
+      previewRegisteredSource(session, instanceId, other);
     });
     cy.get('.react-flow__node').should('have.length', 2);
   });
 }
 
-function verifySourceYaml(session: WorkspaceGraphDraftScope): void {
+function verifySourceYaml(
+  session: WorkspaceGraphDraftScope,
+  other: WorkspaceGraphDraftScope
+): void {
   cy.then(() => readLiveWorkspaceFile('models/sources/src_public.yml', session)).then(
     (response) => {
       expect(response.status).to.equal(200);
@@ -273,13 +288,16 @@ function verifySourceYaml(session: WorkspaceGraphDraftScope): void {
       expect(content).to.contain('order_id');
       expect(content).to.contain('customer');
       expect(content).to.contain('amount');
-      inspectRegisteredSourceFiles(session, content);
+      inspectRegisteredSourceFiles(session, content, other);
     }
   );
   cy.contains('Stale version').should('not.exist');
 }
 
-function freshCanvas(): Cypress.Chainable<WorkspaceGraphDraftScope> {
+function freshCanvas(): Cypress.Chainable<{
+  session: WorkspaceGraphDraftScope;
+  other: WorkspaceGraphDraftScope;
+}> {
   cy.visit('/canvas', {
     onBeforeLoad(window) {
       window.localStorage.clear();
@@ -295,12 +313,14 @@ function freshCanvas(): Cypress.Chainable<WorkspaceGraphDraftScope> {
     },
   });
   cy.get('#app-loading-screen', { timeout: 30_000 }).should('not.exist');
-  return createLiveProjectThroughUi(`Source registration ${Date.now()}`).then((scope) => {
-    return readLiveGraphDraft(scope, { failOnStatusCode: false })
-      .its('status')
-      .should('eq', 404)
-      .then(() => scope);
-  });
+  return otherProject().then((other) =>
+    createLiveProjectThroughUi(`Source registration ${Date.now()}`).then((scope) =>
+      readLiveGraphDraft(scope, { failOnStatusCode: false })
+        .its('status')
+        .should('eq', 404)
+        .then(() => ({ session: scope, other }))
+    )
+  );
 }
 
 describe('Canvas Source Import live', () => {
@@ -309,13 +329,13 @@ describe('Canvas Source Import live', () => {
   });
 
   it('registers isolated sources, previews placed rows and reopens their YAML as a dbt project', () => {
-    freshCanvas().then((session) => {
+    freshCanvas().then(({ session, other }) => {
       registeredSource(session).then((source) => {
         inspectWithoutPlacement(source);
         placeTwoInstances(source);
       });
-      savedDraft(session).then((draft) => registerAnotherSource(session, draft));
-      verifySourceYaml(session);
+      savedDraft(session).then((draft) => registerAnotherSource(session, draft, other));
+      verifySourceYaml(session, other);
     });
   });
 });

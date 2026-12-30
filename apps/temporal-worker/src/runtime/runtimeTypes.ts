@@ -75,6 +75,7 @@ export interface TemporalWorkerPostgresLoadingCapability extends ObjectFilePostg
 }
 
 export interface TemporalWorkerRuntimeResources {
+  readonly activitySlots: number;
   runMigrations: boolean;
   temporalConfig: TemporalAdapterConfig;
   stateStore: StateStoreLike;

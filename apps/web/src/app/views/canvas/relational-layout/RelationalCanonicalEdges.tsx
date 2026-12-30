@@ -82,7 +82,7 @@ export function RelationalCanonicalEdges({
                       connection={connectionFor(parent, edge.ordinal)}
                       slot="canvas-relational-edge-action"
                       port={edge.ordinal}
-                      path={relationalEdgePath(edge)}
+                      edge={edge}
                       removeLabel={removeLabel}
                       onDisconnect={
                         onDisconnect

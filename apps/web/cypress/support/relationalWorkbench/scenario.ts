@@ -18,14 +18,23 @@ export function stubWorkbenchScenario(
     | 'pending-set'
     | 'projection'
     | 'withdrawn-projection',
-  options: Readonly<{ includeLooseNode?: boolean; allowPreview?: boolean; allowSql?: boolean }> = {}
+  options: Readonly<{
+    includeLooseNode?: boolean;
+    allowPreview?: boolean;
+    allowSql?: boolean;
+    allowFiles?: boolean;
+    saveFiles?: boolean;
+  }> = {}
 ): WorkspaceGraphAuthoringDraft {
+  const { allowFiles, saveFiles, ...draftOptions } = options;
   stubShellBootstrapApis({
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
       ...(options.allowPreview ? ['plan:preview'] : []),
       ...(options.allowSql ? ['workspace:sql:execute'] : []),
+      ...(allowFiles ? ['workspace:files:view'] : []),
+      ...(saveFiles ? ['workspace:files:save'] : []),
     ],
   });
   stubE2eJsonApi('GET', '/workspace/context', {
@@ -38,7 +47,7 @@ export function stubWorkbenchScenario(
     plugins: { dvt: { available: true } },
   });
   const draft = stubStatefulCanvasDraftAuthoring({
-    ...options,
+    ...draftOptions,
     authoringGenerated: scenario === 'generated',
     projectionModel: scenario === 'projection' || scenario === 'withdrawn-projection',
     ...(scenario === 'withdrawn-projection' ? { projectionInputFields: ['country'] } : {}),
