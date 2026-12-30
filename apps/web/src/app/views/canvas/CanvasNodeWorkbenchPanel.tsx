@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/too
 import { cn } from '../../components/ui/utils';
 import { SourceNodeWorkbenchHeaderIdentity } from './SourceNodeWorkbenchHeaderIdentity';
 import { CanvasNodeWorkbenchSections } from './CanvasNodeWorkbenchSections';
+import styles from './CanvasNodeWorkbenchPanel.module.css';
 import { CanvasModelIdentityField } from './CanvasModelIdentityField';
 import {
   useCanvasNodeWorkbenchController,
@@ -38,7 +39,7 @@ function WorkbenchIdentity({
   );
   const dotClass = inspectorStatusDotClasses[node.status] ?? inspectorStatusDotClasses.idle;
   return (
-    <div className="min-w-0 flex-1">
+    <div className={cn(styles.identity, 'min-w-0 flex-1')}>
       {node.kind === 'dvt:source' ? (
         <SourceNodeWorkbenchHeaderIdentity
           node={node}
@@ -46,16 +47,29 @@ function WorkbenchIdentity({
           kindLabel={controller.kindLabel}
         />
       ) : (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={cn(styles.summary, 'flex min-w-0 items-center gap-2')}>
           {identityControl}
           <div
             data-slot="canvas-node-workbench-status"
             className={cn('size-2 shrink-0 rounded-full', dotClass)}
           />
-          <h2 className={cn('truncate', inspectorVisualClasses.contextPanelTitle)}>{node.name}</h2>
+          <h2
+            title={node.name}
+            className={cn(
+              styles.title,
+              'line-clamp-2 [overflow-wrap:anywhere]',
+              inspectorVisualClasses.contextPanelTitle
+            )}
+          >
+            {node.name}
+          </h2>
           <span
             data-slot="canvas-node-workbench-kind"
-            className={cn('shrink-0 font-mono', inspectorVisualClasses.contextPanelSubtitle)}
+            className={cn(
+              styles.kind,
+              'shrink-0 font-mono',
+              inspectorVisualClasses.contextPanelSubtitle
+            )}
           >
             {controller.kindLabel}
           </span>
@@ -73,9 +87,9 @@ export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): 
   return (
     <div
       data-slot="canvas-node-workbench-panel"
-      className="flex h-full min-h-0 min-w-0 w-full flex-col"
+      className={cn(styles.frame, 'flex h-full min-h-0 min-w-0 w-full flex-col')}
     >
-      <div className={inspectorVisualClasses.contextPanelHeaderRow}>
+      <div className={cn(styles.header, inspectorVisualClasses.contextPanelHeaderRow)}>
         <WorkbenchIdentity panel={props} controller={controller} />
         <div
           data-slot="canvas-node-workbench-header-actions"
@@ -136,7 +150,7 @@ export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): 
       {containsCanonicalCodeOutput ? (
         <div
           data-slot="canvas-node-workbench-contained-body"
-          className="min-h-0 flex-1 overflow-hidden p-4"
+          className={cn(styles.document, 'min-h-0 flex-1 overflow-hidden p-4')}
         >
           <CanvasNodeWorkbenchSections {...props} controller={controller} />
         </div>

@@ -35,8 +35,7 @@ function assertEditorLayout(editor: HTMLElement, width: number): void {
   const panelBounds = panel.getBoundingClientRect();
   const viewport = editor.ownerDocument.defaultView!;
   assertHeaderControls(panel, panelBounds, viewport);
-  expect(bounds.height, 'usable code editor height').to.be.greaterThan(0);
-  if (width >= 1024) expect(bounds.height).to.be.at.least(160);
+  expect(bounds.height, 'usable code editor height').to.be.at.least(width >= 1024 ? 160 : 80);
   expect(bounds.bottom, 'editor fills remaining Code height').to.be.closeTo(
     content.getBoundingClientRect().bottom,
     2
@@ -65,13 +64,28 @@ function assertOutputSelectorLayout($output: JQuery<HTMLElement>): void {
   const caption = label!.querySelector('span')!.getBoundingClientRect();
   const control = select.getBoundingClientRect();
   expect(label!.textContent).to.contain('Output view');
-  expect(caption.top + caption.height / 2, 'one compact selector row').to.be.closeTo(
-    control.top + control.height / 2,
-    1
-  );
-  expect(label!.getBoundingClientRect().height, 'no stacked label row').to.be.at.most(
-    Math.max(caption.height, control.height) + 2
-  );
+  const row = label!.getBoundingClientRect();
+  const viewport = output.ownerDocument.defaultView!;
+  const gap = viewport.getComputedStyle(label!);
+  const basis = Number.parseFloat(viewport.getComputedStyle(select).flexBasis);
+  const rowWidth = caption.width + Number.parseFloat(gap.columnGap) + basis;
+  expect(control.right, 'selector stays inside its label').to.be.at.most(row.right + 1);
+  if (rowWidth <= row.width) {
+    expect(caption.top + caption.height / 2, 'one compact selector row').to.be.closeTo(
+      control.top + control.height / 2,
+      1
+    );
+    expect(row.height, 'no stacked label row').to.be.at.most(
+      Math.max(caption.height, control.height) + 2
+    );
+  } else {
+    expect(control.top, 'label remains above the selector').to.be.closeTo(
+      caption.bottom + Number.parseFloat(gap.rowGap),
+      1
+    );
+    expect(control.width, 'the selector uses the narrow row').to.be.closeTo(row.width, 1);
+    expect(control.bottom, 'the control is fully visible').to.be.at.most(row.bottom + 1);
+  }
   expect($output.find('p').text(), 'no technical document caption').not.to.match(
     /Canonical Substrait document|Documento Substrait|SHA-256/
   );
