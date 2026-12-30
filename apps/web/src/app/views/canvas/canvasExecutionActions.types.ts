@@ -1,6 +1,5 @@
 /** Owned concern: define Canvas execution-action dependencies and results. */
 import type { Dispatch, SetStateAction } from 'react';
-import type { FlowRequirements } from './canvasRequirementPolicy';
 
 import type { IPlansPort, PlanPreviewOutcome } from '../../ports/plans';
 import type { IGraphDbtWorkspaceArtifactPublicationCommandPort } from '../../ports/graphDbtWorkspaceArtifactPublication';
@@ -21,7 +20,6 @@ export type CanvasExecutionDraftGraph =
       canonicalNodes: readonly CanonicalNode[];
       canonicalEdges: readonly CanonicalEdge[];
       workspaceNodeIds: readonly string[];
-      publicationRequirements?: FlowRequirements;
     }
   | {
       ok: false;
@@ -40,7 +38,6 @@ export type UseCanvasExecutionActionsParams = {
   canonicalEdges: CanonicalEdge[];
   selectionIntent: CanvasExecutionSelectionIntent;
   workspaceNodeIds: string[];
-  publicationRequirements?: FlowRequirements;
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan: boolean;
   runAdmission: import('./canvasRuntimePolicy').CanvasRunAdmission;
@@ -49,6 +46,7 @@ export type UseCanvasExecutionActionsParams = {
   shellFeedback: ShellFeedbackPort;
   currentPlan: PlanViewModel | null;
   setCurrentPlan: (plan: PlanViewModel | null) => void;
+  showBottomDrawer: () => void;
   onRunStarted: (runId: string) => void;
 };
 

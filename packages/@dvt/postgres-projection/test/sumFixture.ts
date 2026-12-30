@@ -23,7 +23,7 @@ import {
 } from '@dvt/contracts';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 
-import { resolveArithmeticSum } from '../src/substraitSumFunction.js';
+import { createSumFunction } from '../src/substraitSumFunction.js';
 
 export function sumFixture(kind: 'i64' | 'fp64'): {
   document: SubstraitDocument;
@@ -73,9 +73,7 @@ export function sumFixture(kind: 'i64' | 'fp64'): {
       },
     },
   });
-  const binding = resolveArithmeticSum(type);
-  if (!binding) throw new Error('Expected an arithmetic SUM overload in the fixture.');
-  const measure = binding.create(10, operand);
+  const measure = createSumFunction(10, operand, type);
   root.value.input = create(RelSchema, {
     relType: {
       case: 'aggregate',

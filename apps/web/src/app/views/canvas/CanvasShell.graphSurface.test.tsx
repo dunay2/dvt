@@ -208,7 +208,7 @@ describe('CanvasShell graph base surface', () => {
 
   it('projects persisted sink evidence without offering the retired row query', async () => {
     const runSnapshot = createRunPublicationSnapshot({ runId: 'run-1' });
-    const { target } = runSnapshot.publications![0]!;
+    const { target } = runSnapshot.publication!;
     const sinkNodeData = {
       name: 'Sink 1',
       status: 'idle',

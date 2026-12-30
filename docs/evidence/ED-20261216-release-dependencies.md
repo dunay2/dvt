@@ -30,23 +30,6 @@ code_refs:
   - packages/@dvt/contracts/src/contracts/planner/WorkspaceInstancePublication.v1.ts
   - packages/@dvt/contracts/src/contracts/planner/WorkspaceInstanceSource.v1.ts
   - packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstanceReference.v1.ts
-  - packages/@dvt/contracts/src/contracts/canvas/FlowDocument.v1.ts
-  - packages/@dvt/contracts/src/contracts/canvas/FlowLayout.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/CompiledDbtAnalysis.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/DbtModelPreviewSql.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/DbtProjectPackages.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/DbtStepEvidence.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/DbtTestFailureSample.v1.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/dbtSqlFields.ts
-  - packages/@dvt/contracts/src/contracts/dbt-project/dbtStepBinding.ts
-  - packages/@dvt/contracts/src/contracts/planner/DbtFileModelCompatibility.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DbtFileResourceSelector.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DvtPublicationRequirements.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitBoundedExtension.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitFunctionInvocation.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardGroups.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardSelection.v1.ts
-  - packages/@dvt/contracts/src/contracts/planner/RunPlanProvenance.v1.ts
   - apps/api/src/application/services/startRunRequestBinding.ts
   - traceability.config.json
   - apps/web/package.json
@@ -100,21 +83,6 @@ hashes the authorized principal, scope and command without the provisional run
 ID. Include that service in the governed paths and verify the existing replay
 tests, including receipt loss and changed requests. Keep the issue baseline
 unchanged.
-
-### Follow-up on the December 28 promotion
-
-The [promotion check](https://github.com/dunay2/dvt/issues/4575) reported
-16 missing ADR links and one missing contract version. Use the existing
-authoring, execution, publication and semantic decisions as the sources for
-the headers. The Flow envelope binds scope and identity to the Git path.
-Layout settings have presentation authority only. dbt files own their
-model definitions, while run evidence belongs to the recorded attempt.
-Substrait admission still depends on the selected capability and its proof.
-
-Compare all 17 files with the previous revision after removing only the
-leading documentation block. Verify the contract package and run
-`pnpm traceability:adr0` against the existing issue baseline. The header
-version describes the existing contract and carries no wire migration.
 
 ## Source and compiled entrypoints
 

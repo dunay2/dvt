@@ -6,14 +6,8 @@ import {
 } from './TransformDependencyError';
 
 const en = {
-  centerSelection: 'Center selection',
-  arrangeCards: 'Arrange cards',
   connections: {
     insert: 'Insert operation',
-    outputOnly:
-      'Aggregate and Window change the result columns. Insert them on the connection to Output.',
-    missingFields:
-      'The producer has no usable fields. Check its configuration and connection before inserting this operation.',
     confirm: 'Insert',
     undo: 'Undo insertion',
     cancel: 'Cancel',
@@ -94,21 +88,6 @@ const en = {
   reorderOutput: 'Reorder output field',
   reorderOutputHint: 'Drag or press Alt+Up/Down to reorder output fields.',
   inspectionOnly: 'Read-only inspection.',
-  operatorRestrictions: {
-    filterPredicate:
-      'To edit a filter here, compare a single field with a literal of the same type or a lossless integer cast. Edit other conditions in the model SQL.',
-    windowShape:
-      'This editor supports a single ROW_NUMBER, RANK or DENSE_RANK with its default frame. Check the expression in the tree.',
-    windowOrder:
-      'Editing a ranking window requires one sort key bound to a field. Review all keys in the expression tree.',
-    windowPartitions:
-      'Use distinct fields as partition keys. Review the current partition in the expression tree.',
-    groupingKeys:
-      'Edit one set of direct grouping columns here. Use the model SQL for grouping expressions or totals.',
-    groupingMeasure:
-      'Editing requires one COUNT(*) or SUM of a numeric field without DISTINCT or a measure filter. Keep other measures in the model SQL.',
-    noComparableField: 'This input has no available text, integer or decimal fields to compare.',
-  },
   operationData: 'Data',
   selectOperation: 'Open an operation to preview its output.',
   viewData: 'View data',
@@ -266,14 +245,8 @@ const en = {
   },
 };
 const es: typeof en = {
-  centerSelection: 'Centrar selección',
-  arrangeCards: 'Reorganizar tarjetas',
   connections: {
     insert: 'Insertar operación',
-    outputOnly:
-      'Agrupar y Ventana cambian las columnas del resultado. Insértalas en la conexión a Salida.',
-    missingFields:
-      'La entrada no tiene campos disponibles. Revisa su configuración y conexión antes de insertar esta operación.',
     confirm: 'Insertar',
     undo: 'Deshacer inserción',
     cancel: 'Cancelar',
@@ -356,22 +329,6 @@ const es: typeof en = {
   reorderOutput: 'Reordenar campo de salida',
   reorderOutputHint: 'Arrastra o pulsa Alt+Arriba/Abajo para reordenar los campos de salida.',
   inspectionOnly: 'Inspección de solo lectura.',
-  operatorRestrictions: {
-    filterPredicate:
-      'Para editar aquí, compara un campo con un literal del mismo tipo o una conversión exacta de un entero. Edita las demás condiciones en el SQL del modelo.',
-    windowShape:
-      'Puedes editar una sola función ROW_NUMBER, RANK o DENSE_RANK con su marco predeterminado. Consulta la expresión en el árbol.',
-    windowOrder:
-      'Esta edición requiere una única columna de ordenación. Consulta todas las claves en el árbol de expresiones.',
-    windowPartitions:
-      'La partición requiere columnas distintas. Consulta la partición actual en el árbol de expresiones.',
-    groupingKeys:
-      'Aquí puedes editar un grupo de columnas directas. Para expresiones de agrupación o totales, abre el código del modelo.',
-    groupingMeasure:
-      'La edición admite una medida COUNT(*) o SUM de un campo numérico sin DISTINCT ni filtro de medida. Edita las demás medidas en el código del modelo.',
-    noComparableField:
-      'Esta entrada no tiene campos disponibles de texto, enteros o decimales para comparar.',
-  },
   operationData: 'Datos',
   selectOperation: 'Abre una operación para previsualizar su salida.',
   viewData: 'Ver datos',

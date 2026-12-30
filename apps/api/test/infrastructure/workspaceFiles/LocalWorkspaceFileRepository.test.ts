@@ -110,6 +110,21 @@ describe('LocalWorkspaceFileRepository', () => {
     expect(await repository.listFiles(SCOPE_B)).toEqual([]);
   });
 
+  it('reserves the project configuration within the file limit before descending into models', async () => {
+    const repository = new LocalWorkspaceFileRepository({ root: namespaceRoot, maxListedFiles: 2 });
+    for (const file of ['models/a.sql', 'models/b.sql', 'dbt_project.yml']) {
+      await repository.saveFileContent(SCOPE_A, {
+        path: file,
+        content: file,
+        expectedRevision: { kind: 'absent' },
+      });
+    }
+
+    const tree = await repository.listFiles(SCOPE_A);
+    expect(tree.map((entry) => entry.path)).toEqual(['models', 'dbt_project.yml']);
+    expect(tree[0]!.children!.map((entry) => entry.path)).toEqual(['models/a.sql']);
+  });
+
   it('returns a stable SHA-256 revision for the exact file content', async () => {
     const repository = new LocalWorkspaceFileRepository({ root: namespaceRoot });
     const content = 'select 1 as order_id\n';

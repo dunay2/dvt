@@ -2,7 +2,7 @@
 title: DVT Operational Workload v1
 status: Approved
 owner: API / Contracts / PostgreSQL Projection / Runtime
-last_reviewed: 2026-12-23
+last_reviewed: 2026-10-15
 ---
 
 # DVT Operational Workload v1
@@ -88,7 +88,7 @@ Compatibility is an additive bounded V1 case, not a parallel V2 or migration.
 Producer and consumer deployment must be coordinated: an old worker rejects the
 new shape. The approved development cutover does not preserve old histories or
 authorize unattended deletion. General ephemeral Run, view/incremental execution,
-multiple publications inside one workload and cross-connection transfer remain outside this profile.
+multiple publications and cross-connection transfer remain outside this slice.
 
 ## One contract, explicit intent
 
@@ -132,83 +132,6 @@ one connected Source repeatedly while retaining one physical graph dependency.
 Project, JOIN and Set semantic cardinality checks exclude the single optional
 Sink node and its incoming edge; they do not count a Sink as a Read occurrence.
 
-### Protected closure checks
-
-The [projection matrix](https://github.com/dunay2/dvt/issues/2524#issuecomment-8096953266)
-tests one output, multi-input expressions, a chain of operators in a single
-semantic authority, fan-out, execution gates and explicit rejection. The
-authorized graph supplies effective edges before projection. Closing a
-required edge rejects the selection before a plan can be stored. Reopening
-the same edge on the same revision restores the exact node and edge sets,
-semantic hashes, source bindings, SQL references and plan identity.
-Reordering the selected roots does not change those facts.
-
-Several independently executable branches still need one common PostgreSQL
-connection and distinct physical targets. A missing input, unsupported
-authority, mixed connection or unrepresented node or edge rejects the
-selection as a whole. A chain of native operators inside a single Transform
-does not create intermediate workloads.
-
-### Optional publication stages
-
-[Flow D3](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105461983) adds `publicationStages`
-to the saved Flow. The ordered, nonempty groups contain at most three distinct
-visible DVT publication IDs in total. A single group has no ordering effect.
-Unassigned publications keep their own dependencies. Later groups require all
-earlier groups. The effective prerequisites are the union of the stage order
-and `publicationRequirements`. Removing the order preserves mandatory rules.
-
-The editor shows the effective prerequisites in plan review. PreviewPlan and
-StartRun independently resolve the union from the authorized revision. The
-existing step and binding contracts carry the resulting IDs. The compiler
-checks cycles against physical inputs and the worker waits for confirmation.
-The stage order creates no physical reads. Removing a predecessor of a
-surviving publication is blocked. Deleting a consumer removes its assignment
-and empty stages.
-
-### Mandatory publication prerequisites
-
-[Flow D1](https://github.com/dunay2/dvt/issues/4363#issuecomment-8099724509)
-adds a prerequisite between two visible PostgreSQL publications in the same
-saved Flow. The canvas document owns `publicationRequirements`. Each entry
-identifies the consumer publication and its required predecessors. A
-publication ID refers to the published result or explicit Sink, including an
-instance ID where applicable. These are execution constraints, independent
-of layout, input edges and optional stage ordering.
-
-```mermaid
-flowchart LR
-   Draft[Authorized revision] --> Review[PreviewPlan]
-   Review --> Steps[Required publications and physical inputs]
-   Steps --> Plan[CompilePlan]
-   Plan --> Start[StartRun rechecks the saved requirements]
-   Start --> First[Confirm predecessor]
-   First --> Second[Publish dependent result]
-```
-
-The authorized selection must contain all prerequisites of every selected
-publication. Missing prerequisites reject the entire selection before SQL
-projection. The Run workload carries its own `requiredPublications` when an
-explicit prerequisite exists. These identities enter the workload digest and
-the plan. The planner orders the union of physical predecessors and mandatory
-predecessors and rejects cycles. Each publication retains its own SQL, target
-and schema identity. The three-output limit applies to the complete selection.
-
-StartRun validates the step order and compares the explicit requirements to
-the saved revision before credential lookup, including when a physical input
-would yield the same dependency. The activity verifies the exact dependency
-set against the bound siblings. Only physical inputs supply source publication
-tokens to PostgreSQL. A mandatory predecessor must succeed, even when its
-table is never read by the consumer. A failed layer blocks subsequent layers.
-The draft command removes a rule with its consumer. Removing a prerequisite
-of a surviving publication is rejected before the visible graph changes.
-The keyboard adapter admits the complete React Flow deletion before either
-edge or node removal callbacks. A rejection leaves the whole selection intact.
-A batch may remove the consumer and its predecessor together. Saved
-definition removal counts a prerequisite as a use of the definition.
-This slice does not introduce failure routing, stage authoring or a separate
-policy store.
-
 ## Stable plan versus attempt
 
 ### Ownership boundary
@@ -231,116 +154,6 @@ digest and publication policy. Attempt-specific publication tokens and predecess
 observations belong to the existing StartRun binding, not the stable plan.
 Previewing a configured Run plan never executes SQL or publishes the result.
 Publication remains governed by [ADR-0066](../../adr/ADR-0066-postgresql-stable-table-publication.md).
-
-### Projecting more than one selected root
-
-PreviewPlan uses the saved active Flow once. The existing Planner resolves the
-whole executable selection and each requested upstream branch against this
-same revision, including instance overrides and active execution gates. The
-union of branch node IDs and edge IDs must match the admitted graph. The set
-of publication IDs must match the requested roots exactly. Order the roots
-by the canonical graph ID comparator before projection.
-
-One root still describes one addressable result, regardless of the number of
-operands of its JOIN or Set. Several roots must each produce a Run workload
-with a distinct destination and a single common PostgreSQL connection. An
-unrepresentable branch, mixed provider or repeated target rejects the set.
-Each projection retains its SQL artifact, semantic digest and exact input
-closure. The [publication topology](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095343348)
-uses the [shared physical identity](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095525558).
-For each source matching a physical target in the authorized Flow, the
-selection must include its producer. An in-place replacement uses its
-own predecessor check. Repeated reads of a sibling yield one dependency.
-
-The planner receives a single generic graph containing the physical and
-mandatory dependencies and owns ordering. A cycle rejects the plan. StartRun
-compares every step with their union, rejects missing, additional or repeated
-edges and verifies the current draft before credentials.
-Unrelated ordinary sources keep their independent treatment.
-
-### PostgreSQL Run publication set
-
-For #3207 a Run admits one to three PostgreSQL publications on a
-single authorized connection. Each step remains a V1 workload for one result,
-including a JOIN or a Sink. The explicit roots must match the published node IDs
-exactly. Scope, active canvas, saved revision, connection and unique physical
-targets are checked for the complete set before dispatch. PostgreSQL identifiers
-are quoted and limited to 63 UTF-8 bytes. Physical identity is the tuple of
-schema and relation within that connection.
-
-The [reviewed policy](https://github.com/dunay2/dvt/issues/3207#issuecomment-8000512371)
-is required in a protected Flow Preview. Supply `concurrency` as the canonical
-`sequential` policy or `bounded` with an integer `maxParallel` between two and
-the number of requested roots. The protected request rejects missing policies,
-unbounded admission, extra fields and an excess over the selection. External
-graph requests reject this field. `PreviewPlan` forwards the policy to the
-existing planner after authorized closure resolution. Each step carries the
-same `concurrency.maxInFlight`. #2819 enforces that limit per Run. #2663 owns
-the worker process capacity. StartRun uses the stored plan reference and the
-exact step set. Changing the limit requires a fresh Preview.
-
-The sequential proof selects three outputs from one saved revision, starts the
-reviewed plan once, checks publication order and reads each physical result
-after reopening the Run. T11 also measures bounded admission and process slots
-with independent activity intervals.
-
-The server writes one immutable `dvt-postgres` context with
-`schemaVersion: dvt-postgres-run.v1`, one connection and credential reference,
-and a bounded array of publications. A publication binds its step ID, workload
-digest, destination, observed predecessor and attempt token. Tokens include the
-Run ID, plan identity and the canonically ordered set of bindings. Activity
-lookup uses the step ID and revalidates the selected workload and binding before
-any provider effect. A missing, extra, swapped or altered binding fails closed.
-Each publisher still checks its own predecessor in its own transaction under
-ADR-0066. Confirmed sibling publications survive partial failure.
-
-Deploy API and worker together after draining existing Runs. The previous
-unversioned PostgreSQL token pair is rejected. Recreate the plan and execution
-context through PreviewPlan and StartRun. The Planner contracts remain unchanged.
-
-### Published inputs of a dependent step
-
-The [published input guard](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095122565)
-uses the complete, verified set of bindings for this Run. The activity
-compares `dependsOn` with the set of sibling destinations in the compiled
-source schemas. It rejects missing, additional, duplicate or self dependencies.
-A step reading its own previous version uses the destination predecessor
-check. That read is not a dependency on a second publication.
-The publication capability receives the expected token for each of those
-physical inputs. Ordinary sources retain their schema lock.
-
-PostgreSQL acquires SHARE locks in a stable order on the managed inputs,
-validates their owner, marker, schema and exact token, then builds the
-candidate under the same transaction. A concurrent writer must finish before
-that check or wait for the consumer. A superseded or absent publication
-cannot produce a new total. The existing destination CAS still applies.
-
-For a retry of an already committed dependent step, the destination marker
-can establish an earlier success even if an input has since advanced. A
-matching marker is a hint until the publisher rechecks it under the target
-lock, validates ownership and schema, and reads the row count. The resulting
-receipt reports `verified-existing` with zero new writes. A new token still
-requires every source check.
-
-A dependent plan requires an authorized complete topology and dependency
-closure before dispatch. Only confirmed versions from the same Run may be
-consumed by a downstream publication.
-
-### Recovering a publication set
-
-`GetRunStatus` and `GetRunSnapshot` expose confirmed PostgreSQL results in
-`publications`, one receipt per completed step in the authorized logical
-attempt. A step can commit before a sibling fails or the Run is cancelled.
-The Run keeps its own status. Each receipt retains its individual
-`publication.nodeId`, destination, predecessor, token and SQL identity.
-An ambiguous set or an event for a different scope, Run, plan, step or
-attempt cannot supply evidence for another publication.
-
-Each receipt carries both `rowsInTarget` and `rowsWritten`. A token verified
-against an existing table writes zero rows and reports the verified target
-count. Missing counts cannot be reconstructed. Deploy the producer, query
-and UI together with in-flight workers drained. The singular Run field and
-the inferred count are removed.
 
 ## Rejection presentation
 

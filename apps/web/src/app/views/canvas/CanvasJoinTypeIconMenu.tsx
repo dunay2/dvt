@@ -14,7 +14,7 @@ import { CanvasRelationalJoinIcon } from './CanvasRelationalJoinIcon';
 import { CanvasStagedAnalysisProvider } from './CanvasStagedAnalysisProvider';
 import type { CanvasJoinTypeChangeAuthority } from './CanvasJoinTypeChangeContext';
 import { projectCanvasStagedCompositionUpdate } from './canvasStagedCompositionUpdate';
-import { resolveCanvasStagedEditingDocument } from './canvasConfiguredConsumers';
+import { resolveCanvasStagedEditingDocument } from './canvasStagedOperationDocument';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { useSelectedJoin } from './useSelectedJoin';
 import { useCanvasJoinTypeControl } from './useCanvasJoinTypeControl';

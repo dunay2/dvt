@@ -11,6 +11,7 @@ import {
 } from '@dvt/contracts';
 
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
+import { publicationTargetRows } from '../../services/runs/publicationTargetRows';
 import type { RunSnapshot } from '../../ports/runs';
 import { isRecord } from '../../types/canonicalGuards';
 
@@ -46,15 +47,15 @@ export function resolveCanvasSinkRunEvidence(
   snapshot: RunSnapshot | null | undefined
 ): CanvasSinkRunEvidence | null {
   if (data.role !== 'output' || data.pluginKind !== 'dvt:sink') return null;
-  if (!snapshot) return null;
-  const evidence = snapshot.publications?.find((item) => item.publication.nodeId === nodeId);
-  if (!evidence) return null;
+  if (snapshot?.status !== 'completed') return null;
+  const evidence = snapshot.publication;
+  if (evidence?.publication.nodeId !== nodeId) return null;
   if (!matchesSinkTarget(data, evidence.target)) return null;
 
   return {
     runId: snapshot.runId,
     nodeName: data.name,
-    rowsInTarget: evidence.rowsInTarget,
+    rowsInTarget: publicationTargetRows(evidence),
     completedAt: evidence.completedAt,
     durationMs: evidence.durationMs,
     status: 'completed',

@@ -4,7 +4,7 @@
  */
 import {
   CanvasAuthoringAuthorityBindingSchema,
-  DvtPostgresPublicationsSchema,
+  readDvtPostgresPublicationEvidence,
   readRunProvenance,
 } from '@dvt/contracts';
 import { z } from 'zod';
@@ -137,28 +137,19 @@ function projectRunSnapshotIdentity({
   };
 }
 
-function confirmedOutputs(candidate: Record<string, unknown>): RunSnapshot['publications'] {
-  const outputs = DvtPostgresPublicationsSchema.safeParse(candidate.publications).data;
-  const first = outputs?.[0];
-  if (!first || first.environmentId !== candidate.environmentId) return undefined;
-  if (first.plan.planId !== candidate.planId || first.plan.planVersion !== candidate.planVersion)
-    return undefined;
-  return outputs;
-}
-
 function projectRunSnapshotEvidence(candidate: Record<string, unknown>) {
   const currentStepId = asString(candidate.currentStepId);
   const failedStepId = asString(candidate.failedStepId);
   const errorReason = asString(candidate.errorReason);
   const materialization = parseMaterializationEvidence(candidate.materialization);
-  const publications = confirmedOutputs(candidate);
+  const publication = readDvtPostgresPublicationEvidence(candidate.publication);
   const selection = modelSelectionSchema.safeParse(candidate.modelSelection);
   return {
     ...(currentStepId ? { currentStepId } : {}),
     ...(failedStepId ? { failedStepId } : {}),
     ...(errorReason ? { errorReason } : {}),
     ...(materialization ? { materialization } : {}),
-    ...(publications ? { publications } : {}),
+    ...(publication ? { publication } : {}),
     ...(selection.success ? { modelSelection: selection.data } : {}),
   };
 }

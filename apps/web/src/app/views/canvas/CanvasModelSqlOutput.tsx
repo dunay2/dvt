@@ -12,7 +12,6 @@ import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
 import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
-import { ProjectedModelPublication } from './CanvasDbtPublication';
 import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 import { CanvasModelSqlEditorAction } from './model-sql/CanvasModelSqlEditorAction';
 import { CanvasModelSqlInspectionViews } from './model-sql/CanvasModelSqlInspectionViews';
@@ -41,7 +40,6 @@ function CanvasModelSqlOutputQuery(props: DvtSubstraitTransformOutputProjectionA
           label={copy.inspectorModelSqlGenerateAction}
           onClick={request}
         />
-        <ProjectedModelPublication projection={projection} />
       </div>
       <CanvasModelSqlResult available={available} projection={projection} copy={copy} />
     </>

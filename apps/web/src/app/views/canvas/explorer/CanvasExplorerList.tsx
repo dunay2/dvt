@@ -1,49 +1,46 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
-import { ProjectFlowExplorer, useMatchingFlows, type FlowEntries } from './ProjectFlowExplorer';
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
-import { useExplorerCatalogue } from './ExplorerResources';
 import { CanvasExplorerListTemplate } from './CanvasExplorerCatalog.templates';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import { CanvasExplorerConnections } from './CanvasExplorerConnections';
 import styles from './CanvasExplorer.module.css';
 import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
-import {
-  useCanvasExplorerCatalogPresentation,
-  useCatalogueMatches,
-} from './useCanvasExplorerCatalogPresentation';
+import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
+import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
 
 export function CanvasExplorerList({
   items,
   onSelect,
   disabled,
   onDragStart,
+  onRemoveEmptyModel,
   onImport,
   connections,
   status,
   countKnown = true,
   pending = false,
   presentation,
-  directFlows,
 }: Readonly<{
   items: readonly CanvasExplorerItem[];
   /** Observe completion/failure without interpreting the caller-owned admission result. */
   onSelect: (id: string) => unknown;
   disabled?: boolean;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
+  onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;
   connections?: ReactNode;
   status?: ReactNode;
   countKnown?: boolean;
   pending?: boolean;
   presentation?: CanvasExplorerCatalogPresentation;
-  directFlows?: FlowEntries | undefined;
 }>): JSX.Element {
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const controls = presentation ?? localPresentation;
-  const { connections: panel } = useExplorerCatalogue();
-  const [failure, setFailure] = useState<'source' | 'project' | null>(null);
+  const { query } = controls;
+  const [inspectionFailed, setInspectionFailed] = useState(false);
   const inspectionAttempt = useRef(0);
   useEffect(
     () => () => {
@@ -52,26 +49,37 @@ export function CanvasExplorerList({
     []
   );
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
-  const { search, ...matchingGroups } = useCatalogueMatches(items, controls, copy);
-  const flows = useMatchingFlows(search, directFlows);
-  const alert = (
-    <p className={styles.empty} role="alert">
-      {copy.inspectionFailed}
-    </p>
+  const search = normalizeCanvasExplorerQuery(query);
+  const searchIndex = useMemo(
+    () =>
+      items.map((item) => ({
+        item,
+        text: canvasExplorerSearchText(item, copy),
+      })),
+    [items, copy]
   );
+  const matchingGroups = useMemo(() => {
+    const models: CanvasExplorerItem[] = [];
+    const sources: CanvasExplorerItem[] = [];
+    for (const { item, text } of searchIndex) {
+      if (!text.includes(search)) continue;
+      const group = item.resourceKind === 'source' ? sources : models;
+      group.push(item);
+    }
+    return { models, sources };
+  }, [search, searchIndex]);
   return (
     <CanvasExplorerListTemplate
       {...matchingGroups}
-      flows={<ProjectFlowExplorer title={copy.flows} entries={flows} />}
-      matchesFlow={!!search && !!flows?.length}
+      views={<FlowViewExplorer query={search} />}
       hasItems={items.length > 0}
+      hasSources={items.some((item) => item.resourceKind === 'source')}
       presentation={controls}
       onSelect={(id) => {
         const attempt = ++inspectionAttempt.current;
-        setFailure(null);
+        setInspectionFailed(false);
         const reportFailure = () => {
-          if (inspectionAttempt.current === attempt)
-            setFailure(panel === 'panel' ? 'source' : 'project');
+          if (inspectionAttempt.current === attempt) setInspectionFailed(true);
         };
         try {
           Promise.resolve(onSelect(id)).catch(reportFailure);
@@ -81,11 +89,13 @@ export function CanvasExplorerList({
       }}
       disabled={disabled}
       onDragStart={onDragStart}
-      sourceError={failure === 'source' ? alert : undefined}
+      onRemoveEmptyModel={onRemoveEmptyModel}
       status={
-        failure === 'project' ? (
+        inspectionFailed ? (
           <>
-            {alert}
+            <p className={styles.empty} role="alert">
+              {copy.inspectionFailed}
+            </p>
             {status}
           </>
         ) : (

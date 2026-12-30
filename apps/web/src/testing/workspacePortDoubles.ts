@@ -1,6 +1,5 @@
 /** Owned concern: provide test-only workspace capability ports backed by fixture state. */
 import { buildRelationalSourceObjectId, WORKSPACE_DIRECTORY_PAGE_SIZE } from '@dvt/contracts';
-import type { DbtProjectGitStatus } from '../app/ports/dbtProjectGit';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 import {
@@ -240,7 +239,6 @@ export interface MockWorkspaceState {
   fileTree: WorkspaceFileEntry[];
   fileContents: Record<string, FileContent>;
   fileHistory: Record<string, WorkspaceFileHistoryEntry[]>;
-  dbtProjectGit?: Readonly<Record<string, DbtProjectGitStatus>>;
 }
 
 export function createMockWorkspaceState(): MockWorkspaceState {
@@ -850,11 +848,6 @@ export function createMockWorkspaceFileHistoryQueryPort(
   state: MockWorkspaceState = createMockWorkspaceState()
 ): IWorkspaceFileHistoryQueryPort {
   return {
-    getDbtProjectGitStatus: async ({ path }) => {
-      const review = state.dbtProjectGit?.[path];
-      if (!review) throw new Error('Missing dbt Git review for ' + path);
-      return review;
-    },
     getFileHistory: async (path) => state.fileHistory[path]?.map((entry) => ({ ...entry })) ?? [],
     getFileVersionContent: async () => {
       throw new Error('File version missing from test fixture');

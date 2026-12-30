@@ -1,5 +1,4 @@
 import {
-  DvtPostgresPluginContextSchema,
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
   parseExecutionPlan,
   parseExecutionSelection,
@@ -105,13 +104,8 @@ describe('Explicit Sink Run context', () => {
     expect(result).toMatchObject({
       ok: true,
       context: {
-        publications: [
-          {
-            stepId: 'sink-orders',
-            expectedPredecessorToken: 'absent',
-            publicationToken: expect.stringMatching(/^[a-f0-9]{64}$/u),
-          },
-        ],
+        expectedPredecessorToken: 'absent',
+        publicationToken: expect.stringMatching(/^[a-f0-9]{64}$/u),
       },
     });
     expect(state.read).toHaveBeenCalledWith(input.scope);
@@ -123,11 +117,8 @@ describe('Explicit Sink Run context', () => {
       })
     );
     const again = await state.preparer.prepare({ ...input, runId: 'another-run' });
-    if (!result.ok || !again.ok) throw new Error('Both Sink attempts should be admitted');
-    const first = DvtPostgresPluginContextSchema.parse(result.context);
-    const second = DvtPostgresPluginContextSchema.parse(again.context);
-    expect(second.publications[0]!.publicationToken).not.toBe(
-      first.publications[0]!.publicationToken
+    expect(again.ok && again.context.publicationToken).not.toBe(
+      result.ok && result.context.publicationToken
     );
   });
   it.each(['missing', 'changed', 'canvas', 'unavailable', 'foreign', 'malformed'] as const)(

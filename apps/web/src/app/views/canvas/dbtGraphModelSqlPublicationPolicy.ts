@@ -3,6 +3,7 @@ import {
   GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX,
   parseGraphDbtModelDivergenceMarker,
 } from '@dvt/contracts';
+import { sha256HexUtf8 } from '@dvt/crypto';
 
 import type { ExpectedWorkspaceFileRevision } from '../../ports/workspace';
 
@@ -34,19 +35,18 @@ function contentRevision(file: CurrentWorkspaceSqlFile): ExpectedWorkspaceFileRe
   return { kind: 'content_sha256', value: file.contentSha256 };
 }
 
-export { createGraphDraftMarkedDbtModelSql } from '@dvt/contracts';
-
-function requireGraphMarker(content: string): void {
-  if (!parseGraphDbtModelDivergenceMarker(content)?.valid) {
-    throw new Error('Proposed graph-draft DBT model SQL must contain a valid divergence marker.');
-  }
+export function createGraphDraftMarkedDbtModelSql(payload: string): string {
+  return `${GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX}${sha256HexUtf8(payload)}\n${payload}`;
 }
 
 export function classifyGraphModelSqlPublication(args: {
   proposedContent: string;
   currentFile: CurrentWorkspaceSqlFile | undefined;
 }): GraphModelSqlPublicationDecision {
-  requireGraphMarker(args.proposedContent);
+  const proposed = parseGraphDbtModelDivergenceMarker(args.proposedContent);
+  if (!proposed?.valid) {
+    throw new Error('Proposed graph-draft DBT model SQL must contain a valid divergence marker.');
+  }
 
   if (!args.currentFile) {
     return {

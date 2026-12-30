@@ -1,7 +1,6 @@
 /** Evaluate canonical expression children before their parent without recursive stack growth. */
 import type {
   Expression,
-  Expression_WindowFunction,
   FunctionArgument,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
@@ -13,27 +12,7 @@ export function argumentExpressions(args: readonly FunctionArgument[]): Expressi
   );
 }
 
-/** An aggregate evaluates its own inputs before any window at this query level. */
-export type AggregateOperandScope = Readonly<{ rejectWindow: (reason: string) => never }>;
-
-function windowOperands(
-  fn: Expression_WindowFunction,
-  aggregate?: AggregateOperandScope
-): readonly Expression[] {
-  aggregate?.rejectWindow(
-    'Window functions cannot occur inside a same-level aggregate expression.'
-  );
-  return [
-    ...argumentExpressions(fn.arguments),
-    ...fn.partitions,
-    ...fn.sorts.map((sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')),
-  ];
-}
-
-function childrenOf(
-  { rexType }: Expression,
-  aggregate?: AggregateOperandScope
-): readonly Expression[] {
+function childrenOf({ rexType }: Expression): readonly Expression[] {
   switch (rexType.case) {
     case 'cast':
       return [rexType.value.input ?? invalidSchema('Cast operand is missing.')];
@@ -48,7 +27,13 @@ function childrenOf(
         rexType.value.else ?? invalidSchema('Conditional fallback is missing.'),
       ];
     case 'windowFunction':
-      return windowOperands(rexType.value, aggregate);
+      return [
+        ...argumentExpressions(rexType.value.arguments),
+        ...rexType.value.partitions,
+        ...rexType.value.sorts.map(
+          (sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')
+        ),
+      ];
     case 'nested':
       if (rexType.value.nestedType.case === 'struct') return rexType.value.nestedType.value.fields;
       return invalidSchema('Nested constructor is outside the schema profile.');
@@ -59,8 +44,7 @@ function childrenOf(
 
 export function evaluateSubstraitExpression<T>(
   root: Expression,
-  evaluate: (node: Expression, childValues: readonly T[]) => T,
-  aggregate?: AggregateOperandScope
+  evaluate: (node: Expression, childValues: readonly T[]) => T
 ): T {
   const results = new Map<Expression, T>();
   const pending: Array<{ node: Expression; children?: readonly Expression[] }> = [{ node: root }];
@@ -77,7 +61,7 @@ export function evaluateSubstraitExpression<T>(
       );
       continue;
     }
-    const operands = childrenOf(node, aggregate);
+    const operands = childrenOf(node);
     pending.push({ node, children: operands });
     for (const child of [...operands].reverse()) pending.push({ node: child });
   }

@@ -12,25 +12,27 @@ import type { PoolClient } from 'pg';
 import { PostgresAdapterClientSession } from './PostgresAdapterClientSession.js';
 import { renderPostgresDvtPublicationMarker } from './PostgresDvtPublicationMarker.js';
 import {
-  lockPublicationTarget,
-  publishedTargetConfirmed,
+  derivePostgresDvtAdvisoryKeys,
   readPostgresDvtCandidateSchema,
-  verifiedMarker,
+  readPostgresDvtTargetMetadata,
+  validatePostgresDvtTarget,
   verifyPostgresDvtSourceSchemas,
   type PostgresDvtTargetMetadata,
 } from './PostgresDvtPublicationMetadata.js';
 import {
+  ACQUIRE_PUBLICATION_LOCK_SQL,
+  CURRENT_DATABASE_SQL,
   commentTargetSql,
   countRelationSql,
   createCandidateSql,
   createTargetSql,
   deleteTargetSql,
   insertTargetSql,
+  lockTargetSql,
 } from './PostgresDvtPublicationSql.js';
 import {
   POSTGRES_DVT_PUBLICATION_ERROR_CODE,
   PostgresDvtPublicationRejectedError,
-  assertPublicationInput,
   type PostgresDvtStableTablePublishInput,
   type PostgresDvtStableTablePublishResult,
 } from './PostgresDvtPublicationTypes.js';
@@ -41,7 +43,7 @@ export class PostgresDvtStableTablePublisher {
   public async publish(
     input: PostgresDvtStableTablePublishInput
   ): Promise<PostgresDvtStableTablePublishResult> {
-    assertPublicationInput(input);
+    assertInput(input);
     try {
       return await this.session.withTransaction((client) =>
         this.publishInTransaction(client, input)
@@ -61,8 +63,7 @@ export class PostgresDvtStableTablePublisher {
     input: PostgresDvtStableTablePublishInput
   ): Promise<PostgresDvtStableTablePublishResult> {
     assertNotAborted(input.signal);
-    if (await publishedTargetConfirmed(client, input)) return verifiedResult(client, input);
-    await verifyPostgresDvtSourceSchemas(client, input);
+    await verifyPostgresDvtSourceSchemas(client, input.sourceSchemas);
     const candidate = `dvt_candidate_${input.publicationToken.slice(0, 16)}`;
     await client.query(createCandidateSql({ candidate, projectionSql: input.sql }));
     const candidateSchema = await readPostgresDvtCandidateSchema(client, candidate);
@@ -74,7 +75,30 @@ export class PostgresDvtStableTablePublisher {
     );
     assertNotAborted(input.signal);
 
-    const target = await lockPublicationTarget(client, input.target);
+    const databaseResult = await client.query<{ readonly database: string }>(CURRENT_DATABASE_SQL);
+    const database = databaseResult.rows[0]?.database;
+    if (database === undefined) throw new Error('POSTGRES_DATABASE_IDENTITY_UNAVAILABLE');
+    const [key1, key2] = derivePostgresDvtAdvisoryKeys(
+      database,
+      input.target.schema,
+      input.target.relation
+    );
+    await client.query(ACQUIRE_PUBLICATION_LOCK_SQL, [key1, key2]);
+
+    let target = await readPostgresDvtTargetMetadata(
+      client,
+      input.target.schema,
+      input.target.relation
+    );
+    if (target !== null) {
+      if (target.relationKind !== 'r') reject('unmanaged');
+      await client.query(lockTargetSql(input.target));
+      target = await readPostgresDvtTargetMetadata(
+        client,
+        input.target.schema,
+        input.target.relation
+      );
+    }
     return this.publishCandidate(
       client,
       input,
@@ -93,8 +117,19 @@ export class PostgresDvtStableTablePublisher {
     rowsWritten: number,
     target: PostgresDvtTargetMetadata | null
   ): Promise<PostgresDvtStableTablePublishResult> {
-    const currentMarker = await verifiedMarker(client, target, input);
-    if (currentMarker?.token === input.publicationToken) return verifiedResult(client, input);
+    const currentMarker = await validatePostgresDvtTarget(client, target, {
+      schema: input.target.schema,
+      relation: input.target.relation,
+      schemaDigestSha256: input.expectedSchemaDigestSha256,
+    });
+    if (currentMarker?.token === input.publicationToken) {
+      return result(
+        input,
+        await countRows(client, countRelationSql(input.target)),
+        currentMarker.token,
+        'verified-existing'
+      );
+    }
     if ((currentMarker?.token ?? null) !== input.expectedPredecessorToken) reject('stale');
 
     const outcome = target === null ? 'created' : 'replaced';
@@ -150,12 +185,14 @@ function reject(key: keyof typeof POSTGRES_DVT_PUBLICATION_ERROR_CODE): never {
   throw new PostgresDvtPublicationRejectedError(POSTGRES_DVT_PUBLICATION_ERROR_CODE[key]);
 }
 
-async function verifiedResult(
-  client: PoolClient,
-  input: PostgresDvtStableTablePublishInput
-): Promise<PostgresDvtStableTablePublishResult> {
-  const count = await countRows(client, countRelationSql(input.target));
-  return result(input, count, input.publicationToken, 'verified-existing');
+function assertInput(input: PostgresDvtStableTablePublishInput): void {
+  if (!Array.isArray(input.sourceSchemas)) throw new Error('DVT_SOURCE_SCHEMA_EVIDENCE_REQUIRED');
+  if (input.sql.trim().length === 0) throw new Error('DVT_PROJECTION_SQL_EMPTY');
+  const digests = [input.expectedSchemaDigestSha256, input.publicationToken];
+  if (input.expectedPredecessorToken !== null) digests.push(input.expectedPredecessorToken);
+  if (!digests.every((digest) => /^[0-9a-f]{64}$/u.test(digest))) {
+    throw new Error('DVT_PUBLICATION_IDENTITY_INVALID');
+  }
 }
 
 function assertNotAborted(signal: globalThis.AbortSignal | undefined): void {

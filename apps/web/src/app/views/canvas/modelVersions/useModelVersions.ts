@@ -1,12 +1,20 @@
 /** Keep Git reads, publication and review bound to the confirmed workspace revision. */
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { changedFields } from './modelVersionDiff';
-import { useNativeHistory, useNativeCommit } from './useNativeVersions';
-import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
+import { sha256HexUtf8 } from '@dvt/crypto';
+import { queryKeys } from '../../../queries/queryKeys';
+import {
+  useWorkspaceFileHistoryQuery,
+  useWorkspaceFileVersionQueries,
+  useWorkspaceQueryContext,
+} from '../../../queries/workspaceQueries';
+import { useWorkspaceFileVersionCommandPort } from '../../../services/AppServicesContext';
 import { useScopedFileOperation } from '../../code/useScopedFileOperation';
 import { canvasProjectSnapshot } from '../canvasProjectSnapshot';
 import type { CanvasAuthoringDraftRecord } from '../canvasDraftReadModel';
 import { readNativeVersion } from './modelVersion';
+import { projectPath } from './modelVersionTargets';
 
 export type ReviewTarget = Readonly<{
   path: string;
@@ -21,42 +29,56 @@ function preview(input: PreviewInput) {
   try {
     const result = readNativeVersion(input);
     const fields = changedFields(result.current, result.original);
-    return { draft: result.draft, fields, changed: fields.length > 0 };
+    return { draft: result.draft, views: result.views, fields, changed: fields.length > 0 };
   } catch {
     return null;
   }
 }
 
-function useReview({ record, path }: ReviewTarget) {
-  const history = useNativeHistory(path);
-  const { version, scope } = history;
+function useNativeHistory({ record, path }: ReviewTarget) {
+  const [selected, setSelected] = useState<string>();
+  const latest = useWorkspaceFileHistoryQuery(path).data?.[0]?.commitSha;
+  const revision = selected ?? latest;
+  const { pages, version, scope } = useWorkspaceFileVersionQueries(path, revision);
   const content = version.data?.content;
   const review = useMemo(
     () =>
       content === undefined ? undefined : preview({ scope, draft: record.draft, path, content }),
     [scope, record.draft, path, content]
   );
-  return { ...history, review };
+  return { selected, setSelected, revision, review, pages, version, scope, latest };
 }
 
 function usePublication({ record, path }: ReviewTarget, reset: () => void) {
-  const { scope } = useWorkspaceQueryContext();
-  const publish = useNativeCommit(path);
+  const { scope, layoutKey } = useWorkspaceQueryContext();
+  const cache = useQueryClient();
+  const command = useWorkspaceFileVersionCommandPort();
   const status = useScopedFileOperation<'committed' | 'same'>(scope);
   const [message, setMessage] = useState('');
   const commit = () =>
     status.perform(async () => {
-      const outcome = await publish(record.revision, message);
+      const result = await command.commitFileVersion({
+        scope,
+        path,
+        expectedContentSha256: sha256HexUtf8(record.revision),
+        ...(message.trim() ? { message: message.trim() } : {}),
+      });
+      if (result.kind !== 'committed' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(result.commitSha))
+        throw new Error('Unconfirmed commit');
+      const keys = queryKeys.workspace.forLayout(layoutKey);
+      const queryKey =
+        path === projectPath ? keys.fileHistoryRoot() : keys.fileHistory(path, ['pages']);
+      await cache.invalidateQueries({ queryKey });
       if (!status.current()) return;
       reset();
       setMessage('');
-      status.setMessage(outcome);
+      status.setMessage(result.deduplicated ? 'same' : 'committed');
     });
   return { status, message, setMessage, commit };
 }
 
 export function useModelVersions(target: ReviewTarget) {
-  const history = useReview(target);
+  const history = useNativeHistory(target);
   const publication = usePublication(target, () => history.setSelected(undefined));
   const [prepared, setPrepared] = useState<string>();
   const { record, durable, apply } = target;

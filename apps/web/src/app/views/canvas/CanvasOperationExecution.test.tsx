@@ -94,7 +94,6 @@ it.each(
         root.render(
           <Mode>
             <CanvasOperationPreviewProvider
-              selection={{ node, modelName: 'Model', ordinal: 1, select: vi.fn() }}
               ports={{
                 canvasId: 'canvas-test',
                 query,
@@ -139,10 +138,7 @@ it.each(
       render();
       expect(onOpenData).not.toHaveBeenCalled();
       expect(query.previewTransformRows).not.toHaveBeenCalled();
-      expect(dataHost.querySelector('table')).toBeNull();
-      expect(
-        dataHost.querySelector('[data-slot="canvas-selected-operation-sample"]')
-      ).not.toBeNull();
+      expect(dataHost.childElementCount).toBe(0);
       await execute();
       expect(onOpenData).toHaveBeenCalledOnce();
       expect(query.previewTransformRows).toHaveBeenCalledExactlyOnceWith({
@@ -159,10 +155,7 @@ it.each(
       render(true);
       expect(dataHost.querySelector('table')).toBe(table);
       render(true, true);
-      expect(dataHost.querySelector('table')).toBeNull();
-      expect(
-        dataHost.querySelector('[data-slot="canvas-selected-operation-sample"]')
-      ).not.toBeNull();
+      expect(dataHost.childElementCount).toBe(0);
       expect(
         container.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]')!.title
       ).toBe(unappliedReason);
@@ -181,20 +174,14 @@ it.each(
       expect(query.previewTransformRows).toHaveBeenCalledOnce();
       expect(onOpenData).toHaveBeenCalledOnce();
       render(true);
-      expect(dataHost.querySelector('table')).toBeNull();
-      expect(
-        dataHost.querySelector('[data-slot="canvas-selected-operation-sample"]')
-      ).not.toBeNull();
+      expect(dataHost.childElementCount).toBe(0);
       expect(query.previewTransformRows).toHaveBeenCalledOnce();
       await execute();
       expect(query.previewTransformRows).toHaveBeenCalledTimes(2);
       render(true, false, 'b'.repeat(64));
       render(true);
       expect(query.previewTransformRows).toHaveBeenCalledTimes(2);
-      expect(dataHost.querySelector('table')).toBeNull();
-      expect(
-        dataHost.querySelector('[data-slot="canvas-selected-operation-sample"]')
-      ).not.toBeNull();
+      expect(dataHost.childElementCount).toBe(0);
       render(true, false, digest, false);
       const preview = container.querySelector<HTMLButtonElement>(
         '[data-slot="canvas-node-execute"]'

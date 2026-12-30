@@ -400,11 +400,10 @@ function customerPublication(
   relation: string
 ): Pick<
   PostgresDvtStableTablePublishInput,
-  'target' | 'sourceSchemas' | 'sourcePublications' | 'expectedSchemaDigestSha256'
+  'target' | 'sourceSchemas' | 'expectedSchemaDigestSha256'
 > {
   return {
     sourceSchemas: [],
-    sourcePublications: [],
     target: {
       connectionRef: {
         schemaVersion: 'connection-ref.v1' as const,

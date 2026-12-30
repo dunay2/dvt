@@ -103,8 +103,7 @@ function removeMiddleInput(): void {
   )
     .should('have.length', 1)
     .focus()
-    .should('be.focused');
-  cy.press(Cypress.Keyboard.Keys.DELETE);
+    .trigger('keydown', { key: 'Delete' });
 }
 
 describe('Workbench UNION', () => {

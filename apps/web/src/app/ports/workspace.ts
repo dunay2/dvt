@@ -20,7 +20,6 @@ import {
 } from '@dvt/contracts';
 
 import type { AuditLogEntry, DbtEdge, DbtNode, DiffChange, Plugin, Role } from '../types/dbt';
-import type { DbtProjectGitStatus } from './dbtProjectGit';
 import type { WorkspaceScope } from './sessionContext';
 
 export type {
@@ -184,9 +183,6 @@ export interface IWorkspaceFileDirectoryQueryPort {
 
 /** Owns read-only, file-scoped Git history access for workspace files. */
 export interface IWorkspaceFileHistoryQueryPort {
-  getDbtProjectGitStatus: (
-    project: Readonly<{ path: string; scope: WorkspaceFileVersionScope }>
-  ) => Promise<DbtProjectGitStatus>;
   getFileHistory: (
     path: string,
     before?: string,
@@ -200,7 +196,6 @@ export interface IWorkspaceFileHistoryQueryPort {
 }
 
 export type WorkspaceFileVersionScope = Readonly<{
-  dbtProjectRoot?: string;
   tenantId: string;
   projectId: string;
   environmentId: string;
@@ -217,7 +212,6 @@ export interface IWorkspaceFileVersionCommandPort {
       path: string;
       expectedContentSha256: string;
       scope: WorkspaceFileVersionScope;
-      dbtProject?: Readonly<{ expectedHead: string | null }>;
       message?: string;
     }>
   ) => Promise<Readonly<{ kind: 'committed'; commitSha: string; deduplicated?: true }>>;

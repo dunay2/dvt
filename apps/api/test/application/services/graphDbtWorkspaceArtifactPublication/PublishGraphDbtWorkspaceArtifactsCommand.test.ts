@@ -144,8 +144,7 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
           ])
         )
       ),
-      { apply },
-      { prepare: vi.fn() }
+      { apply }
     );
 
     await expect(command.execute({ scope: SCOPE, ...request })).resolves.toMatchObject({
@@ -182,8 +181,7 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
     const command = new PublishGraphDbtWorkspaceArtifactsCommand(
       allowedAuthorityPolicy(),
       workspaceFiles(),
-      { apply },
-      { prepare: vi.fn() }
+      { apply }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toMatchObject({
@@ -223,8 +221,7 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
     const command = new PublishGraphDbtWorkspaceArtifactsCommand(
       allowedAuthorityPolicy(),
       workspaceFiles(),
-      { apply },
-      { prepare: vi.fn() }
+      { apply }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
@@ -238,31 +235,71 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
     expect(apply).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['dbt_project_files_authority', 'missing_authority', 'mixed_authority'] as const)(
-    'reports %s before any file mutation',
-    async (reason) => {
-      const apply = vi.fn<IWorkspaceFileBatchMutationPort['apply']>();
-      const command = new PublishGraphDbtWorkspaceArtifactsCommand(
-        authorityPolicy(
-          vi.fn().mockResolvedValue({
-            kind: 'refused',
-            reason,
-          })
-        ),
-        workspaceFiles(),
-        { apply },
-        { prepare: vi.fn() }
-      );
+  it('refuses file authority before any workspace mutation', async () => {
+    const apply = vi.fn<IWorkspaceFileBatchMutationPort['apply']>();
+    const command = new PublishGraphDbtWorkspaceArtifactsCommand(
+      authorityPolicy(
+        vi.fn().mockResolvedValue({
+          kind: 'refused',
+          reason: 'dbt_project_files_authority',
+        })
+      ),
+      workspaceFiles(),
+      { apply }
+    );
 
-      await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
-        schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
-        kind: 'authority_refused',
-        canvasId: REQUEST.canvasId,
-        reason,
-      });
-      expect(apply).not.toHaveBeenCalled();
-    }
-  );
+    await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
+      schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
+      kind: 'authority_refused',
+      canvasId: REQUEST.canvasId,
+      reason: 'dbt_project_files_authority',
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('returns a typed missing-authority refusal before any workspace mutation', async () => {
+    const apply = vi.fn<IWorkspaceFileBatchMutationPort['apply']>();
+    const command = new PublishGraphDbtWorkspaceArtifactsCommand(
+      authorityPolicy(
+        vi.fn().mockResolvedValue({
+          kind: 'refused',
+          reason: 'missing_authority',
+        })
+      ),
+      workspaceFiles(),
+      { apply }
+    );
+
+    await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
+      schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
+      kind: 'authority_refused',
+      canvasId: REQUEST.canvasId,
+      reason: 'missing_authority',
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('returns a typed mixed-authority refusal before any workspace mutation', async () => {
+    const apply = vi.fn<IWorkspaceFileBatchMutationPort['apply']>();
+    const command = new PublishGraphDbtWorkspaceArtifactsCommand(
+      authorityPolicy(
+        vi.fn().mockResolvedValue({
+          kind: 'refused',
+          reason: 'mixed_authority',
+        })
+      ),
+      workspaceFiles(),
+      { apply }
+    );
+
+    await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
+      schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
+      kind: 'authority_refused',
+      canvasId: REQUEST.canvasId,
+      reason: 'mixed_authority',
+    });
+    expect(apply).not.toHaveBeenCalled();
+  });
 
   it.each([
     {
@@ -299,8 +336,7 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
           currentContentSha256
         ),
       }),
-      { apply },
-      { prepare: vi.fn() }
+      { apply }
     );
 
     await expect(command.execute({ scope: SCOPE, ...request })).resolves.toEqual({

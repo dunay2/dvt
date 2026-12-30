@@ -14,11 +14,7 @@ const COPY: Record<
 > = {
   en: {
     [DVT_REJECTIONS.runWorkloadCountInvalid.messageKey]:
-      'Select one to three PostgreSQL outputs and preview again.',
-    [DVT_REJECTIONS.runTargetDuplicate.messageKey]:
-      'Two outputs publish to the same table. Choose different destinations.',
-    [DVT_REJECTIONS.runDependentTarget.messageKey]:
-      'Include all required outputs and resolve dependency cycles before previewing again.',
+      'Run requires one executable workload. Review the selection and preview again.',
     [DVT_REJECTIONS.runIntentRequired.messageKey]:
       'This plan is not configured for Run. Configure an output and preview again.',
     [DVT_REJECTIONS.runConnectionUnavailable.messageKey]:
@@ -59,11 +55,7 @@ const COPY: Record<
   },
   es: {
     [DVT_REJECTIONS.runWorkloadCountInvalid.messageKey]:
-      'Elige entre una y tres salidas de PostgreSQL y repite la vista previa.',
-    [DVT_REJECTIONS.runTargetDuplicate.messageKey]:
-      'Dos salidas publican en la misma tabla. Elige destinos distintos.',
-    [DVT_REJECTIONS.runDependentTarget.messageKey]:
-      'Incluye todas las salidas necesarias y resuelve los ciclos antes de repetir la vista previa.',
+      'La ejecución requiere una única carga ejecutable. Revisa la selección y repite la vista previa.',
     [DVT_REJECTIONS.runIntentRequired.messageKey]:
       'Este plan no está configurado para ejecutar. Configura una salida y repite la vista previa.',
     [DVT_REJECTIONS.runConnectionUnavailable.messageKey]:

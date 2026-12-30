@@ -63,18 +63,19 @@ export function createTemporalWorkerRuntimeResources(
   const objectFilePostgresProfile = createTemporalWorkerObjectFilePostgresProfile(env, options);
   const httpJsonProfile = createTemporalWorkerHttpJsonProfile(env, options);
   const pluginProfiles = [
-    dbtProfile.pluginProfile,
-    dvtPostgresProfile.pluginProfile,
-    objectFilePostgresProfile.pluginProfile,
-    httpJsonProfile.pluginProfile,
-  ].filter((profile) => profile !== undefined);
+    ...(dbtProfile.pluginProfile === undefined ? [] : [dbtProfile.pluginProfile]),
+    ...(dvtPostgresProfile.pluginProfile === undefined ? [] : [dvtPostgresProfile.pluginProfile]),
+    ...(objectFilePostgresProfile.pluginProfile === undefined
+      ? []
+      : [objectFilePostgresProfile.pluginProfile]),
+    ...(httpJsonProfile.pluginProfile === undefined ? [] : [httpJsonProfile.pluginProfile]),
+  ];
   const stepActivitiesByKind =
     pluginProfiles.length === 0 ? undefined : composeTemporalStepPluginRegistries(pluginProfiles);
 
   return {
     runMigrations,
     temporalConfig,
-    activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
     stateStore,
     planArtifactReader,
     activityDeps,
@@ -107,10 +108,16 @@ export function resolveTemporalWorkerRunExecutionContextReaderOptions(
 }
 
 function assertRunExecutionContextStoreConfig(env: Env): void {
-  const backend = env.DVT_DBT_BUNDLE_STORE_BACKEND;
-  if (backend === undefined) return;
-  const key = backend === 's3' ? 'DVT_DBT_BUNDLE_S3_BUCKET' : 'DVT_DBT_BUNDLE_FILE_ROOT';
-  if (!env[key]?.trim()) {
-    throw new Error(`${key} is required when DVT_DBT_BUNDLE_STORE_BACKEND=${backend}`);
+  if (
+    env.DVT_DBT_BUNDLE_STORE_BACKEND === 's3' &&
+    (env.DVT_DBT_BUNDLE_S3_BUCKET === undefined || env.DVT_DBT_BUNDLE_S3_BUCKET.trim().length === 0)
+  ) {
+    throw new Error('DVT_DBT_BUNDLE_S3_BUCKET is required when DVT_DBT_BUNDLE_STORE_BACKEND=s3');
+  }
+  if (
+    env.DVT_DBT_BUNDLE_STORE_BACKEND === 'file' &&
+    (env.DVT_DBT_BUNDLE_FILE_ROOT === undefined || env.DVT_DBT_BUNDLE_FILE_ROOT.trim().length === 0)
+  ) {
+    throw new Error('DVT_DBT_BUNDLE_FILE_ROOT is required when DVT_DBT_BUNDLE_STORE_BACKEND=file');
   }
 }

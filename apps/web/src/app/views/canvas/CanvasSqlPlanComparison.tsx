@@ -3,14 +3,7 @@ import type { CanvasPostgresPlanEvidence } from '@dvt/contracts';
 import { GitCompareArrows, RefreshCw } from 'lucide-react';
 import { inspectorPropertyClasses } from '../../components/inspector/inspectorVisualTokens';
 import { Button } from '../../components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '../../components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
 import { postgresInspectionVersion } from './postgresInspectionVersion';
@@ -24,8 +17,8 @@ export function CanvasSqlPlanComparison({ plans, paired, copy, language }: Props
   const history = useCanvasPlanHistory(plans);
   const title = paired ? copy.inspectorPlanCompare : copy.inspectorPlanSingle;
   return (
-    <Dialog open={history.open} onOpenChange={history.onOpenChange}>
-      <DialogTrigger asChild>
+    <Popover open={history.open} onOpenChange={history.onOpenChange}>
+      <PopoverTrigger asChild>
         <Button
           type="button"
           variant="ghost"
@@ -36,28 +29,22 @@ export function CanvasSqlPlanComparison({ plans, paired, copy, language }: Props
           <GitCompareArrows aria-hidden="true" className="size-3.5" />
           {title}
         </Button>
-      </DialogTrigger>
-      <DialogContent
+      </PopoverTrigger>
+      <PopoverContent
         data-slot="canvas-sql-plans"
-        closeLabel={copy.nodeWorkbenchCloseLabel}
-        className="h-[min(36rem,90dvh)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden border-(--border-subtle) bg-(--surface-panel) p-4 text-xs text-(--text-default) sm:max-w-[min(56rem,94vw)]"
+        aria-label={title}
+        align="end"
+        collisionPadding={12}
+        className="w-[min(42rem,calc(100vw-2rem))] max-h-[min(75vh,var(--radix-popover-content-available-height))] space-y-3 overflow-auto border-(--border-subtle) bg-(--surface-panel) text-xs text-(--text-default)"
       >
-        <DialogHeader className="pr-6">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-xs leading-5 text-(--text-muted)">
-            {copy.inspectorPlanNotice}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 space-y-3 overflow-y-auto [scrollbar-gutter:stable]">
-          <HistoryToolbar history={history} copy={copy} language={language} />
-          {history.pending && <p role="status">{copy.inspectorPlanLoading}</p>}
-          {history.failed && <p role="alert">{copy.inspectorPlanUnavailable}</p>}
-          {history.selected && (
-            <Estimate receipt={history.selected} copy={copy} language={language} />
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        <HistoryToolbar history={history} copy={copy} language={language} />
+        {history.pending && <p role="status">{copy.inspectorPlanLoading}</p>}
+        {history.failed && <p role="alert">{copy.inspectorPlanUnavailable}</p>}
+        {history.selected && (
+          <Estimate receipt={history.selected} copy={copy} language={language} />
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -70,7 +57,7 @@ function HistoryToolbar({ history, copy, language }: Labels & Readonly<{ history
         <label className="flex min-w-0 flex-wrap items-center gap-2">
           <span>{copy.inspectorPlanHistory}</span>
           <select
-            className="min-w-0 max-w-full rounded border border-(--border-subtle) bg-(--surface-panel) px-2 py-1 tabular-nums"
+            className="min-w-0 rounded border border-(--border-subtle) bg-(--surface-panel) px-2 py-1 tabular-nums"
             data-slot="canvas-plan-history"
             value={selected.requestId}
             disabled={history.pending}
@@ -110,6 +97,7 @@ function Estimate({
   const version = postgresInspectionVersion(observation.serverVersion);
   return (
     <>
+      <p className="leading-5 text-(--text-muted)">{copy.inspectorPlanNotice}</p>
       <div className={observation.readable ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
         <PlanTable
           plan={observation.original}

@@ -146,14 +146,8 @@ function registerProtectedDbtRoutes(
     registerProtectedGraphDbtWorkspaceArtifactPublicationRouteGroup,
     registerProtectedGraphDbtModelCompilationRouteGroup,
   ];
-  const options = {
-    env,
-    runtimeAuth: dependencies.runtimeAuth,
-    protectedModule,
-    projection: dependencies.canvasTransformProjection,
-  };
   for (const registerGroup of dbtRouteGroups) {
-    registerGroup(app, options);
+    registerGroup(app, { env, runtimeAuth: dependencies.runtimeAuth, protectedModule });
   }
 }
 

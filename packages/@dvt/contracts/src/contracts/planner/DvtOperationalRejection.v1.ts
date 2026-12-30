@@ -7,18 +7,10 @@
  */
 import { defineOperationalRejection } from './OperationalRejection.v1.js';
 
-const runAdmission = Object.freeze({
+export const DVT_REJECTIONS = Object.freeze({
   runWorkloadCountInvalid: defineOperationalRejection(
     'dvt_run_workload_count_invalid',
-    'DVT operational Run requires one to three PostgreSQL workloads.'
-  ),
-  runTargetDuplicate: defineOperationalRejection(
-    'dvt_run_target_duplicate',
-    'Selected outputs must publish to distinct tables.'
-  ),
-  runDependentTarget: defineOperationalRejection(
-    'dvt_run_dependent_target',
-    'Select all required publications and resolve dependency cycles before preview.'
+    'DVT operational Run requires exactly one workload.'
   ),
   runIntentRequired: defineOperationalRejection(
     'dvt_run_intent_required',
@@ -44,10 +36,6 @@ const runAdmission = Object.freeze({
     'dvt_run_schema_mismatch',
     'The DVT Run target schema differs from Preview.'
   ),
-});
-
-export const DVT_REJECTIONS = Object.freeze({
-  ...runAdmission,
   previewScopeIncomplete: defineOperationalRejection(
     'dvt_preview_scope_incomplete',
     'Authorized scope is missing projectId or environmentId.'

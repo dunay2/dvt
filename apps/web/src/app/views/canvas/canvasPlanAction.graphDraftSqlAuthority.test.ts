@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  PublishGraphDbtWorkspaceArtifactsRequestSchema,
-  GraphDbtModelCompilationResultSchema,
-} from '@dvt/contracts';
+import { GraphDbtModelCompilationResultSchema } from '@dvt/contracts';
 
 import type { IPlansPort } from '../../ports/plans';
 import type { IGraphDbtWorkspaceArtifactPublicationCommandPort } from '../../ports/graphDbtWorkspaceArtifactPublication';
@@ -57,22 +54,19 @@ function createGraphDraftPlanActionArgs(divergentSql = false): Parameters<
   execution: Extract<CanvasPlanExecution, { kind: 'planner_generic_preview' }>;
 } {
   const publish = vi.fn<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>(
-    async (input) => {
-      const request = PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(input);
-      return {
-        schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
-        kind: 'applied',
-        idempotencyKey: request.idempotencyKey,
-        requestHash: 'd'.repeat(64),
-        deduplicated: false,
-        writes: request.artifacts
-          .filter((artifact) => artifact.writeRequired)
-          .map((artifact) => ({
-            path: artifact.path,
-            contentSha256: 'e'.repeat(64),
-          })),
-      };
-    }
+    async (request) => ({
+      schemaVersion: 'graph-dbt-workspace-artifact-publication.v1',
+      kind: 'applied',
+      idempotencyKey: request.idempotencyKey,
+      requestHash: 'd'.repeat(64),
+      deduplicated: false,
+      writes: request.artifacts
+        .filter((artifact) => artifact.writeRequired)
+        .map((artifact) => ({
+          path: artifact.path,
+          contentSha256: 'e'.repeat(64),
+        })),
+    })
   );
   const persistedPlan: PlanViewModel = {
     planId: 'plan-graph-draft',
@@ -180,9 +174,7 @@ describe('Canvas graph-draft DBT publication receipts', () => {
         args.execution.graphDbtWorkspaceArtifactPublicationCommand.publish
       ).mock.calls[0]?.[0];
       expect(
-        PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(published).artifacts.map(
-          ({ path, content, language }) => ({ path, content, language })
-        )
+        published?.artifacts.map(({ path, content, language }) => ({ path, content, language }))
       ).toEqual(projected.artifacts);
       expect(JSON.parse(result.draftSignature)).toMatchObject({
         workspaceArtifacts: projected.artifacts,

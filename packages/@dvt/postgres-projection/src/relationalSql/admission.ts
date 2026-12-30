@@ -1,12 +1,7 @@
 /** Preserve physical scope and profile integrity independently of relation shape. */
 import type { ReadRel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { isDvtSubstraitLiteralRowPlanV1 } from '@dvt/contracts';
-import {
-  isExternalReadRelation,
-  type IndexedRelation,
-  type SubstraitDocument,
-  type SubstraitSchemas,
-} from '@dvt/substrait-analysis';
+import type { IndexedRelation, SubstraitDocument, SubstraitSchemas } from '@dvt/substrait-analysis';
 
 import {
   hasCurrentJoinSemanticHash,
@@ -70,7 +65,11 @@ function validatePlanProfile(document: SubstraitDocument): void {
 
 function getProfileRead(entry: IndexedRelation): ReadRel | null {
   const { relType } = entry.relation;
-  if (relType.case === 'read') return isExternalReadRelation(entry) ? relType.value : null;
+  if (relType.case === 'read') {
+    if (relType.value.readType.case === 'virtualTable')
+      unsupported('A virtual table must match the complete literal-row profile.');
+    return relType.value;
+  }
   if (entry.binding.sourceRef != null)
     unsupported('Only Read relations own physical source bindings.');
   return null;

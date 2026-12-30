@@ -1,20 +1,68 @@
-/** Transform a confirmed document selection or deletion into a guarded project write. */
+/** Owned concern: persist project-canvas selection through protected draft CAS semantics. */
+import { failedDraftStatus } from './canvasDraftSaveFailure';
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
+
 import type { CanvasProjectCanvasLifecycleCommandDto } from './canvasDraftLifecycle.types';
-import { projectRemovalDraft, type RemovalRequest } from './canvasProjectRemoval';
-import { buildDraftWithSelectedProjectCanvas } from './canvasProjectCanvasLifecycle';
 import {
-  executeProjectCanvasDraftSave,
-  confirmedProjectRecord,
-  resolveExpectedRevision,
-  type SaveGraphDraftInput,
-} from './canvasProjectDraftWrite';
+  applyCanvasDocumentSaveConflict,
+  applyCanvasDocumentSaveSuccess,
+} from './canvasCreateCanvasDocumentSaveResult';
+import { buildDraftWithSelectedProjectCanvas } from './canvasProjectCanvasLifecycle';
+
+type SaveGraphDraftInput = Parameters<
+  CanvasProjectCanvasLifecycleCommandDto['draftRepository']['saveGraphDraft']
+>[0];
+
+function resolveExpectedRevision({
+  graphDraftQuery,
+  canPersistGraphDraft,
+}: Pick<CanvasProjectCanvasLifecycleCommandDto, 'graphDraftQuery' | 'canPersistGraphDraft'>):
+  string | null {
+  if (!canPersistGraphDraft) return null;
+  if (graphDraftQuery.isPending || graphDraftQuery.isError) return null;
+
+  return graphDraftQuery.data?.record?.revision ?? null;
+}
+
+async function executeProjectCanvasDraftSave(
+  args: CanvasProjectCanvasLifecycleCommandDto,
+  input: SaveGraphDraftInput | null
+): Promise<boolean> {
+  if (input == null) {
+    return false;
+  }
+
+  args.invalidateInFlightSaveAttempt();
+  args.setDraftSaveStatus('saving');
+
+  try {
+    const result = await args.draftRepository.saveGraphDraft(input);
+    if (result.outcome === 'saved') {
+      applyCanvasDocumentSaveSuccess({
+        result,
+        draftQueryCache: args.draftQueryCache,
+        setDraftSession: args.setDraftSession,
+        setDraftSaveStatus: args.setDraftSaveStatus,
+        lastSavedSignatureRef: args.lastSavedSignatureRef,
+      });
+      args.restoreLayout(result.record.draft.nodePositions);
+      return true;
+    }
+
+    applyCanvasDocumentSaveConflict({
+      result,
+      draftQueryCache: args.draftQueryCache,
+      setDraftSession: args.setDraftSession,
+      setDraftSaveStatus: args.setDraftSaveStatus,
+    });
+  } catch (error) {
+    args.setDraftSaveStatus(failedDraftStatus(error));
+  }
+  return false;
+}
 
 export async function executeSelectCanvasDocumentCommand(
-  args: CanvasProjectCanvasLifecycleCommandDto & {
-    canvasId: string;
-    requiredModelId?: string | undefined;
-  }
+  args: CanvasProjectCanvasLifecycleCommandDto & { canvasId: string }
 ): Promise<boolean> {
   const expectedRevision = resolveExpectedRevision(args);
   const draft =
@@ -23,10 +71,9 @@ export async function executeSelectCanvasDocumentCommand(
       : buildDraftWithSelectedProjectCanvas({
           currentDraft: args.currentDraftPayload,
           canvasId: args.canvasId,
-          requiredModelId: args.requiredModelId,
         });
 
-  const revision = await executeProjectCanvasDraftSave(
+  return executeProjectCanvasDraftSave(
     args,
     draft == null
       ? null
@@ -36,38 +83,4 @@ export async function executeSelectCanvasDocumentCommand(
           draft,
         }
   );
-  return revision !== null;
-}
-
-function confirmedRemoval(
-  args: CanvasProjectCanvasLifecycleCommandDto & RemovalRequest
-): SaveGraphDraftInput | null {
-  const { confirmation } = args;
-  const record = confirmedProjectRecord(args, confirmation.revision);
-  if (!record) return null;
-  const draft = projectRemovalDraft(record, args.currentDraftPayload, args);
-  if (!draft) return null;
-  return {
-    draft,
-    expectedRevision: confirmation.revision,
-    idempotencyKey: createBrowserIdempotencyKey('canvas-draft'),
-  };
-}
-
-export async function executeDeleteCanvasDocumentCommand(
-  args: CanvasProjectCanvasLifecycleCommandDto &
-    RemovalRequest & {
-      stillCurrent: () => boolean;
-    }
-): Promise<boolean> {
-  if (!args.stillCurrent()) return false;
-  const saved = await executeProjectCanvasDraftSave(
-    args,
-    confirmedRemoval(args),
-    args.stillCurrent
-  );
-  if (saved && args.confirmation.warehouseSources) {
-    await args.draftQueryCache.refreshWorkspaceFilesAfterSourceRemoval();
-  }
-  return saved !== null;
 }

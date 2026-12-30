@@ -1,16 +1,14 @@
 /** Owned concern: adapt scoped workspace version command and query ports to HTTP. */
-import { WorkspaceRelativeProjectRootSchema } from '@dvt/contracts';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import type {
+  CommitWorkspaceFileVersionInput,
   IWorkspaceFileHistoryRepository,
   IWorkspaceFileVersionCommandPort,
-  WorkspaceVersionScope,
 } from '../../application/ports/workspaceFileHistory.js';
 import {
   InvalidWorkspacePathError,
   WorkspaceFileNotFoundError,
-  type WorkspaceStorageScope,
 } from '../../application/ports/workspaceFiles.js';
 import type { ListWorkspaceFileHistoryUseCase } from '../../application/services/listWorkspaceFileHistoryUseCase.js';
 
@@ -20,58 +18,67 @@ import { badRequestIssue } from './routeParseIssue.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
 import {
   authorizeVersion,
-  authorizeWorkspaceFilesRequest,
   type GraphAccess,
   type WorkspaceFilesAuthorizationDeps,
   type WorkspaceFilesQuery,
 } from './workspaceFilesRequestScope.js';
-import { parseVersionCommitBody } from './workspaceFileVersionCommitBody.js';
 
 type WorkspaceFileHistoryRouteDeps = WorkspaceFilesAuthorizationDeps &
   Readonly<{
     graph?: GraphAccess;
     listUseCase: ListWorkspaceFileHistoryUseCase;
-    versionQuery: Pick<
-      IWorkspaceFileHistoryRepository,
-      'getFileVersionContent' | 'getDbtProjectGitStatus'
-    >;
+    versionQuery: Pick<IWorkspaceFileHistoryRepository, 'getFileVersionContent'>;
     versionCommand: IWorkspaceFileVersionCommandPort;
     rateLimit: { readonly max: number; readonly timeWindow: number };
   }>;
 
 type HistoryPath = Readonly<{ path: string }>;
-type HistoryQuery = WorkspaceFilesQuery & Readonly<{ before?: string; dbtProjectRoot?: string }>;
+type HistoryQuery = WorkspaceFilesQuery & Readonly<{ before?: string }>;
+type VersionCommitBody = Readonly<{ expectedContentSha256?: unknown; message?: unknown }>;
+
 const INVALID_HISTORY_PATH_PARTS = new Set(['', '.', '..']);
+const MAX_COMMIT_MESSAGE_LENGTH = 200;
 
-function versionScope(scope: WorkspaceStorageScope, query: HistoryQuery): WorkspaceVersionScope {
-  if (query.dbtProjectRoot === undefined) return scope;
-  const root = WorkspaceRelativeProjectRootSchema.safeParse(query.dbtProjectRoot);
-  if (!root.success || root.data !== query.dbtProjectRoot)
-    throw new InvalidWorkspacePathError('dbtProjectRoot');
-  return { ...scope, dbtProjectRoot: root.data };
+function parseCommitMessage(value: unknown): string | undefined | null {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') return null;
+  if (value.length > MAX_COMMIT_MESSAGE_LENGTH || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) return null;
+  return value.trim() || undefined;
 }
 
-function registerDbtGitStatus(app: FastifyInstance, deps: WorkspaceFileHistoryRouteDeps): void {
-  app.get<{ Querystring: WorkspaceFilesQuery & { path?: string } }>(
-    RUNTIME_ROUTE_PATH.dbtProjectGitStatus,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const access = await authorizeWorkspaceFilesRequest(request, reply, deps);
-      if (!access) return;
-      try {
-        const file = parseHistoryPath(request.query.path);
-        reply.send(await deps.versionQuery.getDbtProjectGitStatus(access.scope, file));
-      } catch (error) {
-        respondVersionFailure(reply, error);
-      }
-    }
-  );
+function parseVersionCommitBody(
+  body: VersionCommitBody | undefined,
+  reply: FastifyReply
+): Pick<CommitWorkspaceFileVersionInput, 'expectedContentSha256' | 'message'> | null {
+  const expectedContentSha256 = body?.expectedContentSha256;
+  if (typeof expectedContentSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(expectedContentSha256)) {
+    httpErrorTranslation.respond(
+      reply,
+      httpErrorTranslation.parse.issue(
+        badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileRevision, {
+          target: 'expectedContentSha256',
+        })
+      )
+    );
+    return null;
+  }
+  const message = parseCommitMessage(body?.message);
+  if (message === null) {
+    httpErrorTranslation.respond(
+      reply,
+      httpErrorTranslation.parse.issue(
+        badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileCommitMessage, { target: 'message' })
+      )
+    );
+    return null;
+  }
+  return message === undefined ? { expectedContentSha256 } : { expectedContentSha256, message };
 }
+
 export function registerWorkspaceFileHistoryRoutes(
   app: FastifyInstance,
   deps: WorkspaceFileHistoryRouteDeps
 ): void {
-  registerDbtGitStatus(app, deps);
   const routeOptions = { config: { rateLimit: deps.rateLimit } };
   app.get<{ Params: HistoryPath; Querystring: HistoryQuery }>(
     RUNTIME_ROUTE_PATH.workspaceFileHistory,
@@ -81,19 +88,13 @@ export function registerWorkspaceFileHistoryRoutes(
       if (!authorized) return;
       try {
         const path = parseHistoryPath(request.params.path);
-        reply.send(
-          await deps.listUseCase.execute(
-            versionScope(authorized.scope, request.query),
-            path,
-            request.query.before
-          )
-        );
+        reply.send(await deps.listUseCase.execute(authorized.scope, path, request.query.before));
       } catch (error) {
         respondVersionFailure(reply, error);
       }
     }
   );
-  app.get<{ Params: HistoryPath & { revision: string }; Querystring: HistoryQuery }>(
+  app.get<{ Params: HistoryPath & { revision: string }; Querystring: WorkspaceFilesQuery }>(
     RUNTIME_ROUTE_PATH.workspaceFileVersion,
     routeOptions,
     async (request, reply) => {
@@ -103,7 +104,7 @@ export function registerWorkspaceFileHistoryRoutes(
         const path = parseHistoryPath(request.params.path);
         const { revision } = request.params;
         const content = await deps.versionQuery.getFileVersionContent(
-          versionScope(authorized.scope, request.query),
+          authorized.scope,
           path,
           revision
         );
@@ -125,13 +126,12 @@ function registerWorkspaceFileVersionCommand(
   app.post<{
     Params: HistoryPath;
     Querystring: WorkspaceFilesQuery;
-    Body: unknown;
+    Body: VersionCommitBody;
   }>(RUNTIME_ROUTE_PATH.workspaceFileHistory, routeOptions, async (request, reply) => {
     const authorized = await authorizeVersion(request, reply, deps);
     if (!authorized) return;
     const body = parseVersionCommitBody(request.body, reply);
     if (body === null) return;
-    if (body.dbtProject && !(await authorizeWorkspaceFilesRequest(request, reply, deps))) return;
     try {
       const path = parseHistoryPath(request.params.path);
       const result = await deps.versionCommand.commitFileVersion(authorized.scope, {
@@ -151,8 +151,7 @@ function registerWorkspaceFileVersionCommand(
   });
 }
 
-function parseHistoryPath(path: string | undefined): string {
-  if (typeof path !== 'string') throw new InvalidWorkspacePathError('path');
+function parseHistoryPath(path: string): string {
   if (path.split(/[\\/]/).some((part) => INVALID_HISTORY_PATH_PARTS.has(part))) {
     throw new InvalidWorkspacePathError(path);
   }

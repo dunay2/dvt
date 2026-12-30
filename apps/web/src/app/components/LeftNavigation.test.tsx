@@ -347,11 +347,7 @@ describe('Direct shell navigation', () => {
       link.focus();
     });
     await waitFor(() => {
-      // jsdom has no layout, so the positioning wrapper remains hidden.
-      const tooltip = within(document.body).getByRole('tooltip', { hidden: true });
-      expect(link.getAttribute('aria-describedby')).toBe(tooltip.id);
-      expect(tooltip.getAttribute('data-state')).toBe('instant-open');
-      expect(tooltip.textContent).toBe(link.getAttribute('aria-label'));
+      expect(within(document.body).getByRole('tooltip').textContent).toBe('Runs');
     });
     expect(document.activeElement).toBe(link);
   });

@@ -50,9 +50,4 @@ in the shared action and the release integrity workflow.
   release. If validation fails, withhold publication and correct the candidate
   through the same review route. Revert manifests and lock together if needed.
 
-- The December 28 promotion exposed missing contract provenance. A wrong ADR
-  could assign authority to the wrong layer. Check each link against its
-  accepted decision, compare the code below each header with the previous
-  revision and require the traceability gate before promotion.
-
 See the [integration evidence](../evidence/ED-20261216-release-dependencies.md).

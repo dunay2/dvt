@@ -36,7 +36,6 @@ export function CanvasSelectedUnaryEditor({
   onPendingChange?: (pending: boolean) => void;
 }>): JSX.Element | null {
   const language = useApplicationLanguageStore((state) => state.language);
-  const copy = resolveCanvasSemanticEditorCopy(language);
   const selected = useSelectedRelationTool(relationId, operation, 'edit');
   const target = useSelectedRelation(relationId);
   const [setPropertiesPending, setOutputsPending] = usePendingRelationEdits(onPendingChange);
@@ -44,16 +43,18 @@ export function CanvasSelectedUnaryEditor({
   const hasExpression =
     transformNode != null &&
     relationExpressionRefs(target.relation).some((ref) => ref.slot !== 'sort-key');
+  const presentation =
+    operation === 'window' && selected?.tool.enabled === false ? 'projection' : operation;
   const title =
     resolveCanvasViewCopy(language)[
-      resolveCanvasRelationalOperationPresentation(operation).labelKey
+      resolveCanvasRelationalOperationPresentation(presentation).labelKey
     ];
   return (
     <CanvasRelationalTreeEditorFrame
       key={relationId}
       hasExpression={hasExpression}
       readOnly={false}
-      operation={operation}
+      operation={presentation}
       relationId={relationId}
       onClose={onClose}
       output={
@@ -87,11 +88,7 @@ export function CanvasSelectedUnaryEditor({
             onPendingChange={setPropertiesPending}
           />
         ) : (
-          <p role="status" data-slot="canvas-operation-restriction">
-            {selected.tool.restriction
-              ? copy.operatorRestrictions[selected.tool.restriction]
-              : copy.inspectionOnly}
-          </p>
+          <p role="status">{resolveCanvasSemanticEditorCopy(language).inspectionOnly}</p>
         )}
       </div>
     </CanvasRelationalTreeEditorFrame>

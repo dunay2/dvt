@@ -61,9 +61,7 @@ export function CanvasSqlPresentationResult({
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasViewCopy(language);
   const presentation = result.presentation;
-  const variant = sqlVariant(presentation);
-  const displayed = original ? undefined : variant;
-  const visiblePlans = plansForSelection(displayed, plans);
+  const rewritten = presentation?.status === 'rewritten';
   return (
     <div
       data-slot="canvas-sql-presentation-result"
@@ -72,7 +70,7 @@ export function CanvasSqlPresentationResult({
         inspectorPropertyClasses.contributionFill
       )}
     >
-      {variant ? (
+      {rewritten ? (
         <label className={inspectorVisualClasses.inspectorLabel}>
           <span>{copy.inspectorTransformOutputViewLabel}</span>
           <select
@@ -89,45 +87,25 @@ export function CanvasSqlPresentationResult({
       <p role="status" className={inspectorVisualClasses.contextPanelSectionDescription}>
         {sqlPresentationMessage(presentation, copy)}
       </p>
-      {visiblePlans ? (
+      {plans ? (
         <div className="flex flex-wrap items-center justify-between gap-1">
           <CanvasSqlTrace presentation={presentation} copy={copy} />
           <CanvasSqlPlanComparison
-            plans={visiblePlans}
-            paired={presentation?.status === 'rewritten'}
+            plans={plans}
+            paired={rewritten}
             copy={copy}
             language={language}
           />
-          {visiblePlans.experiments && (
-            <CanvasPostgresExperiment actions={visiblePlans.experiments} language={language} />
+          {plans.experiments && (
+            <CanvasPostgresExperiment actions={plans.experiments} language={language} />
           )}
         </div>
       ) : (
         <CanvasSqlTrace presentation={presentation} copy={copy} />
       )}
-      {children(displayed?.sql ?? result.sql)}
+      {children(rewritten && !original ? presentation.sql : result.sql)}
     </div>
   );
-}
-
-type SqlVariant = Extract<
-  SqlPresentation['presentation'],
-  { status: 'rewritten' | 'view_projection' }
->;
-
-/** Only the original can open plan tools when its alternative is for display alone. */
-function plansForSelection(
-  displayed: SqlVariant | undefined,
-  plans: CanvasPlanActions | undefined
-): CanvasPlanActions | undefined {
-  return displayed?.status === 'view_projection' ? undefined : plans;
-}
-
-function sqlVariant(presentation: SqlPresentation['presentation']): SqlVariant | undefined {
-  if (presentation?.status === 'rewritten') return presentation;
-  if (presentation?.status === 'view_projection' && presentation.steps.length > 0)
-    return presentation;
-  return undefined;
 }
 
 function sqlPresentationMessage(
@@ -140,16 +118,10 @@ function sqlPresentationMessage(
         '{count}',
         String(presentation.steps.length)
       );
-    case 'view_projection':
-      return presentation.steps.length
-        ? copy.inspectorSqlViewFusionMessage
-        : copy.inspectorSqlViewDirectMessage;
     case 'unchanged':
       return copy.inspectorSqlUnchangedMessage;
     case 'retained':
-      return presentation.diagnostic?.code === 'view_definition_unsupported'
-        ? copy.inspectorSqlViewReferenceMessage
-        : copy.inspectorSqlRetainedMessage;
+      return copy.inspectorSqlRetainedMessage;
     default:
       return copy.inspectorSqlOriginalLabel;
   }
@@ -194,8 +166,7 @@ function sqlTraceContent(
   presentation: SqlPresentation['presentation'],
   copy: ReturnType<typeof resolveCanvasViewCopy>
 ): JSX.Element | null {
-  const variant = sqlVariant(presentation);
-  if (variant) {
+  if (presentation?.status === 'rewritten') {
     const ruleLabels = {
       'SQLREAD1.PROJECTION_FUSION': copy.inspectorSqlProjectionFusionLabel,
       'SQLREAD1.PREDICATE_PUSHDOWN': copy.inspectorSqlPredicatePushdownLabel,
@@ -204,7 +175,7 @@ function sqlTraceContent(
     };
     return (
       <ol className={inspectorVisualClasses.contextPanelSectionDescription}>
-        {variant.steps.map((step, index) => (
+        {presentation.steps.map((step, index) => (
           <li key={index}>
             {index + 1}. {ruleLabels[step.rule]} <code>{step.path}</code>
           </li>
@@ -221,7 +192,6 @@ function sqlTraceContent(
     native_validation_failed: copy.inspectorSqlNativeValidationMessage,
     missing_resolution: copy.inspectorSqlMissingResolutionMessage,
     unsupported_shape: copy.inspectorSqlUnsupportedShapeMessage,
-    view_definition_unsupported: copy.inspectorSqlViewDefinitionMessage,
     unknown_reference: copy.inspectorSqlUnknownReferenceMessage,
     ambiguous_reference: copy.inspectorSqlAmbiguousReferenceMessage,
     duplicate_binding: copy.inspectorSqlDuplicateBindingMessage,

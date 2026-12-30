@@ -9,25 +9,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { RunSnapshot } from '../../ports/runs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import {
+  classifyRunPublicationSampleFailure,
   loadRunPublicationSample,
-  runPublicationRequest,
+  runPublicationSampleIdentity,
   type RunPublicationSamplePorts,
   type RunPublicationSampleState,
 } from '../../services/runs/runPublicationSample';
 
-type SampleEntry = Readonly<{ identity: string; state: RunPublicationSampleState }>;
-
-function currentSample(
-  identity: string | undefined,
-  entry: SampleEntry | null
-): RunPublicationSampleState {
-  if (identity === undefined) return { kind: 'unavailable' };
-  return entry?.identity === identity ? entry.state : { kind: 'idle' };
-}
-
 export function useRunPublicationSample({
   snapshot,
-  nodeId,
   scope,
   connections,
   samples,
@@ -35,14 +25,14 @@ export function useRunPublicationSample({
 }: RunPublicationSamplePorts &
   Readonly<{
     snapshot: RunSnapshot;
-    nodeId: string;
     scope: WorkspaceScope;
     getScope: () => WorkspaceScope;
   }>) {
-  const source = runPublicationRequest(snapshot, scope, nodeId);
-  const identity = source?.identity;
+  const identity = runPublicationSampleIdentity(snapshot, scope);
   const request = useRef(0);
-  const [entry, setEntry] = useState<SampleEntry | null>(null);
+  const [entry, setEntry] = useState<{ identity: string; state: RunPublicationSampleState } | null>(
+    null
+  );
   useEffect(() => {
     setEntry(null);
     return () => {
@@ -51,20 +41,34 @@ export function useRunPublicationSample({
   }, [identity]);
 
   async function load(): Promise<void> {
-    if (!source) return;
-    const { identity: requestIdentity } = source;
+    if (identity === null || snapshot.publication == null) return;
     const requestId = ++request.current;
     const isCurrent = () =>
       requestId === request.current &&
-      requestIdentity === runPublicationRequest(snapshot, getScope(), nodeId)?.identity;
+      identity === runPublicationSampleIdentity(snapshot, getScope());
     if (!isCurrent()) return;
-    setEntry({ identity: requestIdentity, state: { kind: 'loading' } });
-    const state = await loadRunPublicationSample(
-      source.evidence,
-      { connections, samples },
-      isCurrent
-    );
-    if (state !== null && isCurrent()) setEntry({ identity: requestIdentity, state });
+    setEntry({ identity, state: { kind: 'loading' } });
+    try {
+      const sample = await loadRunPublicationSample(
+        snapshot.publication,
+        { connections, samples },
+        isCurrent
+      );
+      if (sample !== null && isCurrent()) setEntry({ identity, state: { kind: 'ready', sample } });
+    } catch (error) {
+      if (isCurrent())
+        setEntry({
+          identity,
+          state: { kind: 'error', reason: classifyRunPublicationSampleFailure(error) },
+        });
+    }
   }
-  return { state: currentSample(identity, entry), load };
+
+  const state: RunPublicationSampleState =
+    identity === null
+      ? { kind: 'unavailable' }
+      : entry?.identity === identity
+        ? entry.state
+        : { kind: 'idle' };
+  return { state, load };
 }

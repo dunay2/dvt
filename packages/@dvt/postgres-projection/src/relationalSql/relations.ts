@@ -9,8 +9,8 @@ import type { IndexedRelation, SchemaField } from '@dvt/substrait-analysis';
 
 import { pgColumnRef, pgRangeVar, type PostgresAstNode } from '../postgresAst.js';
 
+import { aggregateSql } from './aggregates.js';
 import { expressionSql, predicateSql } from './expressions.js';
-import { groupingSql } from './grouping.js';
 import { joinSql } from './joins.js';
 import { literalRowColumns } from './literalRow.js';
 import { sortDirection } from './ordering.js';
@@ -83,7 +83,17 @@ const handlers = {
     const result = setSql(set, inputs);
     return { columns: inputColumns(result, 's'), from: [inputRange(result, 's')] };
   },
-  aggregate: (aggregate, { inputs, scope }) => groupingSql(aggregate, scope, inputs[0]!),
+  aggregate: (aggregate, { inputs, scope }) => {
+    const groups = aggregate.groupingExpressions.map(
+      (expression) => expressionSql(expression, scope).ast
+    );
+    const measures = aggregate.measures.map((measure) => aggregateSql(measure, scope));
+    return {
+      columns: [...groups, ...measures],
+      from: [inputRange(inputs[0]!, 'i0')],
+      clauses: groups.length === 0 ? {} : { groupClause: groups },
+    };
+  },
   sort: (sort, { inputs, scope }) => {
     if (sort.sorts.length === 0) return unsupported('Sort must declare its ordering.');
     return {
@@ -115,7 +125,13 @@ const handlers = {
   },
 } satisfies Handlers;
 
-export function standardRelationCommon(variant: Rel['relType']): RelCommon | undefined {
+function readRelationLowering(variant: Rel['relType']): {
+  common: RelCommon | undefined;
+  message: Variant['value'];
+  handler: (message: Variant['value'], context: Context) => RelationBody;
+} {
+  if (variant.case === undefined || !Object.hasOwn(handlers, variant.case))
+    return unsupported('Relation has no PostgreSQL lowering.');
   const message = variant.value;
   if (typeof message !== 'object' || !('common' in message))
     return unsupported('Relation common is absent.');
@@ -126,18 +142,6 @@ export function standardRelationCommon(variant: Rel['relType']): RelCommon | und
     ('advancedExtension' in message && message.advancedExtension != null)
   )
     return unsupported('Relation extensions are outside the admitted profile.');
-  return common;
-}
-
-function readRelationLowering(variant: Rel['relType']): {
-  common: RelCommon | undefined;
-  message: Variant['value'];
-  handler: (message: Variant['value'], context: Context) => RelationBody;
-} {
-  if (variant.case === undefined || !Object.hasOwn(handlers, variant.case))
-    return unsupported('Relation has no PostgreSQL lowering.');
-  const message = variant.value;
-  const common = standardRelationCommon(variant);
   const handler = handlers[variant.case as keyof typeof handlers] as (
     message: Variant['value'],
     context: Context
@@ -146,7 +150,7 @@ function readRelationLowering(variant: Rel['relType']): {
 }
 
 /** A direct project may rename fields, but an ordinal change needs a real SELECT. */
-export function forwardsAllFields(rel: Rel, width: number): boolean {
+function forwardsAllFields(rel: Rel, width: number): boolean {
   const variant = rel.relType;
   if (variant.case !== 'project' || variant.value.expressions.length !== 0) return false;
   const common = variant.value.common;

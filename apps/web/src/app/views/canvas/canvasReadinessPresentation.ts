@@ -1,5 +1,4 @@
 /** Owned concern: present typed Canvas readiness and Run failures without changing admission. */
-import { DVT_POSTGRES_MAX_PUBLICATIONS, DVT_REJECTIONS } from '@dvt/contracts';
 import { resolveDvtOperationalRejectionCopy } from '../../services/api/dvtOperationalRejectionCopy';
 import {
   getApplicationLanguage,
@@ -64,22 +63,6 @@ export function resolvePlanRunBlockerMessage(
   }[blocker];
 }
 
-function protectedPreviewMessage(
-  failure: Extract<CanvasExecutableGraphFailure, { cause: 'protected_path_required' }>,
-  copy: CanvasViewCopy
-): string {
-  if (failure.review?.missing?.length) {
-    const rejection = DVT_REJECTIONS.runDependentTarget;
-    return (
-      resolveDvtOperationalRejectionCopy(rejection.cause, getApplicationLanguage()) ??
-      rejection.reason
-    );
-  }
-  return (failure.outputCandidates?.length ?? 0) > 1
-    ? outputSelectionHint(copy)
-    : copy.previewProvenanceTransformPathRequiredMessage;
-}
-
 export function resolveCanvasExecutionGraphFailureMessage(
   failure: CanvasExecutableGraphFailure,
   copy: CanvasViewCopy
@@ -94,7 +77,9 @@ export function resolveCanvasExecutionGraphFailureMessage(
     case 'graph_authority_unavailable':
       return copy.planGraphAuthorityRefusedMessage;
     case 'protected_path_required':
-      return protectedPreviewMessage(failure, copy);
+      return (failure.outputCandidates?.length ?? 0) > 1
+        ? copy.previewChooseOutputMessage
+        : copy.previewProvenanceTransformPathRequiredMessage;
     case 'dbt_projection_failed':
       return failure.diagnostic;
   }
@@ -218,12 +203,6 @@ function presentPreviewReadinessDiagnostic(
   };
 }
 
-export function outputSelectionHint(copy: CanvasViewCopy): string {
-  return formatCanvasCopyTemplate(copy.previewChooseOutputMessage, {
-    limit: String(DVT_POSTGRES_MAX_PUBLICATIONS),
-  });
-}
-
 export function describePlanScope(
   { selected, confirmed }: NonNullable<PlanRunReadinessReadModel['outputReview']>,
   copy: CanvasViewCopy
@@ -237,8 +216,7 @@ export function describePlanScope(
   }
   return {
     sourceLabel: copy.previewReviewSources,
-    inputs:
-      [...new Set(selected.flatMap((item) => item.sources))].join(', ') || copy.previewNoSources,
-    targets: selected.map((item) => item.target ?? copy.previewPendingTarget).join(', '),
+    inputs: selected.sources.join(', ') || copy.previewNoSources,
+    targets: selected.target ?? copy.previewPendingTarget,
   };
 }

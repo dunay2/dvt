@@ -5,10 +5,14 @@ import { resolvePlanRunReadinessBlockerMessage } from './canvasReadinessPresenta
 import type { CanvasViewCopy } from './copy';
 
 export function resolveDrawerReadinessBlockers(
-  readiness: PlanRunReadinessReadModel
+  readiness: PlanRunReadinessReadModel,
+  canPlan: boolean
 ): readonly PlanRunReadinessBlocker[] {
   if (readiness.status === 'ready') return [];
-  const { blockers } = readiness;
+  const { diagnostic, blockers } = readiness;
+  if (canPlan && (diagnostic?.outputCandidates?.length ?? 0) > 1) {
+    return blockers.filter((blocker) => blocker !== diagnostic?.blocker);
+  }
   return blockers.length > 0 ? blockers : ['plan_integrity'];
 }
 
@@ -56,21 +60,15 @@ function resolveReadinessProblemAction({
   recover,
   preview,
   copy,
-  noOutputs,
 }: Readonly<{
   blocker: PlanRunReadinessBlocker;
-  noOutputs: boolean;
   recover?: () => void;
   preview?: () => void;
   copy: CanvasViewCopy;
 }>): OperationalDrawerProblem['action'] {
   if (blocker !== 'plan_integrity') return null;
   if (recover != null)
-    return {
-      label: noOutputs ? copy.previewReviewInputs : copy.canvasPreviewReviewOutputs,
-      onAction: recover,
-      returnToWorkspace: true,
-    };
+    return { label: copy.canvasPreviewReviewOutputs, onAction: recover, returnToWorkspace: true };
   return preview == null ? null : { label: copy.operationalDrawerPreviewAction, onAction: preview };
 }
 
@@ -99,12 +97,6 @@ export function resolveReadinessProblem({
           : 'warning',
     message: resolvePlanRunReadinessBlockerMessage(planRunReadiness, blocker, copy),
     detail: labelBlocker(blocker),
-    action: resolveReadinessProblemAction({
-      blocker,
-      recover,
-      preview,
-      copy,
-      noOutputs: planRunReadiness.diagnostic?.outputCandidates?.length === 0,
-    }),
+    action: resolveReadinessProblemAction({ blocker, recover, preview, copy }),
   };
 }

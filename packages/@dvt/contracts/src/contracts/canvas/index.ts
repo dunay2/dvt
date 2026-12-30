@@ -5,8 +5,6 @@
  * @consequence Consumers receive one Canvas contract vocabulary without unrelated package leakage.
  * @version 1.0.0
  */
-export * from './FlowLayout.v1.js';
-export * from './FlowDocument.v1.js';
 export * from './TransformDataSample.v1.js';
 export * from './PostgresPlanComparison.v1.js';
 export * from './CanvasPostgresPlanEvidence.v1.js';
