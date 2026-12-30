@@ -93,7 +93,7 @@ export class ProjectCanvasSqlPresentation {
     input: PresentationInput,
     { observed, steps, readable }: PreparedSql
   ): Promise<TransformSqlPresentation> {
-    const comparison = planComparison(input, observed, readable);
+    const comparison = input.comparePlans && readable ? { ...observed, sql: readable } : undefined;
     const validation = await this.deps.validator.execute({
       ...(comparison ? { comparison } : {}),
       scope: input.scope,
@@ -126,14 +126,6 @@ export class ProjectCanvasSqlPresentation {
     const evidence = await this.deps.reader.read({ ...binding, relations });
     return evidence === null ? { code: 'metadata_unavailable' } : { evidence, ...binding };
   }
-}
-
-function planComparison(
-  input: PresentationInput,
-  binding: PreparedSql['observed'],
-  readable: string | undefined
-) {
-  return input.comparePlans && readable ? { ...binding, sql: readable } : undefined;
 }
 
 function rewrite(

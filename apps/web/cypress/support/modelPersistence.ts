@@ -1,4 +1,19 @@
 import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from './apiAcknowledgement';
+import { buildDraftReadUrl } from './liveProtectedRequest';
+import { resolveLiveWorkspaceSession } from './liveProtectedRuntime';
+
+// Reads carry a scope query. Only writes use the unqualified draft URL.
+export function assertDraftWrites(
+  expected: number,
+  timeout = API_ACKNOWLEDGEMENT_TIMEOUT_MS
+): void {
+  const url = new URL(buildDraftReadUrl(resolveLiveWorkspaceSession()));
+  url.search = '';
+  cy.window({ timeout }).should(({ performance }) => {
+    const writes = performance.getEntriesByName(url.href, 'resource');
+    expect(writes, 'Completed draft writes in this document').to.have.length(expected);
+  });
+}
 
 /** Wait until the active Model toolbar confirms there is no outstanding draft write. */
 export function assertModelDraftIsDurable(): void {

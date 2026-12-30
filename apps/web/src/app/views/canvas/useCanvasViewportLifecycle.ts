@@ -18,7 +18,7 @@ import {
 } from 'react';
 
 import { ComparisonExplorer, DocumentVisible } from '../../components/shell/workbenchContext';
-import { MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
+import { hasCardArea, MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
 type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
@@ -86,12 +86,6 @@ function canvasMovementHandlers(
     onViewportChange?.(next);
   };
   return { onMoveStart, onMoveEnd, onControl };
-}
-
-function hasCardArea(node: Node): boolean {
-  return (
-    (node.measured?.width ?? node.width ?? 0) > 0 && (node.measured?.height ?? node.height ?? 0) > 0
-  );
 }
 
 function useRestoreVisibleCards({

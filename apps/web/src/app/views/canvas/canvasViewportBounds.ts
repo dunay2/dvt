@@ -1,6 +1,12 @@
 /** Test the entire interactive card, including the port radius and action rail. */
 import type { Node, Viewport } from '@xyflow/react';
 
+export function hasCardArea(node: Node): boolean {
+  return (
+    (node.measured?.width ?? node.width ?? 0) > 0 && (node.measured?.height ?? node.height ?? 0) > 0
+  );
+}
+
 export function outsideFrame(
   node: Node,
   viewport: Viewport,

@@ -164,12 +164,12 @@ describe('retained dbt project in a Run snapshot', () => {
   }
 
   const git = { repo: 'analytics', path: 'models/orders.sql' };
-  it('accepts a legacy SQL or graph reference independently of its sibling', () => {
-    expect(evidence({ sqlArtifact: git }).provenance?.authoring).toEqual({ sqlArtifact: git });
-    expect(evidence({ graphArtifact: git, sqlArtifact: null }).provenance?.authoring).toEqual({
-      graphArtifact: git,
-    });
-  });
+  it.each([{ sqlArtifact: git }, { graphArtifact: git, sqlArtifact: null }])(
+    'requires explicit current provenance for %o',
+    (source) => {
+      expect(evidence(source).provenance?.authoring).toBeUndefined();
+    }
+  );
   it.each([
     { kind: 'unknown', sqlArtifact: git },
     { sqlArtifact: git, dbtProjectContentSetSha256: provenance.contentSetSha256 },

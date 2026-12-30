@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Source drops create independent, discardable relation occurrences. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
 import { dropWorkbenchSource } from './CanvasRelationalTreeWorkbench.gestures.test-support';

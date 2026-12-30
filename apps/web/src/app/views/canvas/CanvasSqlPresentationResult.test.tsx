@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Server-derived variants share one local selector, with actual rules and explicit retention. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';

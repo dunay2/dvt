@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Prove explicit SQL actions, late-response fencing and existing Model command handoff. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { getByRole, queryByRole, waitFor } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { MODEL_SQL_MAX_LENGTH, ModelSqlContextResponseSchema } from '@dvt/contracts';

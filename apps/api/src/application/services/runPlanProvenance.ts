@@ -3,7 +3,6 @@ import {
   isSha256HexString,
   parseExecutionPlan,
   PLAN_PREVIEW_PROVENANCE_KIND,
-  RunGitArtifactRefSchema,
   StoredPlanPreviewProvenanceSchema,
   type ExecutionPlan,
   type PlanOwnership,
@@ -21,29 +20,11 @@ type RunSource = Readonly<{
   modelSelection?: RunModelSelection | undefined;
 }>;
 
-/** Pre-discriminator Git records may carry just one reference. Never reinterpret typed records. */
-function isLegacyGitSource(
-  value: unknown
-): value is { graphArtifact?: unknown; sqlArtifact?: unknown } {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  return Object.keys(value).every((key) => key === 'graphArtifact' || key === 'sqlArtifact');
-}
-
-function legacyGitSource(value: unknown): RunSource {
-  if (!isLegacyGitSource(value)) return {};
-  const graphArtifact = RunGitArtifactRefSchema.safeParse(value.graphArtifact).data;
-  const sqlArtifact = RunGitArtifactRefSchema.safeParse(value.sqlArtifact).data;
-  if (!graphArtifact && !sqlArtifact) return {};
-  return {
-    authoring: { ...(graphArtifact && { graphArtifact }), ...(sqlArtifact && { sqlArtifact }) },
-  };
-}
-
 export function projectRunPlanSource(plan: ExecutionPlan, scope: PlanOwnership): RunSource {
   if (!sameScope(scope, plan.metadata.ownership)) return {};
   const source = plan.observability?.extra?.['planPreviewProvenance'];
   const parsed = StoredPlanPreviewProvenanceSchema.safeParse(source);
-  if (!parsed.success) return legacyGitSource(source);
+  if (!parsed.success) return {};
   const value = parsed.data;
   switch (value.kind) {
     case PLAN_PREVIEW_PROVENANCE_KIND.dbtProjectFiles:

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Producer occurrences retain publication and query identity through Apply and reopen. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { waitFor } from '@testing-library/dom';
 import {
