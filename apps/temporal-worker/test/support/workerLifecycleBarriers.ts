@@ -88,7 +88,6 @@ export async function expectReadiness(
 export function createMonitor(): TemporalWorkerMonitor {
   return new TemporalWorkerMonitor({
     serviceName: 'dvt-temporal-worker',
-    activitySlots: createEnv().DVT_TEMPORAL_ACTIVITY_SLOTS,
     logger: { info() {}, error() {} },
     enabledCapabilities: [],
   });

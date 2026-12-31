@@ -16,20 +16,18 @@ import {
 describe('Explicit Sink activity and publication', () => {
   it('publishes only the Sink and binds its evidence to the exact workload', async () => {
     const workload = buildDvtSinkWorkload();
-    const publish = vi.fn(async ({ publicationToken }: { publicationToken: string }) => ({
+    const publish = vi.fn(async () => ({
       targetSchema: 'analytics',
       targetRelation: 'explicit_sink',
       rowsWritten: 3,
       rowsInTarget: 3,
-      publicationToken,
+      publicationToken: SHA.publication,
       predecessorToken: SHA.predecessor,
       publicationOutcome: 'created' as const,
     }));
     const close = vi.fn(async () => undefined);
     const activity = new DvtPostgresStepActivity({
-      runExecutionContextReader: {
-        resolve: vi.fn(async () => buildRunExecutionContext([workload])),
-      },
+      runExecutionContextReader: { resolve: vi.fn(async () => buildRunExecutionContext()) },
       runner: new DvtPostgresPluginRunner({
         credentialResolver: { resolveCredential: vi.fn(async () => 'postgresql://runtime') },
         sqlArtifactReader: { read: vi.fn(async () => new TextEncoder().encode('select 1')) },

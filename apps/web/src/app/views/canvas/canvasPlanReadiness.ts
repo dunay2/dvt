@@ -14,12 +14,11 @@ export type CanvasExecutableGraphFailure =
     }>
   | Readonly<{
       cause: 'protected_path_required';
-      review?: CanvasOutputReview;
       outputCandidates?: readonly CanvasPreviewOutputCandidate[];
     }>
   | Readonly<{ cause: 'dbt_projection_failed'; diagnostic: string }>;
 
-export type CanvasPreviewOutputCandidate = CanvasOutputReview['outputs'][number];
+export type CanvasPreviewOutputCandidate = Readonly<{ id: string; name: string }>;
 
 export type PlanRunReadinessReadModel = Readonly<{
   rail: 'ObservePlanRunReadiness';

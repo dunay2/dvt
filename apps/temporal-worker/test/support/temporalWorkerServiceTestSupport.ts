@@ -97,7 +97,6 @@ export async function waitForRunCompleted(args: {
   tenantId: string;
   runId: string;
   timeoutMs?: number;
-  terminal?: 'RunCompleted' | 'RunFailed' | 'RunCancelled';
 }): Promise<Awaited<ReturnType<PostgresStateStoreAdapter['listEvents']>>> {
   const stateStore = new PostgresStateStoreAdapter({
     connectionString: args.connectionString,
@@ -109,7 +108,7 @@ export async function waitForRunCompleted(args: {
     const startedAt = Date.now();
     while (Date.now() - startedAt <= (args.timeoutMs ?? 60_000)) {
       const events = await stateStore.listEvents(args.tenantId, args.runId);
-      if (events.some((event) => event.eventType === (args.terminal ?? 'RunCompleted'))) {
+      if (events.some((event) => event.eventType === 'RunCompleted')) {
         return events;
       }
       await new Promise((resolve) => setTimeout(resolve, 250));

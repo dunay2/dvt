@@ -1,6 +1,5 @@
 /** Map a validated plan or preview into the workbench read model. */
 import {
-  KNOWN_STEP_KINDS,
   PREVIEW_PROFILE,
   type ExecutionPlan as ContractExecutionPlan,
   type parsePlanPreviewPersistResponse,
@@ -29,11 +28,9 @@ function mapStepPolicies(
     timeout:
       asNumber(policies.timeoutSec) ?? asNumber(policies.timeout) ?? asNumber(config.timeout),
     concurrency:
-      step.kind === KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD
-        ? asNumber(asRecord(config.concurrency)?.maxInFlight)
-        : (asNumber(policies.maxConcurrency) ??
-          asNumber(policies.concurrency) ??
-          asNumber(config.concurrency)),
+      asNumber(policies.maxConcurrency) ??
+      asNumber(policies.concurrency) ??
+      asNumber(config.concurrency),
     warehouse: asString(policies.warehouse) ?? asString(config.warehouse),
   };
 }
@@ -46,7 +43,6 @@ function mapStep(step: PlanStep, profile: string | undefined): PlanStepViewModel
     type: step.kind,
     name: asString(config.name) ?? step.kind,
     nodes,
-    ...(step.dependsOn.length ? { dependsOn: [...step.dependsOn] } : {}),
     policies: mapStepPolicies(step, config),
   };
 }

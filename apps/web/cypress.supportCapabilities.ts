@@ -208,7 +208,6 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasInspectorNavigation.ts': {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
   },
-  'apps/web/cypress/support/workbenchExplorer.ts': ['controlled', 'available'],
   'apps/web/cypress/support/projectFlowRemoval.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectDefinitionRemoval.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectFlowVersion.ts': MODEL_SESSION_CONSUMER,
@@ -321,7 +320,6 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/liveCanvasDraftAuthoring.ts': ['available', 'unavailable'],
   'apps/web/cypress/support/liveProjectAuthoring.ts': ['available'],
   'apps/web/cypress/support/postgresPublicationFlow.ts': ['available'],
-  'apps/web/cypress/support/dependentPublicationDraft.ts': ['available'],
   'apps/web/cypress/support/typedPostgresJoin.ts': ['available'],
   'apps/web/cypress/support/liveModelSql.ts': ['available'],
   'apps/web/cypress/support/postgresPublicationInputs.ts': ['available'],

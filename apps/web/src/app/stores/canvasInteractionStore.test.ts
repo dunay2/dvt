@@ -18,17 +18,14 @@ const canonicalTarget = (nodeId: string): CanvasInspectorTarget => ({
 describe('useCanvasInteractionStore', () => {
   it('hydrates independent Source appearance and resets one placement to defaults', async () => {
     const { setSourceCardAppearance } = useCanvasInteractionStore.getState();
-    setSourceCardAppearance(
-      { layoutKey: 'canvas-a', placementId: 'one' },
-      { rows: true, color: '#7799AA' }
-    );
-    setSourceCardAppearance({ layoutKey: 'canvas-a', placementId: 'two' }, { size: true });
+    setSourceCardAppearance('canvas-a', 'one', { rows: true, color: '#7799AA' });
+    setSourceCardAppearance('canvas-a', 'two', { size: true });
     await useCanvasInteractionStore.persist.rehydrate();
     const appearance = (): Record<string, SourceCardAppearance> | undefined =>
       useCanvasInteractionStore.getState().canvasLayouts['canvas-a']?.sourceCardAppearanceByNode;
     expect(appearance()?.one).toMatchObject({ rows: true, size: false, color: '#7799aa' });
     expect(appearance()?.two).toMatchObject({ rows: false, size: true, color: null });
-    setSourceCardAppearance({ layoutKey: 'canvas-a', placementId: 'one' }, null);
+    setSourceCardAppearance('canvas-a', 'one', null);
     expect(appearance()?.one).toBeUndefined();
     expect(appearance()?.two?.size).toBe(true);
   });
@@ -39,16 +36,16 @@ describe('useCanvasInteractionStore', () => {
     const { setCanvasCardMetricsVisible } = useCanvasInteractionStore.getState();
     const read = (key: string): readonly string[] | undefined =>
       useCanvasInteractionStore.getState().canvasLayouts[key]?.visibleMetricNodeIds;
-    setCanvasCardMetricsVisible({ layoutKey: 'canvas-a', placementId: 'one' }, true);
-    setCanvasCardMetricsVisible({ layoutKey: 'canvas-a', placementId: 'two' }, true);
-    setCanvasCardMetricsVisible({ layoutKey: 'canvas-b', placementId: 'one' }, true);
-    setCanvasCardMetricsVisible({ layoutKey: 'canvas-a', placementId: 'one' }, false);
+    setCanvasCardMetricsVisible('canvas-a', 'one', true);
+    setCanvasCardMetricsVisible('canvas-a', 'two', true);
+    setCanvasCardMetricsVisible('canvas-b', 'one', true);
+    setCanvasCardMetricsVisible('canvas-a', 'one', false);
     await useCanvasInteractionStore.persist.rehydrate();
     expect(read('canvas-a')).toEqual(['two']);
     expect(read('canvas-b')).toEqual(['one']);
     const before = useCanvasInteractionStore.getState();
-    setCanvasCardMetricsVisible({ layoutKey: 'unseen', placementId: 'one' }, false);
-    setCanvasCardMetricsVisible({ layoutKey: 'canvas-b', placementId: 'one' }, true);
+    setCanvasCardMetricsVisible('unseen', 'one', false);
+    setCanvasCardMetricsVisible('canvas-b', 'one', true);
     expect(useCanvasInteractionStore.getState()).toBe(before);
   });
 
@@ -80,28 +77,11 @@ describe('useCanvasInteractionStore', () => {
     commands.setCanvasViewport(WORKSPACE_KEY, { x: 20, y: 40, zoom: 0.8 });
     commands.setCanvasNodePositions(WORKSPACE_KEY, { first: { x: 130, y: 190 } });
     commands.toggleFrozenCanvasNode(WORKSPACE_KEY, 'first');
-    commands.setCanvasCardMetricsVisible(
-      { layoutKey: 'adapter-a', placementId: 'first', filePlacementLayoutKey: WORKSPACE_KEY },
-      true
-    );
-    commands.setCanvasCardMetricsVisible(
-      { layoutKey: 'adapter-b', placementId: 'first', filePlacementLayoutKey: WORKSPACE_KEY },
-      true
-    );
-    commands.setCanvasCardMetricsVisible(
-      { layoutKey: 'adapter-a', placementId: 'second', filePlacementLayoutKey: WORKSPACE_KEY },
-      true
-    );
-    commands.setCanvasCardMetricsVisible(
-      { layoutKey: 'other-canvas', placementId: 'first', filePlacementLayoutKey: 'another-layout' },
-      true
-    );
-    commands.setCanvasInspectorListOrder({
-      workspaceKey: WORKSPACE_KEY,
-      nodeId: 'model.orders',
-      listId: 'columns',
-      orderedIds: ['amount'],
-    });
+    commands.setCanvasCardMetricsVisible('adapter-a', 'first', true, WORKSPACE_KEY);
+    commands.setCanvasCardMetricsVisible('adapter-b', 'first', true, WORKSPACE_KEY);
+    commands.setCanvasCardMetricsVisible('adapter-a', 'second', true, WORKSPACE_KEY);
+    commands.setCanvasCardMetricsVisible('other-canvas', 'first', true, 'another-layout');
+    commands.setCanvasInspectorListOrder(WORKSPACE_KEY, 'model.orders', 'columns', ['amount']);
     await useCanvasInteractionStore.persist.rehydrate();
     let layout = useCanvasInteractionStore.getState().canvasLayouts[WORKSPACE_KEY]!;
     expect(layout.resourceInstances).toEqual([
@@ -109,7 +89,7 @@ describe('useCanvasInteractionStore', () => {
       { id: 'second', resourceId: 'model.orders' },
     ]);
     expect(layout.nodePositions).toEqual({ first: { x: 130, y: 190 }, second: { x: 220, y: 280 } });
-    commands.removeCanvasResourceInstance({ workspaceKey: WORKSPACE_KEY, instanceId: 'first' });
+    commands.removeCanvasResourceInstance(WORKSPACE_KEY, 'first');
     layout = useCanvasInteractionStore.getState().canvasLayouts[WORKSPACE_KEY]!;
     expect(layout.resourceInstances).toEqual([{ id: 'second', resourceId: 'model.orders' }]);
     expect(layout.nodePositions).toEqual({ second: { x: 220, y: 280 } });
@@ -121,10 +101,7 @@ describe('useCanvasInteractionStore', () => {
     expect(layout.viewport).toEqual({ x: 20, y: 40, zoom: 0.8 });
     expect(layout.inspectorListOrdersByNode).toEqual({ 'model.orders': { columns: ['amount'] } });
     const before = useCanvasInteractionStore.getState();
-    commands.removeCanvasResourceInstance({
-      workspaceKey: WORKSPACE_KEY,
-      instanceId: 'model.orders',
-    });
+    commands.removeCanvasResourceInstance(WORKSPACE_KEY, 'model.orders');
     expect(useCanvasInteractionStore.getState()).toBe(before);
     expect(useCanvasInteractionStore.getState().canvasLayouts['other-scope']).toBeUndefined();
   });
@@ -163,22 +140,6 @@ describe('useCanvasInteractionStore', () => {
       nodePositions: initialPositions,
     });
     expect(localStorage.getItem(CANVAS_INTERACTION_STORAGE_KEY)).toBe(firstPersistedValue);
-  });
-
-  it('updates the reviewed limit even when the roots stay the same', () => {
-    const store = useCanvasInteractionStore.getState();
-    const nodeIds = ['gc', 'tf', 'all'];
-    store.setSelectedNodes(nodeIds);
-    const sequential = useCanvasInteractionStore.getState().executionSelectionIntent;
-    store.setSelectedNodes(nodeIds, 2);
-    const bounded = useCanvasInteractionStore.getState().executionSelectionIntent;
-    expect(bounded).not.toBe(sequential);
-    expect(bounded).toMatchObject({ nodeIds, maxParallel: 2 });
-    store.setSelectedNodes(['gc']);
-    expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual({
-      mode: 'explicit',
-      nodeIds: ['gc'],
-    });
   });
 
   it('does not publish a new execution selection snapshot when node identities are unchanged', () => {
@@ -315,23 +276,23 @@ describe('useCanvasInteractionStore', () => {
   });
 
   it('persists Source Inspector list order without changing graph layout facts', () => {
-    const state = useCanvasInteractionStore.getState();
-    state.setCanvasNodePositions(WORKSPACE_KEY, {
+    useCanvasInteractionStore.getState().setCanvasNodePositions(WORKSPACE_KEY, {
       source_node: { x: 40, y: 140 },
     });
 
-    state.setCanvasInspectorListOrder({
-      workspaceKey: WORKSPACE_KEY,
-      nodeId: 'source_node',
-      listId: 'columns',
-      orderedIds: ['amount', 'order_id', 'customer'],
-    });
-    state.setCanvasInspectorListOrder({
-      workspaceKey: WORKSPACE_KEY,
-      nodeId: 'source_node',
-      listId: 'outputs',
-      orderedIds: ['output:edge-model-2', 'output:edge-model-1'],
-    });
+    useCanvasInteractionStore
+      .getState()
+      .setCanvasInspectorListOrder(WORKSPACE_KEY, 'source_node', 'columns', [
+        'amount',
+        'order_id',
+        'customer',
+      ]);
+    useCanvasInteractionStore
+      .getState()
+      .setCanvasInspectorListOrder(WORKSPACE_KEY, 'source_node', 'outputs', [
+        'output:edge-model-2',
+        'output:edge-model-1',
+      ]);
 
     expect(useCanvasInteractionStore.getState().canvasLayouts[WORKSPACE_KEY]).toEqual({
       viewport: null,
@@ -350,20 +311,16 @@ describe('useCanvasInteractionStore', () => {
 
   it('does not rewrite Inspector order storage when identities are unchanged', () => {
     const state = useCanvasInteractionStore.getState();
-    state.setCanvasInspectorListOrder({
-      workspaceKey: WORKSPACE_KEY,
-      nodeId: 'source_node',
-      listId: 'columns',
-      orderedIds: ['order_id', 'customer'],
-    });
+    state.setCanvasInspectorListOrder(WORKSPACE_KEY, 'source_node', 'columns', [
+      'order_id',
+      'customer',
+    ]);
     const firstPersistedValue = localStorage.getItem(CANVAS_INTERACTION_STORAGE_KEY);
 
-    state.setCanvasInspectorListOrder({
-      workspaceKey: WORKSPACE_KEY,
-      nodeId: 'source_node',
-      listId: 'columns',
-      orderedIds: ['order_id', 'customer'],
-    });
+    state.setCanvasInspectorListOrder(WORKSPACE_KEY, 'source_node', 'columns', [
+      'order_id',
+      'customer',
+    ]);
 
     expect(localStorage.getItem(CANVAS_INTERACTION_STORAGE_KEY)).toBe(firstPersistedValue);
   });

@@ -22,7 +22,7 @@ export type CanvasModelBrowserPresentation = Readonly<{
   onSelect: CanvasInspectorCommand;
   onManageConnections?: () => void;
   cataloguePresentation: CanvasExplorerCatalogPresentation;
-  explorerItems?: readonly CanvasExplorerItem[];
+  models?: readonly CanvasExplorerItem[];
   fileModels?: CanvasDbtModelPublication;
 }>;
 export const CanvasModelBrowser = createContext<CanvasModelBrowserPresentation | null>(null);
@@ -33,7 +33,7 @@ export function useCanvasModelBrowserPresentation(): CanvasModelBrowserPresentat
 export function CanvasModelBrowserProvider({
   navigation,
   selectedId,
-  explorerItems,
+  modelCatalogue,
   active,
   projectRoot,
   onManageConnections,
@@ -41,10 +41,10 @@ export function CanvasModelBrowserProvider({
 }: Readonly<{
   navigation: Omit<
     ReturnType<typeof useCanvasModelBrowser>,
-    'firstModelDraftVisible' | 'explorerItems'
+    'firstModelDraftVisible' | 'modelCatalogue'
   >;
   selectedId?: string;
-  explorerItems?: readonly CanvasExplorerItem[];
+  modelCatalogue?: readonly CanvasExplorerItem[];
   active: boolean;
   projectRoot?: string;
   onManageConnections?: () => void;
@@ -64,7 +64,7 @@ export function CanvasModelBrowserProvider({
       mode,
       onSelect,
       cataloguePresentation,
-      explorerItems: explorerItems?.map((item) => ({ ...item, selected: item.id === selectedId })),
+      models: modelCatalogue?.map((item) => ({ ...item, selected: item.id === selectedId })),
       onManageConnections,
       fileModels: { projection, refresh, observeOutput },
     }),
@@ -73,7 +73,7 @@ export function CanvasModelBrowserProvider({
       mode,
       onSelect,
       cataloguePresentation,
-      explorerItems,
+      modelCatalogue,
       selectedId,
       onManageConnections,
       projection,

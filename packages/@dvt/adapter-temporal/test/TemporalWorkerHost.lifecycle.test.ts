@@ -152,7 +152,6 @@ function makeWorkerHost(options: WorkerHostFixtureOptions = {}): TemporalWorkerH
     ...(options.identity === undefined ? {} : { TEMPORAL_IDENTITY: options.identity }),
   });
   const config: TemporalWorkerHostConfig = {
-    activitySlots: 3,
     temporalConfig,
     activityDeps: mkActivityDeps(),
     activityHeartbeat: () => undefined,
@@ -206,9 +205,7 @@ describe('TemporalWorkerHost lifecycle', () => {
     expect(mockWorkerCreate).toHaveBeenCalledTimes(1);
     expect(mockWorkerRun).toHaveBeenCalledTimes(1);
 
-    expect(getLastCreateArgs()).not.toHaveProperty('maxConcurrentWorkflowTaskExecutions');
     expect(getLastCreateArgs()).toMatchObject({
-      maxConcurrentActivityTaskExecutions: 3,
       namespace: 'ns-a',
       taskQueue: 'q-main',
       identity: 'worker-a',

@@ -103,6 +103,7 @@ function buildDefaultCanvasHarnessStore(currentPlan: PlanViewModel): CanvasHarne
       canManagePlugins: false,
       canManageRBAC: false,
     },
+    showBottomDrawer: vi.fn(),
     showInspectorPanel: vi.fn(),
     hideInspectorPanel: vi.fn(),
     toggleInspectorPanel: vi.fn(),

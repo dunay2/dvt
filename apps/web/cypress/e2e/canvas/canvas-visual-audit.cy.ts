@@ -63,26 +63,6 @@ describe('Flow command context', () => {
     cy.get('[role="dialog"]').should('not.exist');
     cy.then(() => expect(getE2eApiCalls(/\/preview|\/runs$/, 'POST')).to.have.length(0));
   });
-  it('reviews two outputs together without requesting a plan', () => {
-    cy.viewport(1440, 900);
-    visitTwoOutputs();
-    cy.get(candidates).find('[aria-haspopup="dialog"]').click();
-    cy.get('[role="dialog"]').within(() => {
-      cy.contains('label', 'Customer orders').click();
-      cy.contains('label', 'Other orders').click();
-      cy.get('[data-slot="flow-publication-limit"]').select('2');
-      cy.contains('button', 'View plan').click();
-    });
-    cy.get('[data-slot="canvas-plan-scope"]')
-      .should('be.visible')
-      .and('contain.text', 'Customer orders')
-      .and('contain.text', 'Other orders')
-      .and('contain.text', 'Concurrent publications')
-      .and('contain.text', '2');
-    cy.get('[data-slot="shell-preview-command"]').should('be.enabled');
-    cy.get('[data-slot="shell-run-command"]').should('be.disabled');
-    cy.then(() => expect(getE2eApiCalls(/\/preview|\/runs$/, 'POST')).to.have.length(0));
-  });
   it('resolves an ambiguous output from Problems and requires review when inspection departs from that target', () => {
     cy.viewport(1440, 900);
     visitTwoOutputs();
@@ -94,12 +74,11 @@ describe('Flow command context', () => {
     cy.get('#shell-operational-problems').click();
     cy.contains('button', 'Review Flow outputs').click();
     cy.get('[role="dialog"]').within(() => {
-      cy.contains('label', 'Customer orders').should('be.visible');
-      cy.contains('label', 'Other orders').click();
-      cy.contains('button', 'View plan').click();
+      cy.contains('button', 'Customer orders').should('be.visible');
+      cy.contains('button', 'Other orders').click();
     });
     cy.get('[role="dialog"]').should('not.exist');
-    cy.get(candidates).find('[aria-haspopup="dialog"]').should('contain.text', 'Other orders');
+    cy.get(candidates).find('select').should('have.value', 'other-model');
     cy.get(preview).should('be.enabled');
     cy.get('[data-slot="shell-plan-destination"]')
       .should('be.visible')
@@ -108,7 +87,7 @@ describe('Flow command context', () => {
       '[data-slot="canvas-explorer-panel"]:visible [data-element-id="join-transform"]'
     ).click();
     cy.get(choose).should('contain.text', 'Other orders');
-    cy.get(candidates).find('[aria-haspopup="dialog"]').should('contain.text', 'Other orders');
+    cy.get(candidates).find('select').should('have.value', 'other-model');
     cy.get(preview).should('not.exist');
     cy.get(run).should('not.exist');
     cy.get(choose).click();

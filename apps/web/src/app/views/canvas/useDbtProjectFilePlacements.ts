@@ -43,8 +43,7 @@ export function useDbtProjectFilePlacements({
   );
   const removeInstance = useCallback(
     (id: string) => {
-      if (projection.definitionIdByInstanceId.has(id))
-        remove({ workspaceKey: layoutKey, instanceId: id });
+      if (projection.definitionIdByInstanceId.has(id)) remove(layoutKey, id);
     },
     [layoutKey, projection.definitionIdByInstanceId, remove]
   );

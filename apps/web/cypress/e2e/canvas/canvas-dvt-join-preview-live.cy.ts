@@ -14,7 +14,7 @@ import {
   DvtOperationalRunWorkloadV1Schema,
   DvtSubstraitSemanticDocumentV1Schema,
   SourceDataSampleResponseSchema,
-  DvtPostgresPublicationsSchema,
+  DvtPostgresPublicationEvidenceSchema,
   KNOWN_STEP_KINDS,
   type TransformSqlProjectionResponse,
   type DvtPostgresPublicationEvidence,
@@ -135,9 +135,9 @@ function verifyReopenedPublication(first: Publication, sampleCount: () => number
   cy.intercept('GET', `**/runs/${first.runId}?*`).as('reopenedPublicationA');
   cy.visit(`/runs/${first.runId}`);
   cy.wait('@reopenedPublicationA').then(({ response }) => {
-    expect(DvtPostgresPublicationsSchema.parse(response?.body.publications)).to.deep.equal([
-      first.evidence,
-    ]);
+    expect(DvtPostgresPublicationEvidenceSchema.parse(response?.body.publication)).to.deep.equal(
+      first.evidence
+    );
   });
   cy.reload();
   cy.wait('@reopenedPublicationA').its('response.statusCode').should('equal', 200);

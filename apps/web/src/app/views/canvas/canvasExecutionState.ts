@@ -5,7 +5,6 @@ import type { CanvasRunAdmission } from './canvasRuntimePolicy';
 import { observePlanRunReadiness, type PlanRunReadinessEvaluation } from './canvasPlanReadiness';
 import type { CanvasExecutionGraphEvaluation } from './canvasExecutionGraph';
 import { isDbtProjectFilePreviewProvenanceCurrent } from './dbtProjectFileExecutionStrategy';
-import { matchesFlowPlan } from './canvasRunSelection';
 import { projectCanvasPreviewOutcome } from './canvasPreviewOutcomeProjection';
 
 export type CanvasExecutionState = Readonly<{
@@ -24,11 +23,7 @@ export function deriveCanvasExecutionState(
   }>
 ): CanvasExecutionState {
   const { graph, currentPlan, lastPlannedDraftSignature } = args;
-  const previewProvenanceMismatch = mismatchedPreview(
-    graph,
-    currentPlan,
-    lastPlannedDraftSignature
-  );
+  const previewProvenanceMismatch = mismatchedDbtPreview(graph, currentPlan);
   const isPreviewOutcomeStale =
     lastPlannedDraftSignature != null && lastPlannedDraftSignature !== graph.draftSignature;
   const isCurrentPlanStale =
@@ -65,24 +60,12 @@ function currentGraphFailure({ failure }: CanvasExecutionGraphEvaluation, stale:
   return stale ? null : failure;
 }
 
-function mismatchedPreview(
+function mismatchedDbtPreview(
   graph: CanvasExecutionGraphEvaluation,
-  currentPlan: PlanViewModel | null,
-  signature: string | null
-): boolean {
-  if (!currentPlan) return false;
-  if (graph.outputReview) {
-    return (
-      signature === null ||
-      !matchesFlowPlan(
-        currentPlan,
-        graph.outputReview.canvasId,
-        graph.selectedNodeIds,
-        graph.outputReview.maxParallel
-      )
-    );
-  }
+  currentPlan: PlanViewModel | null
+) {
   return (
+    currentPlan != null &&
     graph.executionStrategy?.kind === 'dbt_project_file_preview' &&
     graph.canPlanGraph &&
     !isDbtProjectFilePreviewProvenanceCurrent(

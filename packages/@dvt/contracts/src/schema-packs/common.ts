@@ -5,10 +5,6 @@
 import { z } from 'zod';
 
 import {
-  DVT_POSTGRES_MAX_PUBLICATIONS,
-  dvtPostgresTargetKey,
-} from '../contracts/engine/DvtPostgresRunBindings.v1.js';
-import {
   RunExecutionContextRefSchema,
   RunExecutionContextSchema,
 } from '../contracts/engine/RunExecutionContext.v1.js';
@@ -225,7 +221,7 @@ export const DvtPostgresPublicationEvidenceSchema = z
       })
       .strict(),
     rowsWritten: z.number().int().nonnegative(),
-    rowsInTarget: z.number().int().nonnegative(),
+    rowsInTarget: z.number().int().nonnegative().optional(),
     providerQueryId: NonBlankStringSchema.optional(),
     startedAt: IsoUtcStringSchema,
     completedAt: IsoUtcStringSchema,
@@ -234,47 +230,22 @@ export const DvtPostgresPublicationEvidenceSchema = z
   .strict()
   .refine(
     ({ rowsInTarget, rowsWritten, publication }) =>
+      rowsInTarget === undefined ||
       rowsWritten === (publication.outcome === 'verified-existing' ? 0 : rowsInTarget),
     { message: 'Publication row counts contradict the target operation.' }
   );
 
-type ConfirmedPublication = z.infer<typeof DvtPostgresPublicationEvidenceSchema>;
-function receiptScope(receipt: ConfirmedPublication): string {
-  const { plan, environmentId, target } = receipt;
-  return JSON.stringify([
-    plan.planId,
-    plan.planVersion,
-    plan.sha256,
-    environmentId,
-    target.connectionRef.connectionId,
-  ]);
+/** Decode older verification receipts for reads without changing persisted event bytes. */
+export function readDvtPostgresPublicationEvidence(
+  value: unknown
+): z.infer<typeof DvtPostgresPublicationEvidenceSchema> | undefined {
+  const parsed = DvtPostgresPublicationEvidenceSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const receipt = parsed.data;
+  if (receipt.publication.outcome !== 'verified-existing' || receipt.rowsInTarget !== undefined)
+    return receipt;
+  return { ...receipt, rowsWritten: 0, rowsInTarget: receipt.rowsWritten };
 }
-
-function uniqueValues(
-  receipts: readonly ConfirmedPublication[],
-  key: (item: ConfirmedPublication) => string
-): boolean {
-  return new Set(receipts.map(key)).size === receipts.length;
-}
-
-/** One physical commit for each confirmed step of this scoped plan. */
-export const DvtPostgresPublicationsSchema = z
-  .array(DvtPostgresPublicationEvidenceSchema)
-  .min(1)
-  .max(DVT_POSTGRES_MAX_PUBLICATIONS)
-  .refine((receipts) => new Set(receipts.map(receiptScope)).size === 1, 'Mixed publication scope.')
-  .refine(
-    (receipts) => uniqueValues(receipts, (receipt) => receipt.publication.nodeId),
-    'Duplicate step.'
-  )
-  .refine(
-    (receipts) => uniqueValues(receipts, (receipt) => receipt.publication.token),
-    'Duplicate publication token.'
-  )
-  .refine(
-    (receipts) => uniqueValues(receipts, (receipt) => dvtPostgresTargetKey(receipt.target)),
-    'Duplicate publication target.'
-  );
 
 export const StepResultEvidenceSchema = z.union([
   MaterializationEvidenceSchema,

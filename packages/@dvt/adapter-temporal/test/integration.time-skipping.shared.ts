@@ -106,14 +106,13 @@ export function createTenantTemporalConfig(
 }
 
 export function createTenantWorkerHost(
-  args: Omit<TemporalWorkerHostConfig, 'temporalConfig' | 'activitySlots'> & {
+  args: Omit<TemporalWorkerHostConfig, 'temporalConfig'> & {
     temporalConfig: TemporalAdapterConfig;
     tenantId: string;
   }
 ): TemporalWorkerHost {
   return new TemporalWorkerHost({
     ...args,
-    activitySlots: 100,
     temporalConfig: createTenantTemporalConfig(args.temporalConfig, args.tenantId),
   });
 }

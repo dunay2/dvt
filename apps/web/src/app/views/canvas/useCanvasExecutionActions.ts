@@ -61,7 +61,6 @@ export function useCanvasExecutionActions({
   canonicalEdges,
   selectionIntent,
   workspaceNodeIds,
-  publicationRequirements,
   flushDraftForExecution,
   canPlan,
   runAdmission,
@@ -70,6 +69,7 @@ export function useCanvasExecutionActions({
   shellFeedback,
   currentPlan,
   setCurrentPlan,
+  showBottomDrawer,
   onRunStarted,
 }: UseCanvasExecutionActionsParams): UseCanvasExecutionActionsResult {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
@@ -93,7 +93,6 @@ export function useCanvasExecutionActions({
         canonicalEdges,
         selectionIntent,
         workspaceNodeIds,
-        publicationRequirements,
         executionScope: {
           tenantId: scope.tenantId,
           projectId: scope.projectId,
@@ -107,7 +106,6 @@ export function useCanvasExecutionActions({
       canonicalEdges,
       selectionIntent,
       workspaceNodeIds,
-      publicationRequirements,
       scope.tenantId,
       scope.projectId,
       scope.environmentId,
@@ -154,6 +152,7 @@ export function useCanvasExecutionActions({
     onRunStarted,
     runsService,
     sessionContext: executionSessionContext,
+    showBottomDrawer,
     setPlanModalOpen,
     shellFeedback,
     scopeKey: JSON.stringify([graphDraftCanvasId, scope, currentPlan?.planRef]),

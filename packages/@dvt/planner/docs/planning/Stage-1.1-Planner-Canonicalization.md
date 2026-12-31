@@ -587,7 +587,7 @@ type ConcurrencyPolicy =
 The shared contract surface also now includes:
 
 - `PlannerPolicyClassSet` as the aggregate vocabulary holder
-- `AdapterPolicyMappingTable` for the published enforcement decisions
+- `AdapterPolicyMapper` as the required runtime mapping interface
 - `UnsupportedPlannerPolicyError` as the typed local failure until the full
   executability result contract is canonized
 - `PlannerInputEnvelopeV2.policies` as the public planner-boundary adoption
@@ -618,9 +618,10 @@ If a runtime cannot honor a canonical policy class, it must reject through the
 executability gate with a structured unsupported-policy result. Silent
 reinterpretation is out of contract.
 
-The Temporal table in `@dvt/contracts` describes plan-wide admission.
-`RunPlanWorkflow` enforces the resolved limit per Run. Each worker deployment
-sets its own activity capacity at startup.
+This slice now makes that requirement concrete through
+`AdapterPolicyMapper<TRetry, TTimeout, TConcurrency>` in `@dvt/contracts`, and
+`@dvt/adapter-temporal` now contains a `TemporalPolicyMapper` as the reference
+implementation.
 
 The remaining follow-on is no longer "invent the vocabulary" or "wire it into
 the public planner boundary". Those steps are now complete. The remaining work
