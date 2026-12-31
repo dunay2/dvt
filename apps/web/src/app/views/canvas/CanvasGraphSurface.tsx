@@ -69,8 +69,7 @@ export function CanvasGraphSurface({
       edgesReconnectable={canEditEdges}
       elementsSelectable={canSelectNodes}
       disableKeyboardA11y={!canSelectNodes}
-      fitView={props.defaultViewport == null}
-      fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
+      fitView={false}
       minZoom={MIN_CANVAS_ZOOM}
       maxZoom={MAX_CANVAS_ZOOM}
       className={`${styles.flow} ${interactionStyles.surface}`}
