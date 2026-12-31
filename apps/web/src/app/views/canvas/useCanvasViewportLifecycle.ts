@@ -16,7 +16,6 @@ import { WorkbenchDocumentVisibility } from '../../components/workbench/Workbenc
 import {
   CANVAS_FIT_VIEW_OPTIONS,
   type CameraFrame,
-  captureCameraFrame,
   frameChanged,
   cameraForFrame,
   cardResized,
@@ -25,13 +24,10 @@ import {
   sameCamera,
   type CanvasReveal,
 } from './canvasViewportBounds';
-import {
-  useCanvasPlacementReveal,
-  type CanvasCameraMovement as Movement,
-  type CanvasCameraSurface,
-} from './canvasPlacementIntent';
 import { measureCanvasFrame } from './measureCanvasFrame';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
+
+type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
 
 export { CANVAS_FIT_VIEW_OPTIONS };
 
@@ -39,22 +35,26 @@ function cardsMeasured(nodes: readonly Node[]): boolean {
   return nodes.length > 0 && nodes.every(({ measured }) => measured?.width && measured.height);
 }
 
-type DocumentFrame = CanvasCameraSurface &
-  Readonly<{
-    nodes: readonly Node[];
-    inspection?: Readonly<{ id: string; request: number }>;
-  }>;
+type DocumentFrame = Readonly<{
+  canvasId: string | undefined;
+  viewport: CanvasViewportPosition | null;
+  nodes: readonly Node[];
+  viewportRef: RefObject<HTMLDivElement>;
+  inspection?: Readonly<{ id: string; request: number }>;
+  onViewportChange?: (position: CanvasViewportPosition) => void;
+}>;
+
+type Movement = 'automatic' | 'control' | 'manual';
 
 /** Fit a document only once all visible cards have dimensions. Never follow an edit or manual pan. */
-export function useCanvasDocumentFraming(surface: DocumentFrame) {
-  const {
-    canvasId,
-    viewport,
-    nodes: placements,
-    inspection,
-    viewportRef,
-    onViewportChange,
-  } = surface;
+export function useCanvasDocumentFraming({
+  canvasId,
+  viewport,
+  nodes: placements,
+  inspection,
+  viewportRef,
+  onViewportChange,
+}: DocumentFrame) {
   const { fitView } = useReactFlow();
   const nodes = useMemo(() => placements.filter((node) => !node.hidden), [placements]);
   const frame = useRef({ canvasId, fitted: false });
@@ -73,7 +73,6 @@ export function useCanvasDocumentFraming(surface: DocumentFrame) {
     if (cardsMeasured(nodes)) fitInitial();
   }, [fitInitial, nodes]);
   useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes, inspection });
-  useCanvasPlacementReveal(surface, frame, nodes, movement);
   return { ...canvasMovementHandlers(movement, onViewportChange), fitInitial };
 }
 
@@ -178,12 +177,13 @@ function useRestoreVisibleCards({
       if (!hasArea(element)) return;
       const previous = lastFrame.current;
       const current = getViewport();
-      const frame = captureCameraFrame(
-        previous,
-        { width: element.clientWidth, height: element.clientHeight, grouped, inspection: target },
-        saved,
-        current
-      );
+      const frame: CameraFrame = {
+        width: element.clientWidth,
+        height: element.clientHeight,
+        grouped,
+        inspection: target,
+        anchor: saved ?? previous?.anchor ?? current,
+      };
       lastFrame.current = frame;
       if (!frameChanged(previous, frame)) return;
       const next = cameraForFrame(
@@ -250,3 +250,5 @@ export function useCanvasViewportLifecycle({
     applyCanvasViewportStyle(viewportRef.current, canvasStyle);
   }, [canvasStyle, viewportRef]);
 }
+
+export type { CanvasViewportPosition };

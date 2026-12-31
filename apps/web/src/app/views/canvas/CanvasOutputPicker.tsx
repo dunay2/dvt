@@ -1,45 +1,22 @@
-/** Stage a selection locally. Only an explicit review changes the execution intent. */
-import { FlowOutputPickerContext } from './useFlowOutputReview';
-import { ChevronDown } from 'lucide-react';
-import styles from './CanvasViewportSurfaceView.module.css';
-import { useContext, useState } from 'react';
-import { DVT_POSTGRES_MAX_PUBLICATIONS } from '@dvt/contracts';
+/** Offer the admitted outputs of this Flow through the same command as the plan bar. */
+import { useContext } from 'react';
 import { Button } from '../../components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '../../components/ui/dialog';
-import { outputSelectionHint } from './canvasReadinessPresentation';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../components/ui/dialog';
+import { FlowOutputPickerContext } from './useFlowOutputReview';
 import type { CanvasPreviewOutputCandidate } from './canvasPlanReadiness';
 import type { CanvasViewCopy } from './canvasCopy.types';
 
-type Props = Readonly<{
+export function CanvasOutputPicker({
+  outputs,
+  choose,
+  copy,
+}: Readonly<{
   outputs: readonly CanvasPreviewOutputCandidate[];
-  selected: readonly string[];
-  maxParallel: number;
-  apply: (ids: string[], maxParallel: number) => void;
-  close: () => void;
+  choose: (id: string) => void;
   copy: CanvasViewCopy;
-}>;
-
-function toggleOutput(ids: readonly string[], id: string): readonly string[] {
-  if (ids.includes(id)) return ids.filter((current) => current !== id);
-  if (ids.length >= DVT_POSTGRES_MAX_PUBLICATIONS) return ids;
-  return [...ids, id];
-}
-
-function OutputDialog({ outputs, selected, maxParallel, apply, close, copy }: Props) {
-  const [pending, setPending] = useState(selected);
-  const [limit, setLimit] = useState(maxParallel);
-  const toggle = (id: string) => {
-    const next = toggleOutput(pending, id);
-    setPending(next);
-    if (limit > next.length) setLimit(1);
-  };
-  const atLimit = pending.length >= DVT_POSTGRES_MAX_PUBLICATIONS;
+}>) {
+  const close = useContext(FlowOutputPickerContext);
+  if (!close || outputs.length < 2) return null;
   return (
     <Dialog
       open
@@ -49,109 +26,24 @@ function OutputDialog({ outputs, selected, maxParallel, apply, close, copy }: Pr
     >
       <DialogContent data-slot="flow-output-picker">
         <DialogTitle>{copy.previewChooseOutputAction}</DialogTitle>
-        <DialogDescription>{outputSelectionHint(copy)}</DialogDescription>
-        <div className="flex max-h-[50dvh] flex-col gap-1 overflow-auto">
-          {outputs.map(({ id, name }) => {
-            const checked = pending.includes(id);
-            return (
-              <label
-                key={id}
-                className="flex min-w-0 items-center gap-2 rounded-sm p-2 hover:bg-(--surface-selected) has-disabled:opacity-60"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={!checked && atLimit}
-                  onChange={() => toggle(id)}
-                />
-                <span className="break-all">{name}</span>
-              </label>
-            );
-          })}
-        </div>
-        {pending.length > 1 && (
-          <label className="flex items-center justify-between gap-2">
-            {copy.previewPublicationLimit}
-            <select
-              data-slot="flow-publication-limit"
-              className="rounded border bg-(--surface-panel) px-2 py-1"
-              value={limit}
-              onChange={(event) => setLimit(Number(event.currentTarget.value))}
+        <DialogDescription>{copy.previewChooseOutputMessage}</DialogDescription>
+        <div className="flex max-h-[50dvh] flex-col gap-2 overflow-auto">
+          {outputs.map(({ id, name }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="outline"
+              className="min-w-0 justify-start"
+              onClick={() => {
+                close();
+                choose(id);
+              }}
             >
-              <option value={1}>{copy.previewOneAtATime}</option>
-              {pending.slice(1).map((id, index) => (
-                <option key={id} value={index + 2}>
-                  {index + 2}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={close}>
-            {copy.inspectorCancelLabel}
-          </Button>
-          <Button
-            type="button"
-            disabled={!pending.length}
-            onClick={() => apply([...pending], limit)}
-          >
-            {copy.previewReviewPlan}
-          </Button>
-        </DialogFooter>
+              <span className="truncate">{name}</span>
+            </Button>
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function CanvasOutputPicker({
-  outputs,
-  selected,
-  maxParallel,
-  choose,
-  copy,
-}: Readonly<{
-  outputs: Props['outputs'];
-  selected?: readonly CanvasPreviewOutputCandidate[];
-  maxParallel: number;
-  choose: Props['apply'];
-  copy: CanvasViewCopy;
-}>) {
-  const [open, setOpen] = useState(false);
-  const closeRequest = useContext(FlowOutputPickerContext);
-  const close = () => {
-    setOpen(false);
-    closeRequest?.();
-  };
-  const ids = selected?.map((item) => item.id) ?? [];
-  const label = selected?.map((item) => item.name).join(', ') || copy.previewChooseOutputAction;
-  return (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        aria-haspopup="dialog"
-        title={label}
-        onClick={() => setOpen(true)}
-      >
-        <span className={styles.outputName}>{label}</span>
-        <ChevronDown size={14} aria-hidden="true" />
-      </Button>
-      {(open || closeRequest !== null) && (
-        <OutputDialog
-          key={JSON.stringify([outputs, ids, maxParallel])}
-          outputs={outputs}
-          selected={ids}
-          maxParallel={maxParallel}
-          close={close}
-          apply={(next, limit) => {
-            close();
-            choose(next, limit);
-          }}
-          copy={copy}
-        />
-      )}
-    </>
   );
 }

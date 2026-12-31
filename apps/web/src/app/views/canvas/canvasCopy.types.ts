@@ -256,8 +256,6 @@ export type CanvasViewCopy = {
   readonly planGraphDbtCompilationFailedMessage: string;
   readonly previewOutputLabel: string;
   readonly previewReviewPlan: string;
-  readonly previewPublicationLimit: string;
-  readonly previewOneAtATime: string;
   readonly previewHidePlan: string;
   readonly previewScopeTitle: string;
   readonly previewReviewSources: string;

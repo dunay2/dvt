@@ -1,5 +1,4 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
-import { effectivePublicationRequirements } from '@dvt/contracts';
 import { useCanvasCodeInspection } from './useCanvasCodeInspection';
 import { CanvasDocumentInspection } from './CanvasDocumentInspection';
 import { ModelVersions } from './modelVersions/ModelVersions';
@@ -194,7 +193,6 @@ function CanvasShellViewport({
       viewport={graph.viewport}
       frozenNodeIds={graph.frozenNodeIds}
       onToggleFrozenNode={graphCommands.onToggleFrozenNode}
-      publicationRequirements={effectivePublicationRequirements(panels.activeCanvas ?? undefined)}
       onNodesChange={graphCommands.onNodesChange}
       onNodeDragStop={graphCommands.onNodeDragStop}
       onEdgesChange={graphCommands.onEdgesChange}

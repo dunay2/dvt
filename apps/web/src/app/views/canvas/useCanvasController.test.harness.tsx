@@ -1,4 +1,3 @@
-import { CanvasViewportProjection } from './CanvasViewportProjection';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
@@ -50,7 +49,6 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@xyflow/react', async () => {
   const ReactModule = await import('react');
   return {
-    useReactFlow: () => ({ screenToFlowPosition: (point: { x: number; y: number }) => point }),
     useStore: (select: (state: { transform: number[]; maxZoom: number }) => boolean) =>
       select({ transform: [0, 0, 1], maxZoom: 2 }),
     applyNodeChanges: <
@@ -192,9 +190,7 @@ export function setupCanvasControllerHarness() {
                 shellFeedback: state.services.shellFeedback,
               }}
             >
-              <CanvasViewportProjection>
-                <Probe />
-              </CanvasViewportProjection>
+              <Probe />
             </AppServicesProvider>
           </MemoryRouter>
         );

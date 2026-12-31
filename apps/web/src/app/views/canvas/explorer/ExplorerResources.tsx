@@ -5,7 +5,6 @@ import styles from './WorkbenchExplorer.module.css';
 type Catalogue = Readonly<{
   connections: 'inline' | 'panel' | 'hidden';
   readConnections: boolean;
-  showConnections?: () => void;
 }>;
 
 export const ExplorerCatalogue = createContext<Catalogue>({
@@ -17,14 +16,9 @@ export function useExplorerCatalogue(): Catalogue {
   return useContext(ExplorerCatalogue);
 }
 
-export function ExplorerResources({
-  children,
-  panel = 'project',
-}: Readonly<{ children: ReactNode; panel?: 'project' | 'data' }>) {
-  const { connections } = useExplorerCatalogue();
-  const hidden = panel === 'data' ? connections === 'hidden' : connections === 'panel';
+export function ExplorerResources({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div hidden={hidden} className={styles.group}>
+    <div hidden={useExplorerCatalogue().connections === 'panel'} className={styles.group}>
       {children}
     </div>
   );

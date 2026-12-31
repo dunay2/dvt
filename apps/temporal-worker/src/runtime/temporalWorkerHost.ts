@@ -22,7 +22,6 @@ export function createTemporalWorkerHostConfig(
 ): TemporalWorkerHostConfig {
   return {
     temporalConfig: resources.temporalConfig,
-    activitySlots: resources.activitySlots,
     activityDeps: resources.activityDeps,
     ...(resources.stepActivitiesByKind === undefined
       ? {}

@@ -37,8 +37,6 @@ import {
   createCanvasNodeContextSurfaceState,
   reduceCanvasNodeContextSurface,
 } from './canvasNodeContextSurfaceModel';
-import type { WorkspaceGraphAuthoringCanvasDocument } from '@dvt/contracts';
-import { canvasGraphLifecycle } from './canvasGraphLifecycle';
 import { CanvasViewportSurfaceView } from './CanvasViewportSurfaceView';
 import { resolveCanvasKeyboardAction } from './canvasViewportInteraction';
 import { FlowPresentation } from './flowVersions/FlowDocumentActions';
@@ -68,7 +66,6 @@ import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasViewportProps = {
   readonly previewReadiness?: PlanRunReadinessReadModel;
-  readonly publicationRequirements?: WorkspaceGraphAuthoringCanvasDocument['publicationRequirements'];
   readonly canEditEdges: boolean;
   readonly canMoveNodes?: boolean;
   readonly referencePlacementScope?: string;
@@ -560,10 +557,6 @@ function CanvasViewportWithPresenter({
       previewReadiness={props.previewReadiness}
       onFocusOutput={focusOutput}
       viewport={props.viewport}
-      onBeforeDelete={canvasGraphLifecycle.node.beforeDelete(
-        props.publicationRequirements,
-        props.nodesWithImpact
-      )}
       onNodesChange={props.onNodesChange}
       onEdgesChange={props.onEdgesChange}
       {...(props.onConnect == null ? {} : { onConnect: props.onConnect })}

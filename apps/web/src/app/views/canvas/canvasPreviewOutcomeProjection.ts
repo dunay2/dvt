@@ -1,8 +1,7 @@
-import { DVT_REJECTIONS, EXECUTABILITY_REJECTION_CODES } from '@dvt/contracts';
+import { EXECUTABILITY_REJECTION_CODES } from '@dvt/contracts';
 
 import type { PlanPreviewOutcome, PreviewAffectedModel } from '../../ports/plans';
 import type { PlanViewModel } from '../../types/plans';
-import type { CanvasOutputReview } from './canvasDvtPreviewProjection';
 import type { PlanRunReadinessBlocker } from './canvasPlanReadiness';
 
 const CAPABILITY_REJECTION_CODES = new Set([
@@ -102,39 +101,4 @@ export function doesPreviewOutcomeOwnPlan(
     currentPlan?.planId === outcome.plan.planId &&
     currentPlan.planRef?.sha256 === outcome.plan.planRef.sha256
   );
-}
-
-export function attachSelectionIntentToOutcome(
-  outcome: PlanPreviewOutcome,
-  selection: {
-    readonly review?: CanvasOutputReview;
-    readonly selectionMode: 'explicit' | 'workspace';
-    readonly requestedRootNodeIds: readonly string[];
-    readonly derivedDependencyNodeIds: readonly string[];
-    readonly scopedNodeIds: readonly string[];
-  }
-): PlanPreviewOutcome {
-  if (outcome.kind === 'selection-rejected') {
-    const outputs = selection.review?.selected;
-    if (outputs?.length !== 1) return outcome;
-    if (outcome.rejection.cause !== DVT_REJECTIONS.runDispositionUnsupported.cause) return outcome;
-    const { id: nodeId, name } = outputs[0]!;
-    return { ...outcome, affectedModel: { nodeId, name } };
-  }
-
-  return {
-    ...outcome,
-    plan: {
-      ...outcome.plan,
-      preview: {
-        ...(outcome.plan.preview ?? {}),
-        selectionIntent: {
-          mode: selection.selectionMode,
-          requestedRootNodeIds: [...selection.requestedRootNodeIds],
-          derivedDependencyNodeIds: [...selection.derivedDependencyNodeIds],
-          authorizedScopeNodeIds: [...selection.scopedNodeIds],
-        },
-      },
-    },
-  };
 }

@@ -1,5 +1,4 @@
 /** Owned concern: compose Canvas environment, authoring runtime, adapter seams, and execution seams into one route facade. */
-import { effectivePublicationRequirements } from '@dvt/contracts';
 import { useMemo } from 'react';
 
 import { buildCanvasControllerViewModel } from './canvasControllerViewModel';
@@ -147,7 +146,6 @@ export function useCanvasController() {
 
   const executionActions = useCanvasExecutionActions({
     graphDraftCanvasId: resolvedGraphDraftCanvasId,
-    publicationRequirements: effectivePublicationRequirements(routeDraft?.canvas),
     plansService,
     runsService,
     workspaceFilesQuery,
@@ -166,6 +164,7 @@ export function useCanvasController() {
     shellFeedback,
     currentPlan: store.currentPlan,
     setCurrentPlan: store.setCurrentPlan,
+    showBottomDrawer: store.showBottomDrawer,
     onRunStarted: navigationActions.handleRunStarted,
   });
 

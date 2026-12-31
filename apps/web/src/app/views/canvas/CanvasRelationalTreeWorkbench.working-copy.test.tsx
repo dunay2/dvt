@@ -33,8 +33,6 @@ const modelBrowser: CanvasModelBrowserPresentation = {
     query: '',
     open: true,
     sourcesOpen: true,
-    sourceQuery: '',
-    onSourceQuery: () => {},
     expandedIds: new Set(),
     connections: { value: initialCanvasExplorerConnections, update: () => {} },
     onQuery: () => {},

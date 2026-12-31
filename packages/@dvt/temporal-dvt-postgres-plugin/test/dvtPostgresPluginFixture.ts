@@ -3,7 +3,6 @@ import {
   DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
   DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
   DVT_SUBSTRAIT_PROFILE_REF_V1,
-  createDvtPostgresRunBindings,
   DvtOperationalRunWorkloadV1Schema,
   RunExecutionContextSchema,
   type DvtOperationalRunWorkloadV1,
@@ -77,9 +76,7 @@ export function buildDvtWorkload(): DvtOperationalRunWorkloadV1 {
   });
 }
 
-export function buildRunExecutionContext(
-  workloads: readonly DvtOperationalRunWorkloadV1[] = [buildDvtWorkload()]
-): RunExecutionContext {
+export function buildRunExecutionContext(): RunExecutionContext {
   return RunExecutionContextSchema.parse({
     schemaVersion: 'v1.0',
     planId: 'plan-a',
@@ -99,11 +96,8 @@ export function buildRunExecutionContext(
           provider: 'postgres',
         },
         credentialRef: 'env:DVT_POSTGRES_URL',
-        schemaVersion: 'dvt-postgres-run.v1',
-        publications: createDvtPostgresRunBindings(
-          { planId: 'plan-a', planVersion: '1.0.0', planSha256: SHA.plan, runId: 'run-a' },
-          workloads.map((workload) => ({ workload, expectedPredecessorToken: SHA.predecessor }))
-        ),
+        publicationToken: SHA.publication,
+        expectedPredecessorToken: SHA.predecessor,
       },
     },
   });

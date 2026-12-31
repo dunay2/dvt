@@ -63,9 +63,6 @@ function buildCanvasShellPanelsArgs({
   return {
     panelState: {
       inspectorNode: controller.inspectorNode,
-      planRunReadiness: controller.planRunReadiness,
-      flowRevision: controller.flowRevision,
-      persistedDraft: controller.persistedDraft,
       inspectorTarget: controller.inspectorTarget,
       inspectorPreferredTabId: controller.inspectorPreferredTabId,
       inspectorPreferredTabRequestId: controller.inspectorPreferredTabRequestId,

@@ -261,7 +261,7 @@ export default function CanvasShell({
       >
         <CanvasModelBrowserProvider
           navigation={modelBrowser}
-          explorerItems={modelBrowser.explorerItems}
+          modelCatalogue={modelBrowser.modelCatalogue}
           selectedId={model.selected?.id}
           active={model.active && !code.active}
           projectRoot={projectRoot}

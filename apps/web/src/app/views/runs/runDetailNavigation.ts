@@ -4,7 +4,7 @@
  */
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import type { RunSnapshot, UiRunStatus } from '../../ports/runs';
+import type { UiRunStatus } from '../../ports/runs';
 
 type RunDetailTab = 'models' | 'summary' | 'result' | 'provenance' | 'diagnostics';
 
@@ -25,12 +25,8 @@ export function runModelsHref(runId: string): string {
   return runDetailHref(runId, 'models');
 }
 
-export function canInspectRunResult(
-  status: UiRunStatus,
-  publications?: RunSnapshot['publications']
-): boolean {
-  if (status === 'pending' || status === 'unknown') return false;
-  return status === 'completed' || Boolean(publications?.length);
+export function canInspectRunResult(status: UiRunStatus): boolean {
+  return status === 'completed';
 }
 
 function resolveTab(value: string | null, canInspectResult: boolean): RunDetailTab {
@@ -54,11 +50,11 @@ export function adjacentRunHref(
   return runDetailHref(run.runId, tab === 'models' ? 'summary' : tab);
 }
 
-export function useRunDetailTabPosition(snapshot: RunSnapshot) {
+export function useRunDetailTabPosition(status: UiRunStatus) {
   const location = useLocation();
   const navigate = useNavigate();
   const search = new URLSearchParams(location.search);
-  const canInspectResult = canInspectRunResult(snapshot.status, snapshot.publications);
+  const canInspectResult = canInspectRunResult(status);
   const selectedTab = resolveTab(search.get('tab'), canInspectResult);
   const tabBar = useRef<HTMLDivElement>(null);
 

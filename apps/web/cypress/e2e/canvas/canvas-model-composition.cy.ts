@@ -34,7 +34,6 @@ import {
   visitWorkbenchCanvas,
 } from '../../support/relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
-import { openExplorerPanel } from '../../support/workbenchExplorer';
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
@@ -49,7 +48,6 @@ const pending = '[data-slot="canvas-model-editor"]:visible [data-pending="true"]
 
 function openModel(id = receiver): void {
   cy.get(canvasTab).click();
-  openExplorerPanel('resources');
   cy.get(row(id)).click();
   cy.get('[data-slot="shell-model-semantic-command"]').click();
   cy.get(`[id="${canvasModelWorkspaceTabIds(id).tabId}"]`).should(
@@ -59,10 +57,9 @@ function openModel(id = receiver): void {
   );
 }
 
-function dragProjectInput(id: string, panel: 'connections' | 'resources' = 'resources'): void {
+function dragProjectInput(id: string): void {
   const target = `[id="${canvasModelWorkspaceTabIds(receiver).tabId}"]`;
   cy.get(canvasTab).click();
-  openExplorerPanel(panel);
   cy.window().then((window) => {
     const transfer = new window.DataTransfer();
     cy.get(row(id))
@@ -314,8 +311,6 @@ describe('Model composition inside the selected Model', () => {
   });
 
   it('registers a file-only published model on one Apply and reopens the same linked input', () => {
-    // Measure one fresh catalogue window regardless of the host's scheduling speed.
-    cy.clock(Date.now(), ['Date']);
     const seed = stubDiscoveredDbtComposition();
     let saved: DbtCompositionSeed;
     let instanceId = '';
@@ -340,12 +335,6 @@ describe('Model composition inside the selected Model', () => {
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
     cy.then(() => expect(getE2eApiCalls('/workspace/dbt/graph', 'GET')).to.have.length(1));
     dragProjectInput(seed.definitionId);
-    cy.then(() =>
-      expect(
-        getE2eApiCalls('/workspace/dbt/graph', 'GET'),
-        'catalogue before Apply'
-      ).to.have.length(1)
-    );
     cy.get('[data-slot="canvas-relational-tree-apply"]:visible').click();
     cy.wrap(null).should(() => {
       saved = captureDiscoveredDbtComposition(seed);
@@ -357,9 +346,6 @@ describe('Model composition inside the selected Model', () => {
         'one pre-Apply revalidation'
       ).to.have.length(2)
     );
-    cy.clock().then((clock) => {
-      clock.restore();
-    });
     revisitWorkbenchCanvas(() => visitWorkbenchCanvas());
     openModel();
     cy.get(pending).should('have.length', 1).and('contain.text', 'clientes');
@@ -466,12 +452,12 @@ describe('Model composition inside the selected Model', () => {
     cy.viewport(1280, 800);
     visitWorkbenchCanvas();
     openModel();
-    dragProjectInput(source.id, 'connections');
+    dragProjectInput(source.id);
     cy.get(pending).should('have.length', 1);
     cy.get('[data-slot="canvas-relational-tree-cancel"]:visible').click();
     cy.get(pending).should('not.exist');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
-    dragProjectInput(source.id, 'connections');
+    dragProjectInput(source.id);
     cy.get('[data-slot="canvas-relational-output-input-port"]').focus().type('{del}');
     cy.get('[data-slot="canvas-relational-output-input-port"]').should(
       'not.have.attr',
@@ -513,13 +499,13 @@ describe('Model composition inside the selected Model', () => {
     openModel();
     let saved: ReturnType<typeof assertSavedPhysicalOccurrences>;
     assertPhysicalInputCatalogue(source.id);
-    dragProjectInput(source.id, 'connections');
+    dragProjectInput(source.id);
     dragWorkbenchSource(source.name);
     cy.get(pending).should('have.length', 2);
     cy.get('[data-slot="canvas-relational-tree-cancel"]:visible').click();
     cy.get(pending).should('not.exist');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
-    dragProjectInput(source.id, 'connections');
+    dragProjectInput(source.id);
     dragWorkbenchSource(source.name);
     cy.get(pending).should('have.length', 2);
     cy.get('[data-slot="canvas-relational-tree-apply"]:visible').click();

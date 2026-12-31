@@ -44,37 +44,6 @@ function fixture(): Parameters<typeof buildProtectedDvtPreviewProjection>[0] {
 }
 
 describe('Protected explicit Sink Preview intent', () => {
-  it('keeps the selected destination visible and invalidates the plan when only a requirement changes', () => {
-    const input = fixture();
-    const transform = input.canonicalNodes.at(-2)!;
-    const alternate = { ...transform, id: 'quality', name: 'Calidad' };
-    const setup = {
-      ...input,
-      canonicalNodes: [...input.canonicalNodes, alternate],
-      canonicalEdges: [
-        ...input.canonicalEdges,
-        ...input.canonicalEdges
-          .slice(0, -1)
-          .map((edge) => ({ ...edge, id: 'q-' + edge.id, targetId: alternate.id })),
-      ],
-    };
-    const publicationRequirements = [{ publicationId: 'dvt-sink', requires: ['quality'] }];
-    const missing = buildProtectedDvtPreviewProjection({ ...setup, publicationRequirements });
-    expect(missing).toMatchObject({
-      ok: false,
-      review: { selected: [{ id: 'dvt-sink' }], missing: ['quality'] },
-    });
-    const both = {
-      ...setup,
-      selectionIntent: { mode: 'explicit' as const, nodeIds: ['dvt-sink', 'quality'] },
-    };
-    const prior = buildProtectedDvtPreviewProjection(both);
-    const guarded = buildProtectedDvtPreviewProjection({ ...both, publicationRequirements });
-    expect(guarded).toMatchObject({ ok: true, review: { requirements: publicationRequirements } });
-    if (!prior.ok || !guarded.ok) throw new Error('Expected both outputs');
-    expect(guarded.draftSignature).not.toEqual(prior.draftSignature);
-    expect(guarded.selection).toEqual(prior.selection);
-  });
   it('lists admitted final outputs when an explicit choice addresses an input', () => {
     const input = fixture();
     const source = input.canonicalNodes[0]!;
@@ -111,18 +80,16 @@ describe('Protected explicit Sink Preview intent', () => {
       ok: true,
       review: {
         outputs: [{ id: sink.id }, { id: alternate.id }],
-        selected: [
-          {
-            id: sink.id,
-            modelId: transform.id,
-            model: transform.name,
-            target: 'analytics.orders',
-          },
-        ],
+        selected: {
+          id: sink.id,
+          modelId: transform.id,
+          model: transform.name,
+          target: 'analytics.orders',
+        },
       },
     });
     if (!result.ok) throw new Error(result.cause);
-    expect([...result.review.selected[0]!.sources].sort()).toEqual(
+    expect([...result.review.selected.sources].sort()).toEqual(
       input.canonicalNodes
         .slice(0, -2)
         .map((node) => node.name)
@@ -188,82 +155,4 @@ describe('Protected explicit Sink Preview intent', () => {
       ).toBe(false);
     }
   );
-});
-
-function sharedInputSelection(nodeIds: string[]): ReturnType<typeof fixture> {
-  const input = fixture();
-  const model = input.canonicalNodes.at(-2)!;
-  const models = ['gc', 'tf', 'lz'].map((id) => ({ ...model, id, name: id }));
-  const incoming = input.canonicalEdges.slice(0, -1);
-  return {
-    ...input,
-    canonicalNodes: [...input.canonicalNodes, ...models],
-    canonicalEdges: [
-      ...input.canonicalEdges,
-      ...models.flatMap(({ id }) =>
-        incoming.map((edge) => ({ ...edge, id: id + '-' + edge.id, targetId: id }))
-      ),
-    ],
-    selectionIntent: { mode: 'explicit', nodeIds },
-  };
-}
-
-describe('Protected Flow output sets', () => {
-  it('unifies the three complete JOIN closures without depending on click order', () => {
-    const input = sharedInputSelection(['tf', 'dvt-sink', 'gc']);
-    const result = buildProtectedDvtPreviewProjection(input);
-    if (!result.ok) throw new Error(result.cause);
-    const roots = ['dvt-sink', 'gc', 'tf'];
-    expect(result.selection).toEqual({ mode: 'upstream', nodeIds: roots });
-    expect(result.review.selected.map((item) => item.id)).toEqual(roots);
-    expect(result.derivedDependencyNodeIds).toEqual(
-      input.canonicalNodes
-        .slice(0, 3)
-        .map((item) => item.id)
-        .sort()
-    );
-    expect(result.scopedNodeIds).toEqual([...roots, ...result.derivedDependencyNodeIds].sort());
-    const reversed = buildProtectedDvtPreviewProjection(sharedInputSelection(roots));
-    expect(reversed.ok && reversed.draftSignature).toBe(result.draftSignature);
-    const parallel = buildProtectedDvtPreviewProjection({
-      ...input,
-      selectionIntent: { mode: 'explicit', nodeIds: roots, maxParallel: 2 },
-    });
-    expect(parallel).toMatchObject({ ok: true, review: { maxParallel: 2 } });
-    expect(parallel.ok && parallel.draftSignature).not.toBe(result.draftSignature);
-    const edit = (id: string): ReturnType<typeof buildProtectedDvtPreviewProjection> =>
-      buildProtectedDvtPreviewProjection({
-        ...input,
-        canonicalNodes: input.canonicalNodes.map((node) =>
-          node.id === id ? { ...node, name: 'changed' } : node
-        ),
-      });
-    expect(edit('lz')).toMatchObject({ draftSignature: result.draftSignature });
-    for (const id of roots) {
-      const updated = edit(id);
-      expect(updated.ok).toBe(true);
-      expect(updated.ok && updated.draftSignature).not.toBe(result.draftSignature);
-    }
-  });
-  it.each([
-    ['four outputs', ['dvt-sink', 'gc', 'tf', 'lz']],
-    ['duplicate', ['gc', 'gc']],
-    ['unavailable', ['tf', 'other']],
-    ['non-terminal', ['gc', 'dvt-transform']],
-    ['empty', []],
-  ] as const)('rejects %s without silently narrowing the selection', (_name, ids) => {
-    expect(buildProtectedDvtPreviewProjection(sharedInputSelection([...ids]))).toMatchObject({
-      ok: false,
-      cause: 'protected_path_required',
-    });
-  });
-
-  it.each([0, 1.5, 3])('rejects a limit of %s for two selected outputs', (maxParallel) => {
-    const nodeIds = ['gc', 'tf'];
-    const result = buildProtectedDvtPreviewProjection({
-      ...sharedInputSelection(nodeIds),
-      selectionIntent: { mode: 'explicit', nodeIds, maxParallel },
-    });
-    expect(result).toMatchObject({ ok: false, cause: 'protected_path_required' });
-  });
 });
