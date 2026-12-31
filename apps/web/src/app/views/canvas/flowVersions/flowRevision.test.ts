@@ -161,6 +161,27 @@ describe('reviseFlow', () => {
       workspaceToDraft(sibling, [revision, sibling])
     );
   });
+  it('restores the publication policy of the reviewed graph in both directions', () => {
+    const policy = {
+      publicationRequirements: [{ publicationId: 'two', requires: ['one'] }],
+      publicationStages: [['one'], ['two']],
+    };
+    const governed = { environmentId: 'dev', defaultPermission: 'read' as const };
+    const current = {
+      ...revision,
+      canvas: { ...revision.canvas, ...policy, ...governed },
+    };
+    const project = workspaceToDraft(current, [current, sibling]);
+    const earlier = { ...prior, canvas: { ...prior.canvas, ...governed } };
+    const restored = reviseFlow(project, current.nodePositions, { ...restore, flow: prior });
+    expect(restored).toEqual(workspaceToDraft(earlier, [earlier, sibling]));
+    const reviewed = { ...revision, canvas: { ...revision.canvas, ...policy } };
+    expect(reviseFlow(restored!, prior.nodePositions, { ...restore, flow: reviewed })).toEqual(
+      project
+    );
+    const invalid = { ...prior, canvas: { ...prior.canvas, ...policy } };
+    expect(reviseFlow(project, current.nodePositions, { ...restore, flow: invalid })).toBeNull();
+  });
   it('keeps access, kind and environment governed by the current project', () => {
     const canvas = {
       ...revision.canvas,

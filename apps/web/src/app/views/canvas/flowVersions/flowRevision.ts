@@ -25,8 +25,14 @@ export type FlowChange = Readonly<{ flowId: string }> &
 
 function restoredFlow(current: Flow, reviewed: Flow): Flow | null {
   if (current.canvas.id !== reviewed.canvas.id) return null;
-  const { title, layout } = reviewed.canvas;
-  return { ...reviewed, canvas: { ...current.canvas, title, layout } };
+  const { environmentId, defaultPermission, kind } = current.canvas;
+  const canvas = {
+    ...reviewed.canvas,
+    kind,
+    environmentId,
+    defaultPermission,
+  };
+  return { ...reviewed, canvas };
 }
 
 function revisedWorkspace(
