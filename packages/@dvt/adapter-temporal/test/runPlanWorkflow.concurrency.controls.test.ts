@@ -42,7 +42,33 @@ describe('bounded admission controls', () => {
     expect(settled).toBe(false);
     h.finish('a');
     expect(await outcome).toBe(cancelled);
+    expect(h.onNativeCancellation).toHaveBeenCalledExactlyOnceWith([
+      { stepId: 'a', gatewayDecision: undefined, result: { stepId: 'a', status: 'COMPLETED' } },
+    ]);
     expect(h.admitted).toEqual(['a', 'b']);
+  });
+
+  it('retains only confirmed results in plan order after a native cancellation', async () => {
+    const h = createLayerConcurrencyHarness(3);
+    const cancelled = new CancelledFailure('cancelled');
+    const outcome = h.run().catch((error: unknown) => error);
+    await vi.waitFor(() => expect(h.executed).toEqual(['a', 'b', 'c']));
+    h.finish('c');
+    h.reject('b', cancelled);
+    h.finish('a');
+    expect(await outcome).toBe(cancelled);
+    expect(h.onNativeCancellation).toHaveBeenCalledTimes(1);
+    expect(h.onNativeCancellation.mock.calls[0]![0].map((item) => item.stepId)).toEqual(['a', 'c']);
+  });
+
+  it('does not publish an outcome when every admitted step was cancelled', async () => {
+    const h = createLayerConcurrencyHarness(1);
+    const cancelled = new CancelledFailure('cancelled');
+    const outcome = h.run().catch((error: unknown) => error);
+    await vi.waitFor(() => expect(h.executed).toEqual(['a']));
+    h.reject('a', cancelled);
+    expect(await outcome).toBe(cancelled);
+    expect(h.onNativeCancellation).not.toHaveBeenCalled();
   });
 
   it('drains active work and stops queued admission if StepStarted publication fails', async () => {
@@ -61,6 +87,7 @@ describe('bounded admission controls', () => {
     expect(settled).toBe(false);
     h.finish('a');
     expect(await outcome).toBe(denied);
+    expect(h.onNativeCancellation).not.toHaveBeenCalled();
     expect(h.emit).toHaveBeenCalledTimes(2);
   });
 

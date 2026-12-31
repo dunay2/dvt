@@ -46,6 +46,11 @@ function PlanPreviewStep({
             </Badge>
           </div>
           <div className={styles.stepId}>{step.id}</div>
+          {step.dependsOn?.length ? (
+            <div className={styles.stepId}>
+              {messages.planPreviewIncludedDependenciesLabel} · {step.dependsOn.join(', ')}
+            </div>
+          ) : null}
         </div>
         <span className={styles.stepNodeCount}>
           {step.nodes.length}{' '}

@@ -172,7 +172,7 @@ describe('RunStates timeline trust boundaries', () => {
     'checks the SQL receipt against the admitted reference (matches %s)',
     async (matches) => {
       const snapshot = createRunPublicationSnapshot({ runId: 'run_123' });
-      const receipt = snapshot.publication!;
+      const receipt = snapshot.publications![0]!;
       const artifact = receipt.projection.sqlArtifact;
       const start = buildStepStartedEvent({
         payload: {

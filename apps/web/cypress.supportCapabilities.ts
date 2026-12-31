@@ -321,6 +321,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/liveCanvasDraftAuthoring.ts': ['available', 'unavailable'],
   'apps/web/cypress/support/liveProjectAuthoring.ts': ['available'],
   'apps/web/cypress/support/postgresPublicationFlow.ts': ['available'],
+  'apps/web/cypress/support/dependentPublicationDraft.ts': ['available'],
   'apps/web/cypress/support/typedPostgresJoin.ts': ['available'],
   'apps/web/cypress/support/liveModelSql.ts': ['available'],
   'apps/web/cypress/support/postgresPublicationInputs.ts': ['available'],

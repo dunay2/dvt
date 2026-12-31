@@ -191,7 +191,15 @@ test('successful inner CLI modes do not write reusable prepush receipts', async 
 
 test('a late web failure resumes the exact successful prefix without publishing readiness', (t) => {
   const { root, write, commit, head } = prepushRepository(t);
-  const plan = ['unit', 'presentation', 'controlled', 'available', 'unavailable'];
+  const plan = [
+    'unit',
+    'presentation',
+    'controlled',
+    'available-1',
+    'available-2',
+    'available-3',
+    'unavailable',
+  ];
   const options = { repoRootPath: root, plan, env: { DVT_WEB_VALIDATION_PROGRESS: '1' } };
   const calls = [];
   const run = (input, failure) => {
@@ -203,11 +211,11 @@ test('a late web failure resumes the exact successful prefix without publishing 
       });
     }
   };
-  assert.throws(() => run(options, 'available'), /proof failed/);
-  assert.deepEqual(calls.splice(0), plan.slice(0, 4));
+  assert.throws(() => run(options, 'available-3'), /proof failed/);
+  assert.deepEqual(calls.splice(0), plan.slice(0, 6));
   assert.equal(readPrepushStamp(options), null);
   run(options);
-  assert.deepEqual(calls.splice(0), ['available', 'unavailable']);
+  assert.deepEqual(calls.splice(0), ['available-3', 'unavailable']);
 
   run({ ...options, env: { ...options.env, CI: 'true' } });
   assert.deepEqual(calls.splice(0), plan);

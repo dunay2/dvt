@@ -148,10 +148,16 @@ export function preserveProjectCanvasWorkspaces(args: {
   const { currentDraft, baselineDraft } = args;
   if (!baselineDraft || !hasProjectIdentity(baselineDraft)) return currentDraft;
 
+  // Only the active projection owns publication policy, including its removal.
+  const {
+    publicationRequirements: _requirements,
+    publicationStages: _stages,
+    ...savedMetadata
+  } = baselineDraft.canvas;
   return normalizeProjectCanvasDraft({
     ...currentDraft,
     canvas: {
-      ...baselineDraft.canvas,
+      ...savedMetadata,
       ...currentDraft.canvas,
     },
     activeCanvasId: baselineDraft.activeCanvasId ?? currentDraft.canvas.id,
