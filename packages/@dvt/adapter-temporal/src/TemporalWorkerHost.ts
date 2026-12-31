@@ -34,6 +34,8 @@ import {
 } from './temporalObservability.js';
 
 export interface TemporalWorkerHostConfig {
+  /** Remote activities admitted across all executions served by this worker. */
+  readonly activitySlots: number;
   temporalConfig: TemporalAdapterConfig;
   activityDeps: ActivityDeps;
   observability?: IObservability;
@@ -235,6 +237,7 @@ export class TemporalWorkerHost {
       connection,
       namespace: this.config.temporalConfig.connection.namespace,
       taskQueue: this.config.temporalConfig.connection.taskQueue,
+      maxConcurrentActivityTaskExecutions: this.config.activitySlots,
       workflowsPath: this.config.workflowsPath ?? resolveDefaultWorkflowsPath(),
       activities,
       maxHeartbeatThrottleInterval: '1s',

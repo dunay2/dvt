@@ -27,6 +27,18 @@ export type CanvasInspectorListId = 'columns' | 'outputs';
 
 type CanvasInspectorListOrders = Partial<Record<CanvasInspectorListId, string[]>>;
 
+type InspectorOrder = Readonly<{
+  workspaceKey: string;
+  nodeId: string;
+  listId: CanvasInspectorListId;
+  orderedIds: string[];
+}>;
+type CardPlacement = Readonly<{
+  layoutKey: string;
+  placementId: string;
+  filePlacementLayoutKey?: string;
+}>;
+
 type WorkspaceCanvasLayout = {
   viewport: CanvasViewportState | null;
   nodePositions: Record<string, CanvasPosition>;
@@ -51,6 +63,17 @@ function areOrderedIdsEqual(left: readonly string[], right: readonly string[]): 
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
+function selectionUpdate(
+  current: CanvasExecutionSelectionIntent,
+  next: CanvasExecutionSelectionIntent
+) {
+  const unchanged =
+    current.mode === next.mode &&
+    current.maxParallel === next.maxParallel &&
+    areOrderedIdsEqual(current.nodeIds, next.nodeIds);
+  return unchanged ? undefined : { executionSelectionIntent: next };
+}
+
 function toggleFrozenNodeId(currentNodeIds: readonly string[], nodeId: string): string[] {
   return currentNodeIds.includes(nodeId)
     ? currentNodeIds.filter((currentNodeId) => currentNodeId !== nodeId)
@@ -69,7 +92,7 @@ interface CanvasInteractionState {
   contextualWorkbenchId: CanvasContextualWorkbenchId | null;
   contextualWorkbenchOwnerKey: string | null;
 
-  setSelectedNodes: (nodes: string[]) => void;
+  setSelectedNodes: (nodes: string[], maxParallel?: number) => void;
   setExecutionSelectionIntent: (intent: CanvasExecutionSelectionIntent) => void;
   toggleImpactOverlay: () => void;
   toggleColumnLevelLineage: () => void;
@@ -80,26 +103,16 @@ interface CanvasInteractionState {
     instance: CanvasResourceInstance,
     position: CanvasPosition
   ) => void;
-  removeCanvasResourceInstance: (workspaceKey: string, instanceId: string) => void;
+  removeCanvasResourceInstance: (
+    target: Readonly<{ workspaceKey: string; instanceId: string }>
+  ) => void;
   toggleFrozenCanvasNode: (workspaceKey: string, nodeId: string) => void;
-  setCanvasCardMetricsVisible: (
-    layoutKey: string,
-    nodeId: string,
-    visible: boolean,
-    filePlacementLayoutKey?: string
-  ) => void;
+  setCanvasCardMetricsVisible: (target: CardPlacement, visible: boolean) => void;
   setSourceCardAppearance: (
-    layoutKey: string,
-    placementId: string,
-    patch: Partial<SourceCardAppearance> | null,
-    filePlacementLayoutKey?: string
+    target: CardPlacement,
+    patch: Partial<SourceCardAppearance> | null
   ) => void;
-  setCanvasInspectorListOrder: (
-    workspaceKey: string,
-    nodeId: string,
-    listId: CanvasInspectorListId,
-    orderedIds: string[]
-  ) => void;
+  setCanvasInspectorListOrder: (command: InspectorOrder) => void;
   setInspectorTarget: (
     target: CanvasInspectorTarget | null,
     preferredTabId?: string | null
@@ -156,30 +169,19 @@ export const useCanvasInteractionStore = create<CanvasInteractionState>()(
       contextualWorkbenchId: null,
       contextualWorkbenchOwnerKey: null,
 
-      setSelectedNodes: (nodes) =>
+      setSelectedNodes: (nodes, maxParallel) =>
         set((state) => {
-          const executionSelectionIntent = createCanvasExecutionSelectionIntent(nodes);
-
-          return areOrderedIdsEqual(
-            state.executionSelectionIntent.nodeIds,
-            executionSelectionIntent.nodeIds
-          ) && state.executionSelectionIntent.mode === executionSelectionIntent.mode
-            ? state
-            : { executionSelectionIntent };
+          const intent = createCanvasExecutionSelectionIntent(nodes, undefined, maxParallel);
+          return selectionUpdate(state.executionSelectionIntent, intent) ?? state;
         }),
       setExecutionSelectionIntent: (intent) =>
         set((state) => {
-          const executionSelectionIntent = createCanvasExecutionSelectionIntent(
+          const next = createCanvasExecutionSelectionIntent(
             intent.nodeIds,
-            intent.mode
+            intent.mode,
+            intent.maxParallel
           );
-
-          return areOrderedIdsEqual(
-            state.executionSelectionIntent.nodeIds,
-            executionSelectionIntent.nodeIds
-          ) && state.executionSelectionIntent.mode === executionSelectionIntent.mode
-            ? state
-            : { executionSelectionIntent };
+          return selectionUpdate(state.executionSelectionIntent, next) ?? state;
         }),
       toggleImpactOverlay: () =>
         set((state) => ({ impactOverlayEnabled: !state.impactOverlayEnabled })),
@@ -233,24 +235,24 @@ export const useCanvasInteractionStore = create<CanvasInteractionState>()(
             },
           };
         }),
-      setCanvasCardMetricsVisible: (layoutKey, nodeId, visible, filePlacementLayoutKey) =>
+      setCanvasCardMetricsVisible: ({ layoutKey, placementId, filePlacementLayoutKey }, visible) =>
         set((state) => {
           const layout = state.canvasLayouts[layoutKey];
           const ids = layout?.visibleMetricNodeIds ?? [];
-          if (ids.includes(nodeId) === visible) return state;
+          if (ids.includes(placementId) === visible) return state;
           return {
             canvasLayouts: {
               ...state.canvasLayouts,
               [layoutKey]: buildWorkspaceCanvasLayout(layout, {
                 visibleMetricNodeIds: visible
-                  ? [...ids, nodeId]
-                  : ids.filter((id) => id !== nodeId),
+                  ? [...ids, placementId]
+                  : ids.filter((id) => id !== placementId),
                 ...(filePlacementLayoutKey == null ? {} : { filePlacementLayoutKey }),
               }),
             },
           };
         }),
-      setSourceCardAppearance: (layoutKey, placementId, patch, filePlacementLayoutKey) =>
+      setSourceCardAppearance: ({ layoutKey, placementId, filePlacementLayoutKey }, patch) =>
         set((state) => {
           const layout = state.canvasLayouts[layoutKey];
           const previous = layout?.sourceCardAppearanceByNode ?? {};
@@ -274,7 +276,7 @@ export const useCanvasInteractionStore = create<CanvasInteractionState>()(
             },
           };
         }),
-      setCanvasInspectorListOrder: (workspaceKey, nodeId, listId, orderedIds) =>
+      setCanvasInspectorListOrder: ({ workspaceKey, nodeId, listId, orderedIds }) =>
         set((state) => {
           const currentLayout = state.canvasLayouts[workspaceKey];
           const currentOrders = currentLayout?.inspectorListOrdersByNode ?? {};
@@ -319,7 +321,7 @@ export const useCanvasInteractionStore = create<CanvasInteractionState>()(
             },
           };
         }),
-      removeCanvasResourceInstance: (workspaceKey, instanceId) =>
+      removeCanvasResourceInstance: ({ workspaceKey, instanceId }) =>
         set((state) => {
           const current = state.canvasLayouts[workspaceKey];
           if (!current?.resourceInstances?.some((entry) => entry.id === instanceId)) return state;

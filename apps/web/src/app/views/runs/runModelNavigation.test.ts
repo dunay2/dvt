@@ -1,5 +1,6 @@
 /** A Run link carries its real model, workspace and file authority across Router navigation. */
 import { expect, it } from 'vitest';
+import { confirmedOutput } from './test/runPublicationFixture';
 import type { RunSnapshot } from '../../ports/runs';
 import { projectRunModelLinks, resolveModelOrigin } from './runModelNavigation';
 
@@ -43,6 +44,13 @@ it('returns to the recorded result or diagnostics for this model and scope', () 
   params.set('model', 'another');
   expect(resolveModelOrigin(snapshot, scope, params)).toBeNull();
   expect(resolveModelOrigin(failed, scope, params)).toBeNull();
+});
+
+it.each(['running', 'cancelled'] as const)('returns to confirmed results on a %s Run', (status) => {
+  const params = new URLSearchParams(projectRunModelLinks(snapshot, scope)[0]!.href.split('?')[1]);
+  const partial = { ...snapshot, status, publications: [confirmedOutput('model.demo.orders')] };
+  expect(resolveModelOrigin(partial, scope, params)).toBe('/runs/run?tab=result');
+  expect(resolveModelOrigin({ ...snapshot, status }, scope, params)).toBeNull();
 });
 
 it('does not substitute a model from another project or a legacy run', () => {

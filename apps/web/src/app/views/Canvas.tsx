@@ -1,8 +1,16 @@
 /**
  * Owned concern: route composition for the governed Canvas shell.
  */
-import { ReactFlowProvider, useReactFlow, type Edge, type Node } from '@xyflow/react';
-import { useCallback, useMemo } from 'react';
+import { ReactFlowProvider } from '@xyflow/react';
+import {
+  CanvasViewportProjection,
+  useCanvasViewportProjection,
+} from './canvas/CanvasViewportProjection';
+import { useCallback, useMemo, useRef } from 'react';
+import {
+  CanvasPlacementIntent,
+  type CanvasPlacementReceiver,
+} from './canvas/canvasPlacementIntent';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 
@@ -59,7 +67,7 @@ function GraphDraftAuthorityContent({
   onDbtProjectImported: NonNullable<CanvasShellProps['onDbtProjectImported']>;
   referencedRunId?: string;
 }>): JSX.Element {
-  const reactFlow = useReactFlow<Node, Edge>();
+  const { screenToFlowPosition } = useCanvasViewportProjection();
   const warehouseSourceDataSampleQuery = useWarehouseSourceDataSampleQueryPort();
   const canvasTransformDataSampleQuery = useCanvasTransformDataSampleQueryPort();
   const { controller, journal, notice } = useCanvasDestinationRecovery(useCanvasController());
@@ -82,8 +90,7 @@ function GraphDraftAuthorityContent({
     warehouseSourceDataSampleQuery,
     canvasTransformDataSampleQuery,
     runSnapshot: runSnapshotQuery.data ?? null,
-    canvasContextScreenToFlowPosition: (screenPosition) =>
-      reactFlow.screenToFlowPosition(screenPosition),
+    canvasContextScreenToFlowPosition: screenToFlowPosition,
     onDbtProjectImported,
   };
 
@@ -108,11 +115,11 @@ function DbtProjectFilesAuthorityContent({
   authorityBinding: DbtProjectFilesAuthorityBinding;
   onDbtProjectImported: NonNullable<CanvasShellProps['onDbtProjectImported']>;
 }>): JSX.Element {
-  const reactFlow = useReactFlow<Node, Edge>();
+  const { screenToFlowPosition } = useCanvasViewportProjection();
   const surface = useDbtProjectFilesAuthoritySurface({
     authorityBinding,
     onDbtProjectImported,
-    screenToFlowPosition: (screenPosition) => reactFlow.screenToFlowPosition(screenPosition),
+    screenToFlowPosition,
   });
 
   return <CanvasRouteSurface {...surface} />;
@@ -169,9 +176,14 @@ function CanvasContent(): JSX.Element {
 }
 
 export default function Canvas(): JSX.Element {
+  const placement = useRef<CanvasPlacementReceiver | null>(null);
   return (
     <ReactFlowProvider>
-      <CanvasContent />
+      <CanvasPlacementIntent.Provider value={placement}>
+        <CanvasViewportProjection>
+          <CanvasContent />
+        </CanvasViewportProjection>
+      </CanvasPlacementIntent.Provider>
     </ReactFlowProvider>
   );
 }

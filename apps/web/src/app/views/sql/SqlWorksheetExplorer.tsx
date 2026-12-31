@@ -241,7 +241,7 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
         connections={<CanvasWarehouseConnections onManage={props.onManageConnections} />}
       />
       {enabled && (
-        <ExplorerResources>
+        <ExplorerResources panel="data">
           <SqlWorksheetObjects {...props} />
         </ExplorerResources>
       )}

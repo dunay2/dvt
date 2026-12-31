@@ -168,6 +168,15 @@ CREATE VIEW demo_sales_stage.fifth_tie AS
 COMMIT;
 `;
 
+const islandClosureSql = `
+BEGIN;
+CREATE TABLE pcv1.sales_gc (line_id bigint NOT NULL, amount bigint NOT NULL);
+CREATE TABLE pcv1.sales_tf (line_id bigint NOT NULL, amount bigint NOT NULL);
+INSERT INTO pcv1.sales_gc VALUES (1, 10), (2, 30), (3, 50);
+INSERT INTO pcv1.sales_tf VALUES (4, 20), (5, 40), (6, 60);
+COMMIT;
+`;
+
 async function executeLiveFixture(
   databaseUrl,
   sql,
@@ -186,6 +195,8 @@ async function executeLiveFixture(
 
 module.exports.seedPcv1PostgresProofData = (url, options) =>
   executeLiveFixture(url, pcv1Sql, options);
+module.exports.seedIslandClosure = (url, options) =>
+  executeLiveFixture(url, islandClosureSql, options);
 module.exports.seedAnalyticalWorksheet = (url, options) => {
   const { verifyAnalyticalWorksheet } = require('./verify-analytical-worksheet.cjs');
   return executeLiveFixture(url, analyticalWorksheetSql, options, verifyAnalyticalWorksheet);

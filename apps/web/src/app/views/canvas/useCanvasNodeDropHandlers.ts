@@ -8,63 +8,34 @@
 
 import { useCallback, useRef } from 'react';
 import { toast } from 'sonner';
-import { useReactFlow } from '@xyflow/react';
-
-import { CANONICAL_NODE_DRAG_MIME_TYPE, type CanonicalNode } from '../../types/canonical';
+import { useCanvasDropPosition } from './CanvasViewportProjection';
+import type { CanonicalNode } from '../../types/canonical';
 import type {
   CanvasNodeDropContracts,
   CanvasNodeInstantiationHandler,
 } from './canvasGraphHandlerContracts';
-import { canvasDraftSessionWorkingSet } from './canvasDraftSessionWorkingSet';
 import { canvasViewCopy, formatCanvasNodeAddedMessage } from './copy';
-import {
-  CANVAS_CATALOG_NODE_DRAG_MIME_TYPE,
-  CANVAS_NODE_DROP_GRAPH_ANCHOR,
-  readCanvasCatalogNodeDragReference,
-  parseCanonicalNodeDragPayload,
-} from './canvasNodeDropPayload';
-import { hasDbtCompatibilityMetadata } from './canvasDbtAuthoringModel';
+import { canvasNodeDropEffect, readCanvasDraftDrop } from './canvasNodeDropPayload';
+import { assignCanvasSchema } from './canvasSchemaAssignment';
 import { useCanvasNodeAdmissionCommandRunner } from './useCanvasNodeAdmissionCommandRunner';
-import { createCanvasNodeInstance } from './canvasNodeInstance';
-import { workspaceNodeDefinitionId, readWorkspaceDbtModelReference } from '@dvt/contracts';
+import { createCanvasNodeInstance, isCanvasInstanceDefinition } from './canvasNodeInstance';
+import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 
-type UseCanvasNodeDropHandlersArgs = CanvasNodeDropContracts;
+function rejectInvalidDrop() {
+  toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
+}
 
-type UseCanvasNodeDropHandlersResult = {
-  handleInstantiateNode: CanvasNodeInstantiationHandler;
-  handleDrop: React.DragEventHandler<HTMLDivElement>;
-  handleDragOver: React.DragEventHandler<HTMLDivElement>;
-  handleAttachSchemaToNode: (nodeId: string, schemaName: string) => void;
-};
+function canEdit(allowed: boolean) {
+  if (!allowed) toast.error(canvasViewCopy.mutationUnavailableMessage);
+  return allowed;
+}
 
-export function useCanvasNodeDropHandlers({
-  state,
-  effects,
-  policy,
-}: UseCanvasNodeDropHandlersArgs): UseCanvasNodeDropHandlersResult {
+function useDropAdmission({ state, effects, policy }: CanvasNodeDropContracts) {
   const { canonicalNodesById, draftSession, nodes } = state;
-  const { setNodes, setDraftSession } = effects;
-  const { graphStrategy, canEditEdges, columnLevelLineageEnabled, allowsCanonicalNode } = policy;
-  const { screenToFlowPosition } = useReactFlow();
-  const latestNodesRef = useRef(nodes);
-  latestNodesRef.current = nodes;
-  const latestDraftSessionRef = useRef(draftSession);
-  latestDraftSessionRef.current = draftSession;
-  const runAdmissionCommand = useCanvasNodeAdmissionCommandRunner({
-    state: {
-      draftSession,
-      nodes,
-    },
-    effects: {
-      setNodes,
-      setDraftSession,
-    },
-    policy: {
-      columnLevelLineageEnabled,
-      allowsCanonicalNode,
-    },
-  });
-
+  const { canEditEdges } = policy;
+  const latest = useRef({ draftSession, nodes });
+  latest.current = { draftSession, nodes };
+  const runAdmissionCommand = useCanvasNodeAdmissionCommandRunner({ state, effects, policy });
   const admit = useCallback(
     (
       canonicalNode: CanonicalNode,
@@ -73,210 +44,112 @@ export function useCanvasNodeDropHandlers({
     ) => {
       const transaction = runAdmissionCommand({
         canonicalNode,
-        ...(definition == null ? {} : { definition }),
+        definition,
         position,
         onNoop: (reason) => toast.info(reason),
-        onAdded: (addedNode) => toast.success(formatCanvasNodeAddedMessage(addedNode.name)),
+        onAdded: (node) => toast.success(formatCanvasNodeAddedMessage(node.name)),
       });
-      if (transaction.outcome === 'added') {
-        latestNodesRef.current = transaction.nodes;
-        latestDraftSessionRef.current = transaction.draftSession;
-      }
+      if (transaction.outcome === 'added') latest.current = transaction;
     },
     [runAdmissionCommand]
   );
-  const handleInstantiateNode = useCallback(
-    (nodeId: string, position: { x: number; y: number }, discovered?: CanonicalNode) => {
-      if (!canEditEdges) {
-        toast.error(canvasViewCopy.mutationUnavailableMessage);
-        return;
-      }
+
+  const instantiate = useCallback<CanvasNodeInstantiationHandler>(
+    (id, position, discovered) => {
+      if (!canEdit(canEditEdges)) return;
+      const current = latest.current;
       const definition =
-        latestDraftSessionRef.current.localNodeCatalog?.[nodeId] ??
-        canonicalNodesById.get(nodeId) ??
-        discovered;
-      if (
-        definition == null ||
-        definition.id !== nodeId ||
-        workspaceNodeDefinitionId(definition) != null ||
-        definition.metadata?.authority === 'dbt-project-files' ||
-        (definition.role !== 'input' && definition.kind !== 'dvt:transform')
-      ) {
-        toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
-        return;
-      }
+        current.draftSession.localNodeCatalog?.[id] ?? canonicalNodesById.get(id) ?? discovered;
       try {
-        if (
-          discovered != null &&
-          (readWorkspaceDbtModelReference(definition) == null ||
-            definition.metadata?.transformAuthoring != null)
-        )
-          throw new Error('External definitions require a file-model reference.');
-        const node = createCanvasNodeInstance(
-          definition,
-          new Set(latestNodesRef.current.map((placed) => placed.data.name))
+        if (!isCanvasInstanceDefinition(definition, id, discovered != null))
+          return rejectInvalidDrop();
+        const names = new Set(current.nodes.map((node) => node.data.name));
+        admit(
+          createCanvasNodeInstance(definition, names),
+          position,
+          discovered == null ? undefined : definition
         );
-        admit(node, position, discovered == null ? undefined : definition);
       } catch {
-        toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
+        rejectInvalidDrop();
       }
     },
     [admit, canEditEdges, canonicalNodesById]
   );
 
+  return { latest, admit, instantiate };
+}
+
+function useSchemaAssignment(
+  {
+    state: { canonicalNodesById },
+    effects: { setNodes, setDraftSession },
+    policy: { canEditEdges },
+  }: CanvasNodeDropContracts,
+  latest: ReturnType<typeof useDropAdmission>['latest']
+) {
+  return useCallback(
+    (nodeId: string, schemaName: string) => {
+      if (!canEdit(canEditEdges)) return;
+      const result = assignCanvasSchema(
+        { ...latest.current, canonicalNodesById },
+        nodeId,
+        schemaName
+      );
+      switch (result.outcome) {
+        case 'missing':
+          toast.error(canvasViewCopy.nodeNotFoundInGraphMessage);
+          return;
+        case 'empty':
+          toast.info('Schema resource is empty and cannot be assigned.');
+          return;
+        case 'assigned':
+          latest.current = result;
+          setNodes(result.nodes);
+          setDraftSession(result.draftSession);
+          toast.success(`Schema ${result.schema} assigned to ${result.name}.`);
+      }
+    },
+    [canEditEdges, canonicalNodesById, latest, setDraftSession, setNodes]
+  );
+}
+
+export function useCanvasNodeDropHandlers(contracts: CanvasNodeDropContracts) {
+  const {
+    state: { canonicalNodesById },
+    policy: { canEditEdges, graphStrategy },
+  } = contracts;
+  const { latest, admit, instantiate } = useDropAdmission(contracts);
+  const position = useCanvasDropPosition();
   const handleDrop = useCallback<React.DragEventHandler<HTMLDivElement>>(
     (event) => {
       event.preventDefault();
-      if (!canEditEdges) {
-        toast.error(canvasViewCopy.mutationUnavailableMessage);
-        return;
-      }
-
-      const isCatalogueDrop = event.dataTransfer.types?.includes(
-        CANVAS_CATALOG_NODE_DRAG_MIME_TYPE
-      );
-      const reference = isCatalogueDrop
-        ? readCanvasCatalogNodeDragReference(event.dataTransfer)
-        : null;
-      const position = () => {
-        const flowPosition = screenToFlowPosition(
-          { x: event.clientX, y: event.clientY },
-          { snapToGrid: false }
-        );
-        return {
-          x: flowPosition.x - CANVAS_NODE_DROP_GRAPH_ANCHOR.x,
-          y: flowPosition.y - CANVAS_NODE_DROP_GRAPH_ANCHOR.y,
-        };
-      };
-      if (isCatalogueDrop) {
-        if (
-          reference == null ||
-          reference.scopeKey != null ||
-          !canonicalNodesById.has(reference.id)
-        )
-          toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
-        else handleInstantiateNode(reference.id, position());
-        return;
-      }
-      const canonicalDragNode = parseCanonicalNodeDragPayload(
-        event.dataTransfer.getData(CANONICAL_NODE_DRAG_MIME_TYPE)
-      );
-      let pluginDragNode: CanonicalNode | null = null;
-      if (canonicalDragNode == null && graphStrategy != null) {
-        try {
-          pluginDragNode = graphStrategy.parseDropPayload(event.dataTransfer);
-        } catch {
-          toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
-          return;
-        }
-      }
-
-      const canonicalNode = canonicalDragNode ?? pluginDragNode;
-      if (!canonicalNode) {
-        return;
-      }
-
+      if (!canEdit(canEditEdges)) return;
       try {
-        if (readWorkspaceDbtModelReference(canonicalNode) != null)
-          handleInstantiateNode(canonicalNode.id, position(), canonicalNode);
-        else admit(canonicalNode, position());
+        const payload = readCanvasDraftDrop(event.dataTransfer, graphStrategy, canonicalNodesById);
+        if (!payload) return;
+        if (payload.kind === 'invalid') return rejectInvalidDrop();
+        if (payload.kind === 'instance') return instantiate(payload.id, position(event));
+        const { node } = payload;
+        if (readWorkspaceDbtModelReference(node) != null)
+          instantiate(node.id, position(event), node);
+        else admit(node, position(event));
       } catch {
-        toast.error(canvasViewCopy.nodeDropPayloadInvalidMessage);
+        rejectInvalidDrop();
       }
     },
-    [
-      admit,
-      canEditEdges,
-      canonicalNodesById,
-      graphStrategy,
-      handleInstantiateNode,
-      screenToFlowPosition,
-    ]
+    [admit, canEditEdges, canonicalNodesById, graphStrategy, instantiate, position]
   );
 
   const handleDragOver = useCallback<React.DragEventHandler<HTMLDivElement>>(
     (event) => {
       event.preventDefault();
-      event.dataTransfer.dropEffect = !canEditEdges
-        ? 'none'
-        : event.dataTransfer.types?.some(
-              (type) =>
-                type === CANVAS_CATALOG_NODE_DRAG_MIME_TYPE ||
-                type === CANONICAL_NODE_DRAG_MIME_TYPE
-            )
-          ? 'copy'
-          : 'move';
+      event.dataTransfer.dropEffect = canvasNodeDropEffect(event.dataTransfer, canEditEdges);
     },
     [canEditEdges]
   );
-
-  const handleAttachSchemaToNode = useCallback(
-    (nodeId: string, schemaName: string) => {
-      if (!canEditEdges) {
-        toast.error(canvasViewCopy.mutationUnavailableMessage);
-        return;
-      }
-
-      const normalizedSchemaName = schemaName.trim();
-      const selectedNode = canonicalNodesById.get(nodeId);
-      const definitionId = workspaceNodeDefinitionId(selectedNode) ?? nodeId;
-      const targetNode =
-        draftSession.localNodeCatalog?.[definitionId] ?? canonicalNodesById.get(definitionId);
-      if (targetNode == null) {
-        toast.error(canvasViewCopy.nodeNotFoundInGraphMessage);
-        return;
-      }
-      if (normalizedSchemaName.length === 0) {
-        toast.info('Schema resource is empty and cannot be assigned.');
-        return;
-      }
-
-      const readRecord = (value: unknown): Record<string, unknown> =>
-        value !== null && typeof value === 'object' && !Array.isArray(value)
-          ? (value as Record<string, unknown>)
-          : {};
-      const existingMetadata = readRecord(targetNode.metadata);
-      const nextMetadata: Record<string, unknown> = {
-        ...existingMetadata,
-        schema: normalizedSchemaName,
-        config: {
-          ...readRecord(existingMetadata.config),
-          schema: normalizedSchemaName,
-        },
-      };
-
-      if (hasDbtCompatibilityMetadata(targetNode)) {
-        nextMetadata.dbt = {
-          ...readRecord(existingMetadata.dbt),
-          schemaName: normalizedSchemaName,
-        };
-      }
-
-      const nextNode = {
-        ...targetNode,
-        metadata: nextMetadata,
-      };
-      const nextNodes = latestNodesRef.current.map((node) =>
-        (workspaceNodeDefinitionId(canonicalNodesById.get(node.id)) ?? node.id) === definitionId
-          ? {
-              ...node,
-              data: {
-                ...node.data,
-                metadata: nextMetadata,
-              },
-            }
-          : node
-      );
-
-      setNodes(nextNodes);
-      setDraftSession(canvasDraftSessionWorkingSet.updateNodeDefinition(draftSession, nextNode));
-      toast.success(`Schema ${normalizedSchemaName} assigned to ${targetNode.name}.`);
-    },
-    [canEditEdges, canonicalNodesById, draftSession, setDraftSession, setNodes]
-  );
-
+  const handleAttachSchemaToNode = useSchemaAssignment(contracts, latest);
   return {
-    handleInstantiateNode,
+    handleInstantiateNode: instantiate,
     handleDrop,
     handleDragOver,
     handleAttachSchemaToNode,

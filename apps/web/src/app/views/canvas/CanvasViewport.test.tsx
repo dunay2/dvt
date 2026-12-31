@@ -50,6 +50,24 @@ describe('CanvasViewport', () => {
     vi.useRealTimers();
   });
 
+  it('rejects a protected keyboard deletion before the incident edges are removed', async () => {
+    const source = { id: 'a', data: {}, position: { x: 0, y: 0 } };
+    const consumer = { ...source, id: 'b' };
+    const edge = { id: 'input', source: 'a', target: 'b' };
+    await renderViewport({
+      nodesWithImpact: [source, consumer],
+      edges: [edge],
+      publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
+    });
+    const beforeDelete = xyflowState.lastReactFlowProps?.onBeforeDelete as (selection: {
+      nodes: (typeof source)[];
+      edges: (typeof edge)[];
+    }) => Promise<boolean>;
+    await expect(beforeDelete({ nodes: [source], edges: [edge] })).resolves.toBe(false);
+    await expect(beforeDelete({ nodes: [source, consumer], edges: [edge] })).resolves.toBe(true);
+    await expect(beforeDelete({ nodes: [], edges: [edge] })).resolves.toBe(true);
+  });
+
   it('opens Add at the background pointer without inspecting, zooming or creating before selection', async () => {
     const registration = {
       ...buildTestNodeKind('dvt:transform', 'Model'),
@@ -379,7 +397,47 @@ describe('CanvasViewport', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('offers plan review from the output selector before a result has been selected', async () => {
+  it('adds a missing requirement only when the user confirms the plan action', async () => {
+    const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
+    const outputs = [
+      { id: 'a', name: 'Quality' },
+      { id: 'b', name: 'Publish' },
+    ];
+    const selected = [
+      { ...outputs[1]!, modelId: 'b', model: 'Publish', sources: [], target: 'public.b' },
+    ];
+    try {
+      await renderViewport({
+        previewReadiness: {
+          rail: 'ObservePlanRunReadiness',
+          status: 'blocked',
+          blockers: ['plan_integrity'],
+          summary: 'Blocked',
+          outputReview: {
+            canvasId: 'flow',
+            outputs,
+            selected,
+            maxParallel: 1,
+            requirements: [{ publicationId: 'b', requires: ['a'] }],
+            missing: ['a'],
+          },
+        },
+      });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'View plan' })));
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Add Quality to the run' }))
+      );
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent).toMatchObject({
+        mode: 'explicit',
+        nodeIds: ['b', 'a'],
+      });
+    } finally {
+      useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
+    }
+  });
+
+  it('stages up to three explicit outputs, cancels cleanly and applies the set only on review', async () => {
     const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
     await renderViewport({
       canSelectNodes: true,
@@ -395,20 +453,58 @@ describe('CanvasViewport', () => {
           outputCandidates: [
             { id: 'one', name: 'Orders' },
             { id: 'two', name: 'Items' },
+            { id: 'three', name: 'Lines' },
+            { id: 'four', name: 'Customers' },
           ],
         },
       },
     });
-    const picker = screen.getByRole('combobox', { name: 'Choose an output to view its plan' });
-    expect(picker.querySelector('option:disabled')?.textContent).toContain('View plan');
-    expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
-    try {
-      act(() => {
-        fireEvent.change(picker, { target: { value: 'two' } });
+    const button = (name: string): HTMLElement => screen.getByRole('button', { name });
+    const box = (name: string): HTMLInputElement =>
+      screen.getByRole('checkbox', { name }) as HTMLInputElement;
+    const click = async (element: Element): Promise<void> => {
+      await act(async () => {
+        fireEvent.click(element);
       });
-      expect(useCanvasInteractionStore.getState().executionSelectionIntent.nodeIds).toEqual([
-        'two',
-      ]);
+    };
+    const intent = (): typeof initial =>
+      useCanvasInteractionStore.getState().executionSelectionIntent;
+    try {
+      await click(button('Choose outputs'));
+      expect(button('View plan').hasAttribute('disabled')).toBe(true);
+      await click(box('Orders'));
+      await click(button('Cancel'));
+      expect(intent()).toEqual(initial);
+      await click(button('Choose outputs'));
+      expect(box('Orders').checked).toBe(false);
+      for (const name of ['Orders', 'Items', 'Lines']) await click(box(name));
+      expect(box('Customers').disabled).toBe(true);
+      await click(box('Lines'));
+      expect(box('Customers').disabled).toBe(false);
+      await click(box('Customers'));
+      const limit = screen.getByRole('combobox', { name: 'Concurrent publications' });
+      expect((limit as HTMLSelectElement).value).toBe('1');
+      await act(async () => {
+        fireEvent.change(limit, { target: { value: '2' } });
+      });
+      await click(box('Items'));
+      await click(box('Customers'));
+      expect(screen.queryByRole('combobox', { name: 'Concurrent publications' })).toBeNull();
+      await click(box('Items'));
+      await click(box('Customers'));
+      const restored = screen.getByRole('combobox', { name: 'Concurrent publications' });
+      expect((restored as HTMLSelectElement).value).toBe('1');
+      await act(async () => {
+        fireEvent.change(restored, { target: { value: '2' } });
+      });
+      expect(intent()).toEqual(initial);
+      await click(button('View plan'));
+      expect(intent()).toEqual({
+        mode: 'explicit',
+        nodeIds: ['one', 'two', 'four'],
+        maxParallel: 2,
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
     } finally {
       useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
     }
@@ -465,8 +561,7 @@ describe('CanvasViewport', () => {
     expect(mockResolveNodeKindRegistration).toHaveBeenCalledWith('dvt:transform');
     expect(mockResolveNodeKindRegistration).toHaveBeenCalledWith('dvt:unknown');
     expect(xyflowState.lastReactFlowProps).toMatchObject({
-      fitView: true,
-      fitViewOptions: { padding: 0.32, maxZoom: 0.82 },
+      fitView: false,
       minZoom: 0.1,
       nodesDraggable: true,
       nodesConnectable: true,
@@ -486,208 +581,6 @@ describe('CanvasViewport', () => {
     )?.dataset;
     expect(minimapDataset?.pannable).toBe('true');
     expect(minimapDataset?.zoomable).toBe('true');
-  });
-
-  it('centers the requested Canvas node when its minimap node is activated', async () => {
-    const onNodesChange = vi.fn();
-    const nodesWithImpact = [
-      { id: 'orders', position: { x: 0, y: 0 }, data: {}, selected: true },
-      { id: 'customers', position: { x: 3600, y: 2200 }, data: {} },
-    ];
-    await renderViewport({ nodesWithImpact, onNodesChange });
-
-    expect(xyflowState.miniMapOnNodeClick).toBeTypeOf('function');
-    xyflowState.miniMapOnNodeClick?.(new MouseEvent('click'), nodesWithImpact[1]!);
-
-    expect(onNodesChange).toHaveBeenCalledWith([
-      { id: 'orders', type: 'select', selected: false },
-      { id: 'customers', type: 'select', selected: true },
-    ]);
-    expect(xyflowState.fitView).toHaveBeenCalledWith({
-      nodes: [expect.objectContaining({ id: 'customers' })],
-      padding: 0.5,
-      maxZoom: 0.9,
-      duration: 180,
-    });
-  });
-
-  it('uses current nodes and capabilities through the callback captured by an empty minimap', async () => {
-    const initialChanges = vi.fn();
-    await renderViewport({
-      nodesWithImpact: [],
-      canSelectNodes: false,
-      onNodesChange: initialChanges,
-    });
-    const retainedClick = xyflowState.miniMapOnNodeClick!;
-    const target = { id: 'later-node', position: { x: 2400, y: 1200 }, data: {} };
-    const currentChanges = vi.fn();
-    await renderViewport({
-      nodesWithImpact: [target],
-      canSelectNodes: true,
-      onNodesChange: currentChanges,
-    });
-
-    retainedClick(new MouseEvent('click'), target);
-    expect(currentChanges).toHaveBeenCalledWith([
-      { id: target.id, type: 'select', selected: true },
-    ]);
-    expect(initialChanges).not.toHaveBeenCalled();
-    expect(xyflowState.fitView).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        nodes: [expect.objectContaining({ id: target.id, position: target.position })],
-      })
-    );
-
-    currentChanges.mockClear();
-    const movedTarget = { ...target, position: { x: 4800, y: 2400 } };
-    await renderViewport({
-      nodesWithImpact: [movedTarget],
-      canSelectNodes: false,
-      onNodesChange: currentChanges,
-    });
-    retainedClick(new MouseEvent('click'), target);
-    expect(currentChanges).not.toHaveBeenCalled();
-    expect(xyflowState.fitView).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        nodes: [expect.objectContaining({ id: target.id, position: movedTarget.position })],
-      })
-    );
-  });
-
-  it('frames compact groups once, without waiting for hidden origins to be measured', async () => {
-    const source = { id: 'origin', position: { x: 0, y: 0 }, data: {}, hidden: true };
-    const model = {
-      id: 'model',
-      position: { x: 400, y: 0 },
-      data: {},
-      measured: { width: 320, height: 90 },
-    };
-    const props = { sourceCatalogueCanvasId: 'folded' };
-    await renderViewport({ ...props, nodesWithImpact: [source] });
-    expect(xyflowState.fitView).not.toHaveBeenCalled();
-    await renderViewport({ ...props, nodesWithImpact: [source, model] });
-    expect(xyflowState.fitView).toHaveBeenCalledExactlyOnceWith({ padding: 0.32, maxZoom: 0.82 });
-    await renderViewport({
-      ...props,
-      nodesWithImpact: [{ ...source, hidden: false, measured: model.measured }, model],
-    });
-    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the graph surface mounted and fits only the newly opened document', async () => {
-    await renderViewport({ sourceCatalogueCanvasId: 'orders' });
-    const surface = screen.getByTestId('canvas-viewport');
-    const node = { id: 'item', position: { x: 120, y: 80 }, data: {} };
-    const sales = {
-      sourceCatalogueCanvasId: 'sales',
-      nodesWithImpact: [{ ...node, measured: { width: 384, height: 170 } }],
-    };
-    await renderViewport({ sourceCatalogueCanvasId: 'sales', nodesWithImpact: [node] });
-    expect(screen.getByTestId('canvas-viewport')).toBe(surface);
-    expect(xyflowState.fitView).not.toHaveBeenCalled();
-    await renderViewport(sales);
-    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
-    await renderViewport(sales);
-    await renderViewport({
-      ...sales,
-      sourceCatalogueCanvasId: 'items',
-      viewport: { x: 8, y: 9, zoom: 1 },
-    });
-    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
-    expect(xyflowState.setViewport).toHaveBeenCalledWith({ x: 8, y: 9, zoom: 1 }, { duration: 0 });
-  });
-
-  it.each(['onZoomIn', 'onZoomOut', 'onFitView'] as const)(
-    'remembers %s once and ignores later search moves',
-    async (control) => {
-      const viewport = { x: -240, y: 88, zoom: 1.28 };
-      const onViewportChange = vi.fn();
-      const props = { sourceCatalogueCanvasId: 'sales', onViewportChange };
-      await renderViewport(props);
-      const end = xyflowState.lastReactFlowProps?.onMoveEnd as (
-        event: null,
-        value: typeof viewport
-      ) => void;
-      xyflowState.controls[control]?.();
-      end(null, viewport);
-      end(null, { x: 10, y: 15, zoom: 1 });
-      expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(viewport);
-      await renderViewport({ ...props, viewport });
-      xyflowState.setViewport.mockClear();
-      await renderViewport({ ...props, viewport });
-      expect(xyflowState.setViewport).not.toHaveBeenCalled();
-    }
-  );
-
-  it('observes the whole dock for automatic framing while Properties shares its width', async () => {
-    const observe = watchResizeTargets();
-    try {
-      await renderViewport({
-        sourceCatalogueCanvasId: 'orders',
-        wrapInspector: (surface) => (
-          <div data-testid="dock" data-canvas-inspector-dock="">
-            {surface}
-          </div>
-        ),
-        nodesWithImpact: [
-          { id: 'a', position: { x: 10, y: 20 }, data: {}, measured: { width: 320, height: 140 } },
-        ],
-      });
-      expect(observe).toHaveBeenCalledWith(screen.getByTestId('dock'));
-      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
-      expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  function watchResizeTargets(): ReturnType<typeof vi.fn> {
-    const observe = vi.fn();
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = observe;
-        disconnect = vi.fn();
-      }
-    );
-    return observe;
-  }
-
-  it('does not register resize auto-fit for a deliberately clipped document', async () => {
-    const observe = watchResizeTargets();
-    try {
-      await renderViewport({
-        sourceCatalogueCanvasId: 'orders',
-        viewport: { x: -480, y: 0, zoom: 1.28 },
-        nodesWithImpact: [
-          {
-            id: 'clipped',
-            data: {},
-            position: { x: 0, y: 0 },
-            measured: { width: 320, height: 140 },
-          },
-        ],
-      });
-      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
-      expect(xyflowState.fitView).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('restores a persisted viewport instead of forcing fitView', async () => {
-    await renderViewport({
-      viewport: { x: 120, y: 48, zoom: 0.68 },
-    });
-
-    expect(xyflowState.lastReactFlowProps).toMatchObject({
-      fitView: false,
-      defaultViewport: { x: 120, y: 48, zoom: 0.68 },
-    });
-    expect(xyflowState.setViewport).toHaveBeenCalledWith(
-      { x: 120, y: 48, zoom: 0.68 },
-      { duration: 0 }
-    );
   });
 
   it('keeps read-only nodes movable and inspectable without enabling semantic graph edits', async () => {

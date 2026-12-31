@@ -41,7 +41,7 @@ export function buildGeneratedDraft(
     sourceObjectId: usesProofSource ? `relation/${sourceDatabaseName}/raw/orders` : 'raw.orders',
   };
   const fields = terminalTransformPreview
-    ? [{ name: 'customer', dataType: 'string' }]
+    ? [{ name: 'customer', dataType: 'string', nullable: false }]
     : [
         { name: 'order_id', dataType: 'integer' },
         { name: 'total', dataType: 'decimal' },
@@ -95,7 +95,7 @@ export function buildGeneratedDraft(
             nullable: false,
           })),
           config: {
-            database: 'legacy_warehouse',
+            database: usesProofSource ? sourceDatabaseName : 'legacy_warehouse',
             schema: 'raw',
             table: 'orders',
             alias: 'orders_source',
@@ -106,7 +106,7 @@ export function buildGeneratedDraft(
         id: 'dvt-transform-1',
         name: 'Transform 1',
         pluginId: 'dvt',
-        kind: terminalTransformPreview ? 'transform' : 'dvt:transform',
+        kind: 'dvt:transform',
         role: 'transform',
         status: 'idle',
         tags: ['authoring'],
