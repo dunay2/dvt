@@ -1,6 +1,6 @@
 /** Project the selected run's events into artifact evidence, without UI dependencies. */
 import {
-  DvtPostgresPublicationEvidenceSchema,
+  readDvtPostgresPublicationEvidence,
   StepArtifactRefSchema,
   type StepArtifactRef,
 } from '@dvt/contracts';
@@ -13,9 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function matchesReceipt(start: RunEvent, end: RunEvent, artifact: ProvenanceArtifact): boolean {
-  const receipt = DvtPostgresPublicationEvidenceSchema.safeParse(
-    end.payload?.['resultEvidence']
-  ).data;
+  const receipt = readDvtPostgresPublicationEvidence(end.payload?.['resultEvidence']);
   if (!receipt || start.runSeq >= end.runSeq) return false;
   const sql = receipt.projection.sqlArtifact;
   return (

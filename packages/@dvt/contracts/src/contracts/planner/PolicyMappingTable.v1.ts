@@ -3,8 +3,11 @@
  *
  * ## Problem
  *
- * Each adapter publishes an explicit normative mapping table for auditing
- * policy enforcement. The table identifies
+ * `AdapterPolicyMapper<TRetry, TTimeout, TConcurrency>` defines how an adapter
+ * implements policy mapping at the TypeScript type level. However, the
+ * requirement from §13 is that each adapter/runtime integration also publishes
+ * one **explicit normative mapping table** — a static, human-readable audit
+ * artifact that documents:
  *
  * - which canonical policy classes the adapter can honor
  * - what runtime enforcement shape each class maps to
@@ -106,14 +109,14 @@ export interface AdapterPolicyMappingTable {
  * This is the reference implementation for `AdapterPolicyMappingTable`.
  * All other adapter packages MUST export an equivalent table.
  *
- * Plan admission belongs to `workflows/runPlanWorkflow.stepExecution.ts`.
- * Activity retries use `workflows/workflowArtifactHelpers.ts`. Remote
- * activity slots are a separate deployment setting in TemporalWorkerHost.
+ * Matches the runtime behavior implemented in
+ * `@dvt/adapter-temporal/src/TemporalPolicyMapper.ts` and the plan-wide
+ * admission bound in `workflows/runPlanWorkflow.stepExecution.ts`.
  */
 export const TEMPORAL_POLICY_MAPPING_TABLE: AdapterPolicyMappingTable = {
   adapterId: 'temporal',
   adapterVersion: '1.1.0',
-  lastReviewedDate: '2026-12-26',
+  lastReviewedDate: '2026-10-15',
   entries: [
     // ── Retry ────────────────────────────────────────────────────────────
     {
@@ -159,7 +162,7 @@ export const TEMPORAL_POLICY_MAPPING_TABLE: AdapterPolicyMappingTable = {
       canHonor: true,
       runtimeEnforcement:
         'RunPlanWorkflow admits at most one logical step activity per plan at a time.',
-      notes: 'Each worker process sets its own activity capacity at startup.',
+      notes: 'Worker capacity hints are separate operational limits, not per-plan enforcement.',
     },
     {
       policyCategory: 'concurrency',

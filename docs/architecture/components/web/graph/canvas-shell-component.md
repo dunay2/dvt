@@ -137,17 +137,6 @@ The shell groups its inputs by responsibility:
 
 ## Current topology after hard cut
 
-An admitted `StartRun` closes the plan dialog and navigates to the returned Run ID.
-Opening the outgoing Flow's SQL drawer here would resize a graph being removed and
-overwrite the user's layout. Only explicit drawer commands and operations that
-render their result in the drawer, such as a data sample, may reveal it.
-
-```mermaid
-flowchart LR
-  Receipt[StartRun receipt] --> Detail[Open Run by ID]
-  Sample[Show data sample] --> Drawer[Reveal operational drawer]
-```
-
 ```mermaid
 flowchart LR
   Controller["useCanvasController"] --> Route["Canvas.tsx"]
@@ -956,13 +945,6 @@ current query-metadata projection: validated canonical authority, including its
 sidecar, and declared column facts. Missing or invalid native authority and
 non-native nodes retain their current metadata as invalidation inputs. Existing
 source-publication, edge/binding, scope and request-currentness guards remain.
-
-For [#3207](https://github.com/dunay2/dvt/issues/3207), compare effective
-destinations in the current Flow with the acknowledged revision of that same
-Flow. Resolve instance references with the shared PostgreSQL projection once
-per saved node set. An instance can inherit a table or declare its own target
-without copying the definition's metadata. A different unacknowledged target
-keeps preview and start blocked until its own confirmation or explicit discard.
 
 When an input changes on a Model that displayed a reconnect notice, the card
 keeps that row in place and displays “Checking inputs” until the current

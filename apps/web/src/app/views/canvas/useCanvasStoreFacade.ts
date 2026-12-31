@@ -82,6 +82,7 @@ type CanvasStoreFacade = {
     typeof useCanvasInteractionStore.getState
   >['closeContextualWorkbench'];
   userPermissions: UserPermissions;
+  showBottomDrawer: () => void;
   inspectorPanelVisible: boolean;
   gridSize: number;
   canvasPalette: CanvasHexColor;
@@ -148,6 +149,7 @@ export function useCanvasStoreFacade(): CanvasStoreView {
     (state) => state.closeContextualWorkbench
   );
   const userPermissions = useAuthorizationStore((state) => state.userPermissions);
+  const showBottomDrawer = useUiLayoutStore((state) => state.showBottomDrawer);
   const workspaceLayoutKey = `${selectedTenant}::${selectedProject}::${selectedEnvironment}`;
   const inspector = useCanvasInspectorPanel();
   const appearance = useCanvasAppearance();
@@ -174,6 +176,7 @@ export function useCanvasStoreFacade(): CanvasStoreView {
     currentRun,
     closeContextualWorkbench,
     userPermissions,
+    showBottomDrawer,
     selectedNodeIds: selectedNodes,
     ...inspector,
     ...appearance,

@@ -9,7 +9,6 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { CanvasOutputPicker } from './CanvasOutputPicker';
-import { ReviewedRequirements } from './CanvasFlowRequirements';
 import { CanvasNodeHeaderAction } from '../../components/canvas/CanvasNodeMenuTrigger';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { Button } from '../../components/ui/button';
@@ -34,8 +33,7 @@ type Review = NonNullable<PlanRunReadinessReadModel['outputReview']>;
 type Choice = Readonly<{
   outputs: readonly CanvasPreviewOutputCandidate[];
   selected?: Review['selected'];
-  maxParallel: number;
-  choose: (ids: string[], maxParallel?: number) => void;
+  choose: (id: string) => void;
   copy: CanvasViewCopy;
 }>;
 
@@ -54,10 +52,10 @@ function useCardAction({ outputs, selected, choose, copy }: Choice) {
           data-slot="canvas-output-plan"
           aria-label={label}
           title={label}
-          aria-pressed={selected?.some((item) => item.id === id) ?? false}
+          aria-pressed={selected?.id === id}
           onClick={(event) => {
             event.stopPropagation();
-            choose([id]);
+            choose(id);
           }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
@@ -65,11 +63,11 @@ function useCardAction({ outputs, selected, choose, copy }: Choice) {
         </button>
       );
     },
-    [names, selected, choose, copy.previewReviewPlan]
+    [names, selected?.id, choose, copy.previewReviewPlan]
   );
 }
 
-function OutputSelector({ outputs, selected, maxParallel, choose, copy }: Choice) {
+function OutputSelector({ outputs, selected, choose, copy }: Choice) {
   if (outputs.length === 1) {
     const only = outputs[0]!;
     if (selected)
@@ -79,7 +77,7 @@ function OutputSelector({ outputs, selected, maxParallel, choose, copy }: Choice
         </strong>
       );
     return (
-      <Button variant="outline" size="sm" onClick={() => choose([only.id])}>
+      <Button variant="outline" size="sm" onClick={() => choose(only.id)}>
         <span className={styles.outputName} title={only.name}>
           {copy.previewReviewPlan} · {only.name}
         </span>
@@ -87,29 +85,30 @@ function OutputSelector({ outputs, selected, maxParallel, choose, copy }: Choice
     );
   }
   return (
-    <CanvasOutputPicker
-      outputs={outputs}
-      selected={selected}
-      maxParallel={maxParallel}
-      choose={choose}
-      copy={copy}
-    />
+    <select
+      value={selected?.id ?? ''}
+      aria-label={copy.previewChooseOutputMessage}
+      title={copy.previewChooseOutputMessage}
+      onChange={(event) => choose(event.target.value)}
+    >
+      <option value="" disabled>
+        {copy.previewReviewPlan}…
+      </option>
+      {outputs.map(({ id, name }) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+    </select>
   );
 }
 
 function PlanDetails({
-  choose,
   review,
   copy,
   summary,
   id,
-}: Readonly<{
-  choose: Choice['choose'];
-  review: Review;
-  copy: CanvasViewCopy;
-  summary: string;
-  id: string;
-}>) {
+}: Readonly<{ review: Review; copy: CanvasViewCopy; summary: string; id: string }>) {
   const { selected } = review;
   const { inputs, targets, sourceLabel } = describePlanScope(review, copy);
   return (
@@ -126,20 +125,13 @@ function PlanDetails({
         </div>
         <div>
           <dt>{copy.previewReviewModel}</dt>
-          <dd>{selected.map((item) => item.model).join(', ')}</dd>
+          <dd>{selected.model}</dd>
         </div>
         <div>
           <dt>{copy.planPreviewTargetLabel}</dt>
           <dd>{targets}</dd>
         </div>
-        {selected.length > 1 && (
-          <div>
-            <dt>{copy.previewPublicationLimit}</dt>
-            <dd>{review.maxParallel === 1 ? copy.previewOneAtATime : review.maxParallel}</dd>
-          </div>
-        )}
       </dl>
-      <ReviewedRequirements review={review} choose={choose} />
       <p role="status">{summary}</p>
     </section>
   );
@@ -199,7 +191,6 @@ function outputChoices(
   const choice = {
     outputs: canSelect && outputs ? outputs : noOutputs,
     selected: review?.selected,
-    maxParallel: review?.maxParallel ?? 1,
     choose,
     copy,
   };
@@ -228,7 +219,7 @@ function PlanBar({
   return (
     <div className={styles.previewChoices} data-slot="flow-bar">
       {visible && review && open && (
-        <PlanDetails choose={choice.choose} id={id} review={review} copy={copy} summary={summary} />
+        <PlanDetails id={id} review={review} copy={copy} summary={summary} />
       )}
       <div className={styles.flowRow}>
         <strong className={styles.flowTitle}>
@@ -274,21 +265,22 @@ export function CanvasPreviewOutputChoices({
   const [open, setOpen] = useState(false);
   const select = useCanvasInteractionStore((state) => state.setSelectedNodes);
   const choose = useCallback(
-    (outputs: string[], maxParallel?: number) => {
-      select(outputs, maxParallel);
+    (output: string) => {
+      select([output]);
       setOpen(true);
     },
     [select]
   );
   const { choice, review, visible } = outputChoices(readiness, canSelect, copy, choose);
   const action = useCardAction(choice);
-  const locate = (ids: string[], maxParallel?: number) => {
-    choose(ids, maxParallel);
-    if (ids.length === 1) onFocusOutput?.(ids[0]!);
+  const locate = (output: string) => {
+    choose(output);
+    onFocusOutput?.(output);
   };
   return (
     <>
       <CanvasNodeHeaderAction.Provider value={action}>{children}</CanvasNodeHeaderAction.Provider>
+      <CanvasOutputPicker outputs={choice.outputs} choose={locate} copy={copy} />
       <PlanBar
         cardControl={cardControl}
         visible={visible}

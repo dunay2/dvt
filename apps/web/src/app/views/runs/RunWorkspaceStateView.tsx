@@ -32,7 +32,7 @@ type RunWorkspaceStateProps = {
   workspace: RunWorkspaceViewModel;
   onRetryEventFeed?: () => void;
   runControls?: RunControlCommandController;
-  publicationRows?: (nodeId: string) => ReactNode;
+  publicationRows?: ReactNode;
 };
 
 function deriveMaterializationEvidence(
@@ -53,7 +53,9 @@ export function RunWorkspaceStateView({
 }: RunWorkspaceStateProps) {
   const { copy, language: locale } = useRunStatesCopy();
   const { snapshot } = workspace;
-  const { selectedTab, selectTab, canInspectResult, tabBar } = useRunDetailTabPosition(snapshot);
+  const { selectedTab, selectTab, canInspectResult, tabBar } = useRunDetailTabPosition(
+    snapshot.status
+  );
   if (selectedTab === 'models')
     return (
       <WorkbenchStateFrame title={copy.runsTitle} slotPrefix="runs-state" bodyClassName="p-0">
@@ -114,7 +116,7 @@ export function RunWorkspaceStateView({
 
         <TabsContent value="result" className={styles.content}>
           <RunResultPanel
-            publications={snapshot.publications}
+            publication={snapshot.publication}
             evidence={materializationEvidence}
             durationLabel={
               materializationEvidence && formatRunDuration(materializationEvidence.durationMs)

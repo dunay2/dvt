@@ -54,6 +54,7 @@ type ExecutionActionsHookCommonProps = Readonly<{
   workspaceNodeIds: string[];
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan: boolean;
+  showBottomDrawer: () => void;
 }>;
 
 type ControlledExecutionActionsHookHostProps = Readonly<
@@ -90,6 +91,7 @@ export type RenderExecutionActionsHarnessArgs = {
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan?: boolean;
   canRun?: boolean;
+  showBottomDrawer?: () => void;
 };
 
 type ResolvedExecutionActionsHarnessArgs = Omit<
@@ -111,6 +113,7 @@ type ResolvedExecutionActionsHarnessArgs = Omit<
   | 'flushDraftForExecution'
   | 'canPlan'
   | 'canRun'
+  | 'showBottomDrawer'
 > & {
   currentPlan: PlanViewModel | null;
   initialPlan: PlanViewModel | null;
@@ -131,6 +134,7 @@ type ResolvedExecutionActionsHarnessArgs = Omit<
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
   canPlan: boolean;
   canRun: boolean;
+  showBottomDrawer: () => void;
 };
 
 function ExecutionActionsHookView({
@@ -228,6 +232,7 @@ function resolveCommonHookProps(
     runAdmission: args.canRun
       ? { allowed: true }
       : { allowed: false, reason: 'authorization_denied' },
+    showBottomDrawer: args.showBottomDrawer,
   };
 }
 
@@ -263,6 +268,7 @@ function resolveHarnessArgs(
     selectionIntent: args.selectionIntent ?? createCanvasExecutionSelectionIntent([]),
     canPlan: args.canPlan ?? true,
     canRun: args.canRun ?? true,
+    showBottomDrawer: args.showBottomDrawer ?? vi.fn<() => void>(),
   };
 }
 
@@ -505,6 +511,7 @@ export function renderExecutionActionsHarness(initialArgs: RenderExecutionAction
   workspaceFilesQuery: IWorkspaceFilesQueryPort;
   graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
+  showBottomDrawer: ResolvedExecutionActionsHarnessArgs['showBottomDrawer'];
   queryClient: QueryClient;
 } {
   let currentArgs = resolveHarnessArgs(initialArgs);
@@ -575,6 +582,7 @@ export function renderExecutionActionsHarness(initialArgs: RenderExecutionAction
     graphDbtWorkspaceArtifactPublicationCommand:
       currentArgs.graphDbtWorkspaceArtifactPublicationCommand,
     graphDbtModelCompilationQuery: currentArgs.graphDbtModelCompilationQuery,
+    showBottomDrawer: currentArgs.showBottomDrawer,
     queryClient,
   };
 }

@@ -125,15 +125,13 @@ export function useCanvasControllerRuntime(environment: CanvasEnvironment) {
   ]);
   const canMutateActiveCanvas = runtimePolicy.commands.canMutateGraph;
   const canSelectExecution = runtimePolicy.commands.canPlan || runtimePolicy.commands.canRun;
-  const maxParallel = store.executionSelectionIntent.maxParallel;
   const executionSelectionIntent = useMemo(
     () =>
       createCanvasExecutionSelectionIntent(
         executionScope.selectedNodeIds,
-        executionScope.selectionMode,
-        maxParallel
+        executionScope.selectionMode
       ),
-    [executionScope.selectedNodeIds, executionScope.selectionMode, maxParallel]
+    [executionScope.selectedNodeIds, executionScope.selectionMode]
   );
 
   return {

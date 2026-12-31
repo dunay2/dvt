@@ -2,10 +2,7 @@
 import type { ExecutionPlan } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
-import {
-  projectRunPlanSource,
-  projectRunPlanEvidence,
-} from '../../../src/application/services/runPlanProvenance.js';
+import { projectRunPlanSource } from '../../../src/application/services/runPlanProvenance.js';
 import { deriveRunReadEvidenceModel } from '../../../src/application/services/runReadEvidenceModel.js';
 
 const scope = { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' };
@@ -158,13 +155,11 @@ describe('retained dbt project in a Run snapshot', () => {
       ...patch,
       observability: { extra: { planPreviewProvenance: source } },
     });
-    const planRecord = { ...record, ...identity, canonicalPlanJson };
     return deriveRunReadEvidenceModel({
       snapshot: { runId: 'run_1', status: 'FAILED' },
       workflowSnapshot: null,
       planId: record.planId,
-      planRecord,
-      retained: projectRunPlanEvidence(planRecord),
+      planRecord: { ...record, ...identity, canonicalPlanJson },
     });
   }
 

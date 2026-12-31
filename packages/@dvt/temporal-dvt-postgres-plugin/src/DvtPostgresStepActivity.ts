@@ -15,21 +15,14 @@ import {
 } from '@dvt/adapter-temporal';
 import {
   DVT_POSTGRES_PLUGIN_CONTEXT_KEY,
-  dvtPostgresPublicationDependencies,
-  type DvtPostgresRunBindingV1,
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
   parseDvtPostgresPluginContext,
-  resolveDvtPostgresRunBinding,
-  type DvtOperationalRunWorkloadV1,
   type RunExecutionContext,
 } from '@dvt/contracts';
 
 import { DvtPostgresExecutionRejectedError } from './dvtPostgresPluginErrors.js';
-import type {
-  DvtPostgresStepActivityDeps,
-  DvtPostgresPluginExecutionInput,
-} from './dvtPostgresPluginTypes.js';
+import type { DvtPostgresStepActivityDeps } from './dvtPostgresPluginTypes.js';
 
 export const DVT_POSTGRES_PLUGIN_ID = 'dvt-postgres' as const;
 
@@ -43,7 +36,16 @@ export class DvtPostgresStepActivity implements StepActivity {
     if (ref === undefined) reject(`RUN_EXECUTION_CONTEXT_REQUIRED:${step.stepId}`);
 
     const runExecutionContext = await this.deps.runExecutionContextReader.resolve(ref);
-    const pluginContext = resolveStepContext(step, config.data, context, runExecutionContext);
+    const rawPluginContext = runExecutionContext.pluginContexts[DVT_POSTGRES_PLUGIN_CONTEXT_KEY];
+    if (rawPluginContext === undefined) reject(`DVT_PLUGIN_CONTEXT_REQUIRED:${step.stepId}`);
+
+    let pluginContext;
+    try {
+      pluginContext = parseDvtPostgresPluginContext(rawPluginContext);
+    } catch {
+      reject(`DVT_PLUGIN_CONTEXT_INVALID:${step.stepId}`);
+    }
+    assertContextAlignment(config.data, context, runExecutionContext, pluginContext.connectionRef);
 
     try {
       const result = await this.deps.runner.execute({
@@ -76,106 +78,32 @@ export function createDvtPostgresPluginProfile(
   };
 }
 
-function resolveStepContext(
-  step: StepDefinition,
-  workload: DvtOperationalRunWorkloadV1,
-  activity: StepExecutionContext,
-  context: RunExecutionContext
-): DvtPostgresPluginExecutionInput['pluginContext'] {
-  const { stepId } = step;
-  const raw = context.pluginContexts[DVT_POSTGRES_PLUGIN_CONTEXT_KEY];
-  if (raw === undefined) reject(`DVT_PLUGIN_CONTEXT_REQUIRED:${stepId}`);
-  let plugin;
-  try {
-    plugin = parseDvtPostgresPluginContext(raw);
-  } catch {
-    reject(`DVT_PLUGIN_CONTEXT_INVALID:${stepId}`);
-  }
-  assertContextAlignment(workload, activity, context, plugin.connectionRef);
-  const binding = resolveDvtPostgresRunBinding(
-    {
-      runId: activity.runContext.runId,
-      planId: context.planId,
-      planVersion: context.planVersion,
-      planSha256: context.planSha256,
-    },
-    plugin.publications,
-    stepId,
-    workload
-  );
-  if (!binding) reject(`DVT_PUBLICATION_BINDING_INVALID:${stepId}`);
-  return {
-    sourcePublications: sourcePublications(step, workload, plugin.publications),
-    credentialRef: plugin.credentialRef,
-    publicationToken: binding.publicationToken,
-    expectedPredecessorToken: binding.expectedPredecessorToken,
-  };
-}
-
-function sourcePublications(
-  step: StepDefinition,
-  workload: DvtOperationalRunWorkloadV1,
-  bindings: readonly DvtPostgresRunBindingV1[]
-): DvtPostgresPluginExecutionInput['pluginContext']['sourcePublications'] {
-  const required = new Set(step.dependsOn);
-  const dependencies = dvtPostgresPublicationDependencies(workload, bindings);
-  if (
-    !dependencies ||
-    step.dependsOn.length !== required.size ||
-    dependencies.stepIds.length !== required.size ||
-    dependencies.stepIds.some((id) => !required.has(id))
-  ) {
-    reject(`DVT_PUBLICATION_DEPENDENCIES_INVALID:${step.stepId}`);
-  }
-  return dependencies.sources.map(({ schema, relation, publicationToken }) => ({
-    schema,
-    relation,
-    publicationToken,
-  }));
-}
-
-function sameScope(
-  scope: DvtOperationalRunWorkloadV1['scope'],
-  run: StepExecutionContext['runContext']
-): boolean {
-  return (
-    scope.tenantId === run.tenantId &&
-    scope.projectId === run.projectId &&
-    scope.environmentId === run.environmentId
-  );
-}
-
-function assertAttempt(activity: StepExecutionContext, context: RunExecutionContext): void {
-  const { executionIdentity, runContext } = activity;
-  const ref = runContext.runExecutionContextRef;
-  if (
-    executionIdentity.runId !== runContext.runId ||
-    context.targetAdapter !== runContext.targetAdapter
-  )
-    reject('DVT_EXECUTION_PLAN_MISMATCH');
-  if (context.planId !== ref?.planId || context.planVersion !== ref.planVersion)
-    reject('DVT_EXECUTION_PLAN_MISMATCH');
-  if (
-    executionIdentity.tenantId !== runContext.tenantId ||
-    executionIdentity.environmentId !== runContext.environmentId
-  )
-    reject('DVT_EXECUTION_SCOPE_MISMATCH');
-}
-
 function assertContextAlignment(
-  config: DvtOperationalRunWorkloadV1,
-  activity: StepExecutionContext,
-  context: RunExecutionContext,
+  config: ReturnType<typeof DvtOperationalRunWorkloadV1Schema.parse>,
+  activityContext: StepExecutionContext,
+  runExecutionContext: RunExecutionContext,
   connectionRef: { readonly connectionId: string; readonly provider: string }
 ): void {
-  assertAttempt(activity, context);
-  if (!sameScope(config.scope, activity.runContext) || !sameScope(context, activity.runContext))
+  const scope = config.scope;
+  const run = activityContext.runContext;
+  if (
+    scope.tenantId !== run.tenantId ||
+    scope.projectId !== run.projectId ||
+    scope.environmentId !== run.environmentId ||
+    runExecutionContext.tenantId !== run.tenantId ||
+    runExecutionContext.projectId !== run.projectId ||
+    runExecutionContext.environmentId !== run.environmentId ||
+    activityContext.executionIdentity.tenantId !== run.tenantId ||
+    activityContext.executionIdentity.environmentId !== run.environmentId
+  ) {
     reject('DVT_EXECUTION_SCOPE_MISMATCH');
+  }
   if (
     connectionRef.connectionId !== config.connectionRef.connectionId ||
     connectionRef.provider !== config.connectionRef.provider
-  )
+  ) {
     reject('DVT_CONNECTION_CONTEXT_MISMATCH');
+  }
 }
 
 function reject(message: string): never {

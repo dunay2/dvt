@@ -95,7 +95,7 @@ describe('Canvas persisted run reference', () => {
 
   it('restores the exact completed sink result from the run referenced by the route', async () => {
     const runSnapshot = createRunPublicationSnapshot({ runId: 'run-returned' });
-    const { target } = runSnapshot.publications![0]!;
+    const { target } = runSnapshot.publication!;
     runsQueryMocks.useRunSnapshotQuery.mockImplementation((_workspaceLayoutKey, runId) => ({
       data: runId === 'run-returned' ? runSnapshot : null,
     }));

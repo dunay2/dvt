@@ -12,7 +12,6 @@ import type {
   DbtModelPreviewSql,
   DbtModelSqlSelection,
   DvtProtectedWorkspaceGraphProvenance,
-  DvtPreviewConcurrency,
   ExecutionPlan,
   ExecutionSelection,
   GenericGraphSourceV1,
@@ -24,8 +23,6 @@ import type {
   PlanPreviewSelectionRejection,
   RunParameterOverride,
 } from '@dvt/contracts';
-import { DVT_REJECTIONS } from '@dvt/contracts';
-import { PlannerError, PlannerErrorCode } from '@dvt/planner';
 
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
 
@@ -47,7 +44,6 @@ type PreviewPlanCommandCommon = {
 export type PreviewPlanCommand =
   | (PreviewPlanCommandCommon & {
       readonly provenance: DvtProtectedWorkspaceGraphProvenance;
-      readonly concurrency: DvtPreviewConcurrency;
       readonly graphSource?: never;
     })
   | (PreviewPlanCommandCommon & {
@@ -56,6 +52,7 @@ export type PreviewPlanCommand =
       readonly inspectDbtModel?: DbtModelSqlSelection;
       readonly parameterOverrides?: readonly RunParameterOverride[];
     });
+
 function previewSelectionInput(command: PreviewPlanCommand) {
   if (command.graphSource === undefined) {
     return { selection: command.selection, provenance: command.provenance };
@@ -109,42 +106,6 @@ function planForAdmission(
   return { ...build, plan: bindDbtInvocationPlan(build.plan, provenance, variables) };
 }
 
-type PreviewSelection = Extract<
-  Awaited<ReturnType<ResolveAuthorizedPreviewSelectionService['execute']>>,
-  { ok: true }
->['value'];
-
-async function compilePreview(
-  planner: IPlanner,
-  selection: PreviewSelection,
-  command: PreviewPlanCommand,
-  context: AuthorizedCommandExecutionContext
-): Promise<Awaited<ReturnType<IPlanner['buildPlan']>> | undefined> {
-  const plannerInputSeed = {
-    graphSource: selection.graphSource,
-    policies: command.graphSource === undefined ? { concurrency: command.concurrency } : undefined,
-    selection: {
-      selectedNodeIds: selection.nodeIds,
-    } satisfies PlannerSelection,
-    decisionScope: {
-      nodeIds: selection.decisionScopeNodeIds,
-      requestedRootNodeIds: selection.requestedRootNodeIds,
-    },
-    ...(command.observability === undefined ? {} : { observability: command.observability }),
-  };
-
-  const plannerInput = resolveAuthorizedPlannerInputEnvelope(plannerInputSeed, context);
-  try {
-    const build = await planner.buildPlan(plannerInput);
-    return planForAdmission(build, command.provenance, selection.dbtVariablesJson);
-  } catch (error) {
-    if (command.graphSource !== undefined) throw error;
-    if (error instanceof PlannerError && error.code === PlannerErrorCode.GRAPH_CYCLE)
-      return undefined;
-    throw error;
-  }
-}
-
 export class PreviewPlanUseCase {
   private readonly planAdmission: StoredPlanAdmissionCoordinator;
 
@@ -189,18 +150,26 @@ export class PreviewPlanUseCase {
       };
     }
 
-    const compiled = await compilePreview(
-      this.deps.planner,
-      previewSelection.value,
-      command,
-      context
+    const plannerInputSeed = {
+      graphSource: previewSelection.value.graphSource,
+      selection: {
+        selectedNodeIds: previewSelection.value.nodeIds,
+      } satisfies PlannerSelection,
+      decisionScope: {
+        nodeIds: previewSelection.value.decisionScopeNodeIds,
+        requestedRootNodeIds: previewSelection.value.requestedRootNodeIds,
+      },
+      ...(command.observability === undefined ? {} : { observability: command.observability }),
+    };
+
+    const plannerInput = resolveAuthorizedPlannerInputEnvelope(plannerInputSeed, context);
+
+    const buildResult = await this.deps.planner.buildPlan(plannerInput);
+    const compiled = planForAdmission(
+      buildResult,
+      command.provenance,
+      previewSelection.value.dbtVariablesJson
     );
-    if (!compiled) {
-      return {
-        kind: PREVIEW_PLAN_RESULT_KIND.selectionRejected,
-        rejection: DVT_REJECTIONS.runDependentTarget,
-      };
-    }
     const admission = await this.planAdmission.admit(compiled, command.targetAdapter);
 
     if (!admission.accepted) {

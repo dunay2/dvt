@@ -1,4 +1,4 @@
-/** Start a Run and navigate to its receipt once, without changing the outgoing layout. */
+/** Start an admitted Run and delegate its operational reveal to the existing layout owner. */
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { canvasViewCopy } from './copy';
@@ -14,7 +14,7 @@ import type { PlanRunReadinessEvaluation } from './canvasPlanReadiness';
 
 type UseCanvasRunStartHandlerArgs = Pick<
   UseCanvasExecutionActionsParams,
-  'onRunStarted' | 'runsService' | 'sessionContext' | 'shellFeedback'
+  'onRunStarted' | 'runsService' | 'sessionContext' | 'showBottomDrawer' | 'shellFeedback'
 > & {
   observeReadiness: () => PlanRunReadinessEvaluation;
   setPlanModalOpen: SetPlanModalOpen;
@@ -26,6 +26,7 @@ export function useCanvasRunStartHandler({
   onRunStarted,
   runsService,
   sessionContext,
+  showBottomDrawer,
   setPlanModalOpen,
   shellFeedback,
   scopeKey,
@@ -92,6 +93,7 @@ export function useCanvasRunStartHandler({
 
     setSubmission(null);
     setPlanModalOpen(false);
+    showBottomDrawer();
 
     shellFeedback.success(canvasViewCopy.runStartedMessage);
     onRunStarted(result.runId);
