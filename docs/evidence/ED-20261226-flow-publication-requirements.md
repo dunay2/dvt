@@ -75,6 +75,12 @@ active document and its project entry. The snapshot test starts from a saved
 project with two Flows and validates the result against the draft contract.
 It also checks that the other Flow is preserved.
 
+Restoring a reviewed Git revision applies its requirements and stages with
+its graph. The revision can remove both fields. The project keeps the current
+access policy, environment and document kind. The test restores a version
+without a consumer and then restores the version with that consumer and its
+prerequisites. Invalid references still reject the replacement.
+
 ## Optional stages
 
 [Design](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105461983) under
