@@ -213,6 +213,25 @@ describe('useCanvasExecutionDraftFlush', () => {
     vi.clearAllMocks();
   });
 
+  it('flushes the same effective prerequisites as readiness for a staged revision', async () => {
+    const draft = buildAuthoringDraft();
+    draft.canvas = { ...draft.canvas, publicationStages: [['transform-node'], ['sink-node']] };
+    const state = buildDraftState('rev-1');
+    const graphDraftState = { ...state, record: { ...state.record!, draft } };
+    const args = buildHookArgs({ graphDraftState, currentDraftPayload: draft });
+    const harness = renderFlushHook(args);
+    await harness.render();
+    try {
+      harness.refs().lastSavedSignatureRef.current = args.currentDraftPayloadSignature;
+      await expect(harness.latest()!()).resolves.toMatchObject({
+        ok: true,
+        publicationRequirements: [{ publicationId: 'sink-node', requires: ['transform-node'] }],
+      });
+    } finally {
+      harness.cleanup();
+    }
+  });
+
   it('joins the actual autosave before its saving state reaches a React commit', async () => {
     const scenario = buildAutosaveReceiptScenario();
     const harness = renderFlushHook(scenario.args);

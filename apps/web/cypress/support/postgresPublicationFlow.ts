@@ -1,6 +1,6 @@
 /** Configure, submit and verify one PostgreSQL publication through the protected UI. */
 import {
-  DvtPostgresPublicationEvidenceSchema,
+  DvtPostgresPublicationsSchema,
   SourceDataSampleResponseSchema,
   WorkspaceGraphAuthoringDraftSchema,
   type DvtPostgresPublicationEvidence,
@@ -99,7 +99,11 @@ export function runPublicationModel({
         })
         .then(({ status, body }) => {
           expect(status).to.equal(200);
-          const evidence = DvtPostgresPublicationEvidenceSchema.parse(body.publication);
+          expect(body).not.to.have.property('publication');
+          const receipts = DvtPostgresPublicationsSchema.parse(body.publications);
+          expect(receipts).to.have.length(1);
+          const evidence = receipts[0]!;
+          expect(evidence.publication.nodeId).to.equal(modelId);
           expect(evidence.plan.sha256).to.equal(planSha);
           expect(evidence.environmentId).to.equal(scope.environmentId);
           expect(evidence.rowsWritten).to.equal(rowsWritten);
@@ -137,8 +141,16 @@ export function loadPublicationRows(
   rows: readonly (readonly (string | null)[])[],
   expectedColumns: readonly string[]
 ): Cypress.Chainable<SourceDataSampleResponse> {
-  let sample: SourceDataSampleResponse;
   cy.get('[data-slot="run-result-tab"]').click();
+  return readPublicationRows(token, rows, expectedColumns);
+}
+
+export function readPublicationRows(
+  token: string,
+  rows: readonly (readonly (string | null)[])[],
+  expectedColumns: readonly string[]
+): Cypress.Chainable<SourceDataSampleResponse> {
+  let sample: SourceDataSampleResponse;
   cy.get('[data-slot="run-publication-sample-load"]').should('be.enabled').click();
   cy.wait('@publicationSample', { timeout: 30_000 }).then(({ request, response }) => {
     expect(new URL(request.url).searchParams.get('expectedPublicationToken')).to.equal(token);

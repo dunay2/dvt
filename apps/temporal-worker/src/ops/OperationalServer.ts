@@ -99,6 +99,7 @@ async function handleRequest(
         service: health.service,
         dbtEnabled,
         capabilities: health.capabilities,
+        activitySlots: health.activitySlots,
         runStateCircuitState: health.runStateCircuitState,
       });
       return;
@@ -110,6 +111,7 @@ async function handleRequest(
         service: health.service,
         dbtEnabled,
         capabilities: health.capabilities,
+        activitySlots: health.activitySlots,
         runStateCircuitState: health.runStateCircuitState,
         lastErrorMessage: health.lastErrorMessage,
         lastErrorAt: health.lastErrorAt,
