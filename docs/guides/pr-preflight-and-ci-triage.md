@@ -143,10 +143,32 @@ they retain every selected browser partition and scenario.
 
 After an interruption, repeat `pnpm verify:prepush -- --base main` on the same
 clean candidate. The Web phase checks the plan and dependencies again, then
-resumes at the first incomplete Vitest command or browser capability. A LIVE
-capability sharing one database runs as a unit. The log identifies each resumed
-command. Progress is local to this worktree for up to 24 hours. A changed
+resumes at the first incomplete Vitest command or browser group. The log identifies
+each resumed command. Progress is local to this worktree for up to 24 hours. A changed
 candidate or execution environment requires new evidence.
+
+For [#4619](https://github.com/dunay2/dvt/issues/4619), the resumable local
+pre-push partitions selected `available` specs with the existing Cypress shard
+selector into up to six groups. Each group starts a complete LIVE command with
+fresh data, services and a disposable database. It records progress only after
+the command finishes and cleans up. An interruption repeats that group in full.
+The `unavailable` command, direct browser requests and hosted runs retain their
+existing execution plans.
+
+The former local plan held one provider for every available spec. A late failure
+required repeating the whole capability. The new plan keeps a provider for
+only one group and checks the same admitted files.
+
+```mermaid
+flowchart LR
+  A[Admit the complete plan] --> B[Partition available specs]
+  B --> C[Start one fresh provider]
+  C --> D[Run the group and retire its resources]
+  D -->|Success| E[Record the completed group]
+  E -->|More groups| C
+  D -->|Failure| F[Stop without advancing]
+  E -->|Done| G[Continue the remaining checks]
+```
 
 Only outer `verify:prepush` writes receipt v2 with
 `purpose: local-push-readiness`, after all selected checks. Inner

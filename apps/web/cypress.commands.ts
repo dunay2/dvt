@@ -35,6 +35,18 @@ export function buildBrowserCommand(
 
 export type WebCypressShard = Readonly<{ index: number; count: number }>;
 
+/** Each resumable LIVE command owns a fresh provider and its complete cleanup. */
+export function buildLocalLiveCommands(command: WebCypressCommand): WebCypressCommand[] {
+  if (command.capability !== 'available') return [command];
+  const count = Math.min(6, command.specPaths.length);
+  if (count === 0) throw new Error('Cannot partition empty browser evidence.');
+  return Array.from({ length: count }, (_, index) => {
+    const shard = selectWebCypressShard(command, { count, index: index + 1 });
+    if (!shard) throw new Error('Missing local LIVE browser group.');
+    return shard;
+  });
+}
+
 export function buildLocalControlledBrowserCommand(command: WebCypressCommand): WebCypressCommand {
   const indexes = [1, 2, 3];
   const batches = indexes.flatMap((index) => {
