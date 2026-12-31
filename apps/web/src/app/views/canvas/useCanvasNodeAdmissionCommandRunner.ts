@@ -1,5 +1,6 @@
 /** Owned concern: serialize Canvas node-admission command effects over one local snapshot. */
 import { useCallback, useRef } from 'react';
+import { useNotifyCanvasPlacement } from './canvasPlacementIntent';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { Node } from '@xyflow/react';
@@ -52,6 +53,7 @@ export function useCanvasNodeAdmissionCommandRunner({
   effects,
   policy,
 }: UseCanvasNodeAdmissionCommandRunnerArgs): RunCanvasNodeAdmissionCommand {
+  const notifyPlacement = useNotifyCanvasPlacement();
   const { draftSession, nodes } = state;
   const { setDraftSession, setNodes } = effects;
   const { columnLevelLineageEnabled, allowsCanonicalNode } = policy;
@@ -99,10 +101,11 @@ export function useCanvasNodeAdmissionCommandRunner({
             latestDraftSessionRef.current = nextDraftSession;
             return nextDraftSession;
           });
+          notifyPlacement(transaction.canonicalNode.id);
           onAdded?.(transaction.canonicalNode);
           return transaction;
       }
     },
-    [allowsCanonicalNode, columnLevelLineageEnabled, setDraftSession, setNodes]
+    [allowsCanonicalNode, columnLevelLineageEnabled, notifyPlacement, setDraftSession, setNodes]
   );
 }
