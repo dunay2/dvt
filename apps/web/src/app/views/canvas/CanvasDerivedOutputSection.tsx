@@ -19,28 +19,133 @@ import {
 import { useCanvasDerivedOutputAuthoring } from './useCanvasDerivedOutputAuthoring';
 import { useRelationCommand } from './useRelationCommand';
 
+type OutputModel = NonNullable<ReturnType<typeof useCanvasDerivedOutputAuthoring>>;
+type OutputEdit = Readonly<{
+  model: OutputModel;
+  outputFieldId?: string;
+  initial?: Readonly<{ alias: string; formula: string }>;
+}>;
+
+function DerivedOutputList({
+  model,
+  managedFieldId,
+  onEdit,
+  copy,
+}: Readonly<{
+  model: OutputModel;
+  managedFieldId?: string;
+  onEdit: (value: OutputEdit) => void;
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
+}>) {
+  return (
+    <>
+      {model.outputs
+        .filter((output) => output.fieldId !== managedFieldId)
+        .map((output) => (
+          <div
+            key={output.fieldId}
+            data-slot="canvas-derived-output"
+            data-field-id={output.fieldId}
+            className="rounded border border-(--border-subtle) p-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">{output.name}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={`${copy.edit} ${output.name}`}
+                disabled={output.formula == null}
+                onClick={() => {
+                  if (output.formula != null)
+                    onEdit({
+                      model,
+                      outputFieldId: output.fieldId,
+                      initial: { alias: output.name, formula: output.formula },
+                    });
+                }}
+              >
+                <Pencil aria-hidden="true" />
+                {copy.edit}
+              </Button>
+            </div>
+            <code className="block break-words text-xs">
+              {output.formula ?? copy.inspectionOnly}
+            </code>
+          </div>
+        ))}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        data-slot="canvas-derived-output-trigger"
+        onClick={() => onEdit({ model })}
+      >
+        <Plus aria-hidden="true" />
+        {copy.derivedOutput.add}
+      </Button>
+    </>
+  );
+}
+
+async function saveFormula({
+  relationId,
+  editing,
+  command,
+  copy,
+  onSaved,
+  request,
+}: Readonly<{
+  relationId: string;
+  editing: OutputEdit;
+  command: ReturnType<typeof useRelationCommand>;
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
+  onSaved?: (id: string) => void;
+  request: Readonly<{ alias: string; formula: string }>;
+}>) {
+  const { model } = editing;
+  let savedRelationId = relationId;
+  const result = await command.executeDetailed(async (session, identity) => {
+    const document = await applySelectedRelationDerivedOutput(session, {
+      ...identity,
+      ...request,
+      expectedRevision: model.dragScope.revision,
+      outputFieldId: editing.outputFieldId,
+      intent: model.intent,
+    });
+    if (model.intent === 'insert') {
+      const consumerId = session.locate(relationId, session.revision).consumers[0]!;
+      const { binding } = session.locate(consumerId, session.revision);
+      savedRelationId = binding.authoringOwnerRelationId ?? binding.relationId;
+    }
+    return document;
+  });
+  if (result.ok) onSaved?.(savedRelationId);
+  return result.ok
+    ? null
+    : (formatCanvasTransformDependencyError(result.error, copy) ?? copy.derivedOutput.failed);
+}
+
 export function CanvasDerivedOutputSection({
   relationId,
   onChange,
   onPendingChange,
   onSaved,
+  managedFieldId,
   children,
 }: Readonly<{
   relationId: string;
   onChange: (document: SubstraitDocument) => void | boolean;
   onPendingChange?: (pending: boolean) => void;
   onSaved?: (relationId: string) => void;
+  managedFieldId?: string;
   children?: ReactNode;
 }>): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasSemanticEditorCopy(language);
   const current = useCanvasDerivedOutputAuthoring(relationId);
   const command = useRelationCommand(relationId, onChange);
-  const [editing, setEditing] = useState<Readonly<{
-    model: NonNullable<typeof current>;
-    outputFieldId?: string;
-    initial?: Readonly<{ alias: string; formula: string }>;
-  }> | null>(null);
+  const [editing, setEditing] = useState<OutputEdit | null>(null);
   const model = editing?.model ?? current;
   const pendingCallback = useRef(onPendingChange);
   pendingCallback.current = onPendingChange;
@@ -68,76 +173,17 @@ export function CanvasDerivedOutputSection({
             .filter((field) => field.fieldId !== editing.outputFieldId)
             .map((field) => field.name)}
           onCancel={() => setEditing(null)}
-          onSubmit={async (request) => {
-            let savedRelationId = relationId;
-            const result = await command.executeDetailed(async (session, identity) => {
-              const document = await applySelectedRelationDerivedOutput(session, {
-                ...identity,
-                ...request,
-                expectedRevision: model.dragScope.revision,
-                outputFieldId: editing.outputFieldId,
-                intent: model.intent,
-              });
-              if (model.intent === 'insert') {
-                const consumerId = session.locate(relationId, session.revision).consumers[0]!;
-                const { binding } = session.locate(consumerId, session.revision);
-                savedRelationId = binding.authoringOwnerRelationId ?? binding.relationId;
-              }
-              return document;
-            });
-            if (result.ok) onSaved?.(savedRelationId);
-            return result.ok
-              ? null
-              : (formatCanvasTransformDependencyError(result.error, copy) ??
-                  copy.derivedOutput.failed);
-          }}
+          onSubmit={(request) =>
+            saveFormula({ relationId, editing, command, copy, onSaved, request })
+          }
         />
       ) : (
-        <>
-          {model.outputs.map((output) => (
-            <div
-              key={output.fieldId}
-              data-slot="canvas-derived-output"
-              data-field-id={output.fieldId}
-              className="rounded border border-(--border-subtle) p-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">{output.name}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`${copy.edit} ${output.name}`}
-                  disabled={output.formula == null}
-                  onClick={() => {
-                    if (output.formula != null)
-                      setEditing({
-                        model,
-                        outputFieldId: output.fieldId,
-                        initial: { alias: output.name, formula: output.formula },
-                      });
-                  }}
-                >
-                  <Pencil aria-hidden="true" />
-                  {copy.edit}
-                </Button>
-              </div>
-              <code className="block break-words text-xs">
-                {output.formula ?? copy.inspectionOnly}
-              </code>
-            </div>
-          ))}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            data-slot="canvas-derived-output-trigger"
-            onClick={() => setEditing({ model })}
-          >
-            <Plus aria-hidden="true" />
-            {copy.derivedOutput.add}
-          </Button>
-        </>
+        <DerivedOutputList
+          model={model}
+          managedFieldId={managedFieldId}
+          onEdit={setEditing}
+          copy={copy}
+        />
       )}
     </section>
   );

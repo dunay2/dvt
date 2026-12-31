@@ -58,38 +58,40 @@ export class DbtProjectSourcePolicyError extends Error {
   }
 }
 
-type SourceRevisionInput = Readonly<{ projectDirectory: string; limits: ProjectContentLimits }>;
+type SourceRevisionInput = Readonly<{
+  projectDirectory: string;
+  limits: ProjectContentLimits;
+  purpose?: 'execution' | 'authored';
+}>;
 
 async function withStableSource(
-  projectDirectory: string,
+  source: SourceRevisionInput,
   capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>
 ): Promise<ProjectContentRevision> {
-  const policy = await loadDbtProjectSourcePolicy(projectDirectory);
+  const policy = await loadDbtProjectSourcePolicy(source);
   const revision = await capture(policy.selection);
-  await verifyDbtProjectConfigUnchanged(projectDirectory, policy.projectConfig);
+  await verifyDbtProjectConfigUnchanged(source.projectDirectory, policy.projectConfig);
   return revision;
 }
 
-export function snapshotDbtProjectSource({
-  projectDirectory,
-  snapshotDirectory,
-  limits,
-}: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>): Promise<ProjectContentRevision> {
-  return withStableSource(projectDirectory, (selection) =>
-    snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection)
+export function snapshotDbtProjectSource(
+  input: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>
+): Promise<ProjectContentRevision> {
+  return withStableSource(input, (selection) =>
+    snapshotProjectContent(input.projectDirectory, input.snapshotDirectory, input.limits, selection)
   );
 }
 
-export function hashDbtProjectSource({
-  projectDirectory,
-  limits,
-}: SourceRevisionInput): Promise<ProjectContentRevision> {
-  return withStableSource(projectDirectory, (selection) =>
-    hashProjectContent(projectDirectory, limits, selection)
+export function hashDbtProjectSource(input: SourceRevisionInput): Promise<ProjectContentRevision> {
+  return withStableSource(input, (selection) =>
+    hashProjectContent(input.projectDirectory, input.limits, selection)
   );
 }
 
-async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
+async function loadDbtProjectSourcePolicy({
+  projectDirectory,
+  purpose = 'execution',
+}: SourceRevisionInput): Promise<
   Readonly<{
     projectConfig: string;
     selection: ProjectContentSelection;
@@ -102,14 +104,18 @@ async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
   }
 
   const partition = resolveDbtProjectDirectoryPartition(projectConfig);
-  const includedDirectories = [
-    ...partition.sourceDirectories,
-    ...partition.installedDependencyDirectories,
-  ];
+  const installed = partition.installedDependencyDirectories;
+  const includedDirectories =
+    purpose === 'execution'
+      ? [...partition.sourceDirectories, ...installed]
+      : partition.sourceDirectories;
   return {
     projectConfig,
     selection: {
-      excludedDirectoryPaths: partition.generatedArtifactDirectories,
+      excludedDirectoryPaths:
+        purpose === 'authored'
+          ? [...partition.generatedArtifactDirectories, ...installed]
+          : partition.generatedArtifactDirectories,
       excludedDirectoryNames: EXCLUDED_DIRECTORY_NAMES,
       shouldIncludeFile: (relativePath) =>
         isCanonicalDbtProjectSourceFile(relativePath, includedDirectories),

@@ -57,6 +57,7 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
   density: ReturnType<typeof useCanvasCardDensity>;
   inspectOutput?: () => void;
+  inspection?: Readonly<{ id: string; request: number }>;
   previewReadiness?: PlanRunReadinessReadModel;
   onFocusOutput?: (id: string) => void;
   viewportRef: RefObject<HTMLDivElement>;
@@ -122,6 +123,7 @@ type CanvasReactFlowSurfaceProps = Omit<
 
 function CanvasViewportReactFlowSurface({
   canvasId,
+  inspection,
   canEditEdges,
   canDeleteWithKeyboard,
   canMoveNodes,
@@ -153,6 +155,7 @@ function CanvasViewportReactFlowSurface({
   const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
   const framing = useCanvasDocumentFraming({
     canvasId,
+    inspection,
     viewport,
     nodes: spaced,
     viewportRef: contextMenuPresenter.contextSurfaceRef,

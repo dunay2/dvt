@@ -103,58 +103,28 @@ describe('useCanvasGraphHandlers node removal', () => {
     harness.cleanup();
   });
 
-  it('keeps both rapid orphan deletions in the canonical session without a rendered card', async () => {
-    vi.useFakeTimers();
-    const setDraftSession = vi.fn();
-    const initial = {
-      ...buildDraftSession(),
-      localNodeCatalog: {
-        a: buildCanonicalNode('a', 'transform'),
-        b: buildCanonicalNode('b', 'transform'),
-      },
-    };
-    const harness = renderGraphHandlersHook({
-      canEditEdges: true,
-      draftSession: initial,
-      setDraftSession,
-    });
-    await harness.render();
-    act(() => {
-      harness.latest()?.handleRemoveNode('a', 'empty-definition');
-      harness.latest()?.handleRemoveNode('b', 'empty-definition');
-      vi.runAllTimers();
-    });
-    const update = setDraftSession.mock.calls.at(-1)?.[0] as (
-      current: typeof initial
-    ) => typeof initial;
-    expect(update(initial).removedDefinitionIds).toEqual(['a', 'b']);
-    expect(setDraftSession).toHaveBeenCalledTimes(2);
-    expect(harness.setNodes).not.toHaveBeenCalled();
-    harness.cleanup();
-  });
-
-  it('rejects deletion of an authored draft with an explicit explanation', async () => {
-    vi.useFakeTimers();
-    const draftSession = {
-      ...buildDraftSession(),
-      localNodeCatalog: {
-        a: {
-          ...buildCanonicalNode('a', 'transform'),
-          metadata: { config: { materialized: 'table' } },
+  it.each([undefined, { config: { materialized: 'table' } }])(
+    'cannot dispose of an unplaced definition from a card event (%o)',
+    async (metadata) => {
+      vi.useFakeTimers();
+      const draftSession = {
+        ...buildDraftSession(),
+        localNodeCatalog: {
+          a: { ...buildCanonicalNode('a', 'transform'), ...(metadata ? { metadata } : {}) },
         },
-      },
-    };
-    const harness = renderGraphHandlersHook({ canEditEdges: true, draftSession });
-    await harness.render();
-    act(() => {
-      harness.latest()?.handleRemoveNode('a', 'empty-definition');
-      vi.runAllTimers();
-    });
-    expect(toastState.error).toHaveBeenCalledWith(expect.stringMatching(/still used|sigue en uso/));
-    expect(toastState.success).not.toHaveBeenCalled();
-    expect(harness.setDraftSession).not.toHaveBeenCalled();
-    harness.cleanup();
-  });
+      };
+      const harness = renderGraphHandlersHook({ canEditEdges: true, draftSession });
+      await harness.render();
+      act(() => {
+        harness.latest()?.handleRemoveNode('a');
+        vi.runAllTimers();
+      });
+      expect(harness.setDraftSession).not.toHaveBeenCalled();
+      expect(harness.setNodes).not.toHaveBeenCalled();
+      expect(toastState.success).not.toHaveBeenCalled();
+      harness.cleanup();
+    }
+  );
 
   it('cancels deferred removal when its owning hook is disposed', async () => {
     vi.useFakeTimers();

@@ -25,7 +25,7 @@ export function CanvasRelationalTreeOperatorForm({
   draft: DvtSubstraitProjectionDraft;
   title: string;
   onClose: () => void;
-  onChange: (draft: DvtSubstraitProjectionDraft) => void;
+  onChange: (draft: DvtSubstraitProjectionDraft) => void | boolean;
   inline?: boolean;
   targetRelationId?: string;
   onPendingChange?: (pending: boolean) => void;

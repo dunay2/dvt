@@ -21,7 +21,7 @@ type UseCanvasNodeAuthoringHandlersResult = {
   handleDragOver: React.DragEventHandler<HTMLDivElement>;
   handleCreateAuthoringNode: CreateCanvasAuthoringNode;
   handleDuplicateNode: (nodeId: string) => void;
-  handleRemoveNode: (nodeId: string, intent?: 'placement' | 'empty-definition') => void;
+  handleRemoveNode: (nodeId: string) => void;
   handleAttachSchemaToNode: (nodeId: string, schemaName: string) => void;
 };
 

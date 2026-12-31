@@ -14,10 +14,7 @@ import type {
 } from '../../stores/canvasInspectorTarget';
 import type { CanvasExplorerItem } from './explorer/canvasExplorerItems';
 import type { CanvasModelView } from './canvasWorkspaceMenuContributionStore';
-import {
-  canvasExplorerSearchText,
-  normalizeCanvasExplorerQuery,
-} from './explorer/canvasExplorerSearch';
+import { canvasExplorerSearchText, normalizeCatalogueQuery } from './explorer/canvasExplorerSearch';
 
 export type CanvasModelNavigationContext = Readonly<{ nodeId: string; label: string }>;
 export type CanvasModelNavigationTarget =
@@ -59,7 +56,7 @@ export function resolveCanvasModelViewEntry({
   }
   if (selectedId != null) return selectedId;
   if (rememberedId != null && modelIds.has(rememberedId)) return rememberedId;
-  const search = normalizeCanvasExplorerQuery(query);
+  const search = normalizeCatalogueQuery(query);
   return catalogue.find(
     (item) =>
       modelIds.has(item.id) &&

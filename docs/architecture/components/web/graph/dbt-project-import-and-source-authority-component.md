@@ -78,6 +78,63 @@ by root relocation.
 The finite design and negative-test admission is recorded in
 [GH-3747](https://github.com/dunay2/dvt/issues/3747#issuecomment-6585557351).
 
+## Publish a saved native model to dbt
+
+[Decision and negative cases for #3747](https://github.com/dunay2/dvt/issues/3747#issuecomment-7914200605).
+A SQL inspection reads one saved plan. A separate explicit publication produces
+a local dbt project for that model. A file-authoritative project and a
+graph-authoritative model retain their original edit boundaries.
+
+```mermaid
+flowchart LR
+  Legacy[dbt plugin metadata] --> Existing[Complete proposed artifacts]
+  Native[Saved native model] --> Inspect[ProjectCanvasTransformSql]
+  Inspect --> Confirm[Confirm model name and destination]
+  Confirm --> Resolve[Recheck complete graph and projection identity]
+  Resolve --> Render[SQL plus dbt source bindings and YAML]
+  Existing --> Gate[GenerateDbtWorkspaceArtifacts]
+  Render --> Gate
+  Gate --> CAS[One authorized workspace batch]
+  CAS --> Files[Project files and explicit Git review]
+```
+
+The previous plugin path only considers compatible dbt metadata. Setting that
+metadata on a native card would introduce a second authoring surface. Copying
+the displayed SQL would also lose its binding to the saved graph. Keep the
+existing publication command, transport and transaction. The native request
+identifies the reviewed projection. The server alone determines its files.
+
+1. Inspect the complete saved model and explicitly confirm a dbt identifier.
+   Offer the action in the model SQL view after a successful projection. A
+   selected intermediate operation cannot be published this way.
+2. On the existing POST, check graph view, file view and file save within
+   the authorized scope. Require graph-draft authority and the root lock.
+   Reuse protected Transform resolution and compare the selected Canvas,
+   model, draft revision, semantic plan digest, executable SQL digest and
+   source provenance. A stale selection needs fresh inspection.
+3. Derive named dbt sources from the resolved PostgreSQL relations. Preserve
+   the approved expression tree and inlined dependencies. Emit source calls
+   only at exact physical relation nodes. Reject unbound relations and
+   template delimiters in graph inputs. Never supply arbitrary Jinja.
+   Resolve lexical CTE scope with `inspectPostgresModelCtes` on the same
+   tree. Keep references to visible CTEs and bind physical inputs inside
+   each definition. An unqualified name outside this scope is not a source.
+   For an imported source, follow its recorded YAML binding and verify the
+   logical name, physical identifier, schema and database against the same
+   protected input. Treat its file digest as a read precondition of the batch.
+   A missing, ambiguous or stale binding stops the write. Where a physical
+   source has no project binding, declare it in the generated model schema.
+4. Save the project configuration and a model directory with marked SQL
+   and schema YAML. Bind replacements to the same owner and the unchanged
+   bytes of the earlier generated pair. Reject a foreign configuration,
+   a partially edited pair or a conflicting batch. Preserve unrelated files.
+   Do not automatically execute, import, commit, stage or rewrite the graph.
+
+The source of truth under ADR-0064 remains the semantic document and its
+identity sidecar. A dbt build is a separately authorized consumer. A commit
+is a separate versioning action. Both can inspect the resulting files
+without conferring file authority over the source Canvas.
+
 ## Recovery Drift Being Removed
 
 ```mermaid

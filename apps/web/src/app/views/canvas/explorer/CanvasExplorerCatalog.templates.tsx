@@ -3,8 +3,8 @@
  * Reason: catalogue rows and metadata disclosure evolve independently of retained docking.
  * Corner invariant: disclosure never selects or places a model; click inspection and drag retain their owners.
  */
-import { Search, ChevronDown } from 'lucide-react';
-import { useId, type DragEvent, type JSX, type ReactNode } from 'react';
+import { Search, ChevronDown, X } from 'lucide-react';
+import { useId, useRef, type DragEvent, type JSX, type ReactNode } from 'react';
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -82,22 +82,55 @@ export function CanvasExplorerSection({
 }
 
 export function CanvasExplorerSearch({
+  slot = 'canvas-explorer-catalogue-search',
   label,
   value,
   onChange,
-}: Readonly<{ label: string; value: string; onChange: (value: string) => void }>): JSX.Element {
+  clearLabel,
+  empty = false,
+}: Readonly<{
+  label: string;
+  slot?: 'canvas-explorer-catalogue-search' | 'canvas-model-input-search';
+  value: string;
+  onChange: (value: string) => void;
+  clearLabel?: string;
+  empty?: boolean;
+}>): JSX.Element {
+  const input = useRef<HTMLInputElement>(null);
+  const filtered = clearLabel != null && value.trim() !== '';
   return (
-    <label className={styles.search}>
+    <div
+      className={styles.search}
+      data-filtered={filtered || undefined}
+      data-empty={empty || undefined}
+    >
       <Search aria-hidden="true" />
       <input
+        ref={input}
         type="search"
-        data-slot="canvas-explorer-catalogue-search"
+        data-slot={slot}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         aria-label={label}
         placeholder={label}
       />
-    </label>
+      {filtered && (
+        <button
+          type="button"
+          className={styles.clearFilter}
+          data-slot="canvas-explorer-clear-filter"
+          aria-label={clearLabel}
+          title={clearLabel}
+          onClick={() => {
+            onChange('');
+            input.current?.focus();
+          }}
+        >
+          <X aria-hidden="true" />
+          {empty ? clearLabel : null}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -106,7 +139,8 @@ export function CanvasExplorerListTemplate({
   sources,
   presentation,
   connections,
-  views,
+  flows,
+  matchesFlow,
   status,
   countKnown,
   pending,
@@ -121,9 +155,9 @@ export function CanvasExplorerListTemplate({
   disabled?: boolean;
   onSelect: (id: string) => void;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
-  views?: ReactNode;
+  flows?: ReactNode;
+  matchesFlow?: boolean;
   status?: ReactNode;
   countKnown: boolean;
   pending: boolean;
@@ -135,12 +169,19 @@ export function CanvasExplorerListTemplate({
   const rows = { ...rowControls, expandedIds, onToggleDetails };
   const modelCount = countKnown ? models.length : undefined;
   const emptyLabel = query.trim() ? copy.noMatches : copy.empty;
-  const showEmpty = countKnown && sources.length === 0 && models.length === 0;
+  const showEmpty = countKnown && !matchesFlow && sources.length === 0 && models.length === 0;
   return (
     <>
       {connections}
       <ExplorerResources>
-        <CanvasExplorerSearch label={copy.search} value={query} onChange={onQuery} />
+        <CanvasExplorerSearch
+          label={copy.search}
+          value={query}
+          onChange={onQuery}
+          clearLabel={copy.clearFilter}
+          empty={showEmpty}
+        />
+        {flows}
         {hasSources ? (
           <CanvasExplorerSection
             title={copy.sources}
@@ -174,7 +215,6 @@ export function CanvasExplorerListTemplate({
         >
           <CanvasExplorerResourceRows items={models} {...rows} />
         </CanvasExplorerSection>
-        {views}
         {hasItems ? null : status}
         {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
       </ExplorerResources>

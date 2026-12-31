@@ -1,0 +1,100 @@
+/** Confirm the project boundary of one reviewed Flow. */
+import { describe, expect, it } from 'vitest';
+import type { FlowLayout, WorkspaceGraphAuthoringCanvasWorkspace as Flow } from '@dvt/contracts';
+import { workspaceToDraft } from '../canvasProjectCanvasLifecycle';
+import { reviseFlow } from './flowRevision';
+
+const layout: FlowLayout = {
+  viewport: { x: 12, y: -43, zoom: 0.6 },
+  compact: true,
+  files: false,
+  settings: {
+    palette: '#110000',
+    gridColor: '#004422',
+    gridSize: 18,
+    gridVisible: true,
+    snap: false,
+    impact: true,
+    columns: false,
+  },
+};
+const prior: Flow = {
+  canvas: { id: 'a', kind: 'graph', title: 'A' },
+  nodes: [
+    {
+      id: 'one',
+      name: 'One',
+      role: 'transform',
+      pluginId: 'dvt',
+      kind: 'transform',
+      status: 'idle',
+      tags: [],
+    },
+  ],
+  nodeIds: ['one'],
+  nodePositions: { one: { x: 25, y: 110 } },
+  edges: [],
+};
+const sibling: Flow = {
+  canvas: { id: 'b', kind: 'graph', title: 'B' },
+  nodes: [],
+  nodeIds: [],
+  nodePositions: {},
+  edges: [],
+};
+const revision: Flow = {
+  canvas: { ...prior.canvas, title: 'Old', layout },
+  nodes: [...prior.nodes, { ...prior.nodes[0]!, id: 'two', name: 'Two' }],
+  nodeIds: ['one', 'two'],
+  nodePositions: { one: { x: 1, y: 2 }, two: { x: 102, y: 34 } },
+  edges: [{ id: 'e', sourceId: 'one', targetId: 'two', relation: 'lineage' }],
+};
+const draft = workspaceToDraft(prior, [prior, sibling]);
+const positions = { one: { x: -2, y: -3 } };
+const save = { kind: 'save', flowId: 'a', layout } as const;
+const restore = { kind: 'restore', flowId: 'a', flow: revision } as const;
+
+describe('reviseFlow', () => {
+  it('captures the current positions and presentation without consulting another graph', () => {
+    const edited = { ...prior, canvas: { ...prior.canvas, layout }, nodePositions: positions };
+    expect(reviseFlow(draft, positions, save)).toEqual(workspaceToDraft(edited, [edited, sibling]));
+    expect(draft.nodePositions).toEqual({ one: { x: 25, y: 110 } });
+    expect(reviseFlow(draft, positions, { ...save, flowId: 'b' })).toBeNull();
+  });
+  it('replaces only the reviewed Flow and updates the active mirror with its actual edges and positions', () => {
+    expect(reviseFlow(draft, positions, restore)).toEqual(
+      workspaceToDraft(revision, [revision, sibling])
+    );
+    expect(reviseFlow(draft, positions, { ...restore, flowId: 'b' })).toBeNull();
+    expect(
+      reviseFlow(draft, positions, { ...restore, flow: { ...revision, nodePositions: {} } })
+    ).toBeNull();
+  });
+  it('keeps the active Flow when confirming a different document', () => {
+    const inactive = workspaceToDraft(sibling, [prior, sibling]);
+    expect(reviseFlow(inactive, {}, restore)).toEqual(
+      workspaceToDraft(sibling, [revision, sibling])
+    );
+  });
+  it('keeps access, kind and environment governed by the current project', () => {
+    const canvas = {
+      ...revision.canvas,
+      defaultPermission: 'write' as const,
+      kind: 'other',
+      environmentId: 'prod',
+    };
+    expect(
+      reviseFlow(draft, positions, { ...restore, flow: { ...revision, canvas } })?.canvas
+    ).toEqual(revision.canvas);
+  });
+  it('refuses to take a producer away from another Flow', () => {
+    const dependent = {
+      ...sibling,
+      nodes: [{ ...prior.nodes[0]!, id: 'instance', definitionId: 'one' }],
+    };
+    const current = workspaceToDraft(prior, [prior, dependent]);
+    expect(
+      reviseFlow(current, positions, { ...restore, flow: { ...sibling, canvas: prior.canvas } })
+    ).toBeNull();
+  });
+});

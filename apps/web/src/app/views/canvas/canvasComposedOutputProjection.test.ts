@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
@@ -69,7 +69,7 @@ describe('explicit SQL projection of composed inputs', () => {
         relationId: inputId,
         expectedRevision: session.revision,
         fieldId: fields.bindings[0]!.fieldId,
-        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
         value: 'selected',
       });
       session.dispose();

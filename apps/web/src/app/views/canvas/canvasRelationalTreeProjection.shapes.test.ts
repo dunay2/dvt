@@ -9,7 +9,6 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
 
 import { projectionScenario } from './canvasProjectionScenario.test-support';
 import {
@@ -79,18 +78,15 @@ describe('ProjectCanvasRelationalTree admitted shapes', () => {
         sourceFieldName: field.name,
       })),
     });
-    const capability = resolveDvtSubstraitFilterCapabilities({ dataType: 'string' })[0];
-    if (capability == null) throw new Error('Expected filter authority.');
+
     const byCustomer = await filterProjectionInputFixture(base, {
       fieldId: 'output:customer',
-      dataType: 'string',
-      capabilityId: capability.capabilityId,
+
       value: 'Ada',
     });
     const filtered = await filterProjectionInputFixture(byCustomer, {
       fieldId: 'output:order_id',
-      dataType: 'string',
-      capabilityId: capability.capabilityId,
+
       value: 'O-001',
     });
     const transform = applyDvtSubstraitSemanticDocument(

@@ -7,10 +7,11 @@ import { changeSelectedRelationOutputs } from './canvasSelectedRelationOutputs';
 import { applySelectedRelationDerivedOutput } from './canvasSelectedRelationDerivedOutput';
 import { resolveDvtSubstraitColumnFunctions } from '@dvt/postgres-projection';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
+import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
-  decodeCanvasStagedOperation,
   resolveCanvasStagedEditingDocument,
-} from './canvasStagedOperationDocument';
+  resolveCanonicalEditingDocument,
+} from './canvasConfiguredConsumers';
 import { actionsFor } from './canvasStagedOperationActions.test-support';
 
 async function stagedProducerAndConsumer(): Promise<{
@@ -61,6 +62,20 @@ async function stagedProducerAndConsumer(): Promise<{
   };
   return { session, state, producer, consumer, producerId };
 }
+
+it('refuses a configured consumer which still embeds another producer revision', async () => {
+  const { session, state, producer, producerId } = await stagedProducerAndConsumer();
+  const base = decodeCanvasStagedOperation(producer)!;
+  expect(resolveCanonicalEditingDocument(base, state.operations)).toBeTruthy();
+  session.receive(base);
+  const renamed = await changeSelectedRelationOutputs(session, {
+    relationId: producerId,
+    expectedRevision: session.revision,
+    outputs: [0, 1].map((slot) => ({ slot, alias: 'renamed_' + slot })),
+  });
+  expect(resolveCanonicalEditingDocument(renamed, state.operations)).toBeNull();
+  session.dispose();
+});
 
 it('edits a producer in its connected document without resetting consumer aliases', async () => {
   const { session, state, producer, consumer, producerId } = await stagedProducerAndConsumer();

@@ -194,9 +194,11 @@ describe('Canvas relational-tree Workbench ', () => {
       );
     });
 
-    expect(container.querySelectorAll('[data-slot="canvas-relational-tree-source"]')).toHaveLength(
-      2
-    );
+    expect(
+      container.querySelectorAll(
+        '[data-slot="canvas-model-inspector-dock"] [data-slot="canvas-relational-tree-source"]'
+      )
+    ).toHaveLength(2);
     expect(
       container.querySelector('[data-slot="canvas-relational-tree-unavailable"]')?.textContent
     ).toContain('No canonical relational tree is available.');

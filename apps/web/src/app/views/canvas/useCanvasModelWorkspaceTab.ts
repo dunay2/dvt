@@ -16,7 +16,7 @@ export function useCanvasModelWorkspaceTab(props: CanvasModelWorkspaceTabContrib
       active: props.active,
       onSelect: () => latest.current.onSelect(),
       onCanvas: () => latest.current.onCanvas(),
-      onClose: (afterClose) => latest.current.onClose(afterClose),
+      onClose: (...args) => latest.current.onClose(...args),
       views:
         props.views == null
           ? undefined

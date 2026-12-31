@@ -1,5 +1,5 @@
 /** Owned concern: expose an explicit, keyboard-accessible source reuse action. */
-import { CopyPlus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { sourceOccurrenceCopy } from './sourceOccurrenceCopy';
 import type { SourceOccurrenceRejection } from './sourceOccurrencePolicy';
@@ -27,7 +27,7 @@ export function SourceOccurrenceAction({
       }}
       className="grid size-9 shrink-0 place-items-center rounded text-(--text-muted) hover:bg-(--surface-selected) focus-visible:outline-2 focus-visible:outline-(--focus-ring) aria-disabled:opacity-40"
     >
-      <CopyPlus aria-hidden="true" className="size-4" />
+      <Plus aria-hidden="true" className="size-4" />
       {rejection == null ? null : <span className="sr-only">{copy[rejection]}</span>}
     </button>
   );

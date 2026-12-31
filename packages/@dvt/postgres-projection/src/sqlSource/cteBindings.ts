@@ -10,11 +10,31 @@ import {
   appendSourceRelation,
   nextSourceRelation,
   sourceOutputFields,
+  sourceError,
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
 import type { Cte } from './cteScope.js';
 import { sourceAlias } from './references.js';
+import { assertOutputNames, projectSourceTargets } from './selection.js';
+
+function bindCteColumns(state: SqlCompilationState, cte: Cte, scope: SqlScope): SqlScope {
+  const { columns } = cte;
+  const { fields } = scope.entry;
+  if (columns.length > fields.length)
+    return sourceError(
+      'unsupported_sql',
+      'CTE declares more names than result columns.',
+      cte.query
+    );
+  if (columns.every((name, index) => name === fields[index]!.displayName)) return scope;
+  const targets = fields.map((field, ordinal) => ({
+    name: columns[ordinal] ?? field.displayName!,
+    ordinal,
+  }));
+  assertOutputNames(targets);
+  return projectSourceTargets(state, scope, targets);
+}
 
 function referenceScope(state: SqlCompilationState, cte: Cte, compile: () => SqlScope): SqlScope {
   let saved = state.definitions.get(cte);
@@ -50,11 +70,11 @@ function referenceScope(state: SqlCompilationState, cte: Cte, compile: () => Sql
 export function readSharedSource(
   state: SqlCompilationState,
   node: PostgresAstNode,
-  select: (node: PostgresAstNode) => SqlScope
+  select: (node: PostgresAstNode, columns: readonly string[]) => SqlScope
 ): SqlScope | undefined {
   const cte = state.ctes.get(node);
   if (!cte) return;
-  const compile = (): SqlScope => select(cte.query);
+  const compile = (): SqlScope => bindCteColumns(state, cte, select(cte.query, cte.columns));
   const scope = cte.references === 1 ? compile() : referenceScope(state, cte, compile);
   const qualifier = sourceAlias((node['RangeVar'] as PostgresAstNode)['alias']) ?? cte.name;
   return {

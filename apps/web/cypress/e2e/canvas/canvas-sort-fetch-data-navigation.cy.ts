@@ -21,6 +21,55 @@ import {
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
+function verifySelectionCamera(): void {
+  // Exercise the explicit overview and return-to-selection actions, without adjusting before Play.
+  cy.get('[data-slot="canvas-relational-tree-fit"]:visible').click();
+  cy.get('[data-slot="canvas-relational-tree-center"]:visible').should(
+    'have.attr',
+    'aria-label',
+    'Center selection'
+  );
+  cy.get('[data-slot="canvas-relational-tree-center"]:visible').click();
+  cy.get('[data-slot="canvas-relational-tree-node"][aria-selected="true"]:visible').should(
+    ($node) => {
+      const card = $node
+        .closest('[data-slot="canvas-relational-card"]')[0]!
+        .getBoundingClientRect();
+      const frame = $node.closest('[data-canvas-viewport]')[0]!.getBoundingClientRect();
+      expect((card.left + card.right) / 2).to.be.closeTo((frame.left + frame.right) / 2, 3);
+      expect(card.top).to.be.at.least(frame.top);
+      expect(card.bottom).to.be.at.most(frame.bottom);
+    }
+  );
+}
+
+function sampleAnotherRelation(fetchId: string, digest: string): void {
+  const log = (): ReturnType<typeof getE2eApiCalls> => getE2eApiCalls(/\/data-sample/, 'GET');
+  const before = log().length;
+  cy.get('[data-slot="canvas-relational-tree-node"][data-operator="fetch"]').click({
+    scrollBehavior: false,
+  });
+  cy.get('[data-slot="canvas-operation-data-preview"] table').should('not.exist');
+  cy.get('[data-slot="canvas-operation-data-selection"]').should(
+    'have.attr',
+    'data-relation-id',
+    fetchId
+  );
+  verifySelectionCamera();
+  cy.then(() => expect(log()).to.have.length(before));
+  cy.get('[data-slot="canvas-selected-operation-sample"]').click();
+  cy.get('[data-slot="canvas-operation-data-preview"] table').should('contain.text', 'C-001');
+  cy.get('[data-slot="canvas-operation-data-preview"] [data-slot="canvas-model-preview"]').click();
+  cy.wrap(null).should(() => {
+    const requests = log().slice(before);
+    expect(requests).to.have.length(2);
+    for (const { url } of requests) {
+      expect(url.searchParams.get('relationId')).to.equal(fetchId);
+      expect(url.searchParams.get('semanticPlanSha256')).to.equal(digest);
+    }
+  });
+}
+
 describe('Sort/Fetch data navigation (controlled API boundary)', () => {
   for (const ordering of [
     ['fetch', 'sort'],
@@ -203,6 +252,7 @@ describe('Sort/Fetch data navigation (controlled API boundary)', () => {
         expect(call.url.searchParams.get('relationId')).to.equal(sortId);
         expect(call.url.searchParams.get('semanticPlanSha256')).to.equal(savedDigest);
       });
+      cy.then(() => sampleAnotherRelation(fetchId, savedDigest));
     });
   }
 });

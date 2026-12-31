@@ -67,6 +67,7 @@ describe('canvasPlanReadiness', () => {
       outputs: [output],
       selected: {
         ...output,
+        modelId: output.id,
         model: output.name,
         sources: ['Orders source'],
         target: 'next.orders',

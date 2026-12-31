@@ -2,8 +2,9 @@ import type { SortField } from '@buf/substrait_substrait.bufbuild_es/substrait/a
 
 import { pgColumnRef, type PostgresAstNode } from '../postgresAst.js';
 import { postgresSortDirection, type DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
+import { dvtSubstraitExpressionReader } from '../substraitExpressionReader.js';
 
-import { unsupported } from './scope.js';
+import { columnName, unsupported } from './scope.js';
 
 export function sortAst(
   node: PostgresAstNode,
@@ -24,4 +25,20 @@ export function sortDirection(sort: SortField): Omit<DvtPostgresOrderKey, 'name'
 }
 export function orderClause(keys: readonly DvtPostgresOrderKey[]): PostgresAstNode[] {
   return keys.map((key) => sortAst(pgColumnRef(key.name), key));
+}
+
+/** Map keys through a final permutation. An expression or hidden key needs the nested SELECT. */
+export function groupedOrder(
+  sorts: readonly SortField[],
+  ordinals: readonly number[]
+): readonly DvtPostgresOrderKey[] | undefined {
+  const orderBy: DvtPostgresOrderKey[] = [];
+  for (const key of sorts) {
+    const ordinal = dvtSubstraitExpressionReader.fieldOrdinal(key.expr);
+    if (ordinal == null) return;
+    const target = ordinals.indexOf(ordinal);
+    if (target < 0) return;
+    orderBy.push({ name: columnName(target), ...sortDirection(key) });
+  }
+  return orderBy;
 }

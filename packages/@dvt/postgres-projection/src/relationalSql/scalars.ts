@@ -13,7 +13,9 @@ import {
   resolveFunctionReference,
   type FunctionIdentity,
 } from '../substrait-profile/functionReference.js';
+import { isRoundedShare } from '../substrait-profile/roundedRatio.js';
 
+import { lowerRoundedShare } from './roundedRatio.js';
 import { valuesOnly } from './scalarArguments.js';
 import { scalarBindings, scalarResultType } from './scalarBindings.js';
 import { unsupported, type ExpressionScope } from './scope.js';
@@ -85,6 +87,7 @@ export function scalarSql(
 ): PostgresAstNode {
   const reference = resolveFunctionReference(plan, fn.functionReference);
   if (!reference.ok) return unsupported(reference.reason);
+  if (isRoundedShare(reference.value)) return lowerRoundedShare({ plan, purpose }, fn, args, types);
   const { binding, signature, options } = admittedScalarInvocation(reference.value);
   const checks = [
     reference.value.name === signature,

@@ -11,7 +11,7 @@ const operationEntry = z.object({
   message: z.string(),
   recordedAt: z.string().datetime(),
   operation: z.object({
-    action: z.enum(['create', 'open', 'close']),
+    action: z.enum(['create', 'open', 'close', 'delete']),
     title: z.string(),
     principalId: z.string().min(1),
   }),

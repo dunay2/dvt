@@ -1,5 +1,5 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
-import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
+import { ProjectFlowExplorer, useMatchingFlows, type FlowEntries } from './ProjectFlowExplorer';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { CanvasExplorerListTemplate } from './CanvasExplorerCatalog.templates';
@@ -9,33 +9,33 @@ import { CanvasExplorerConnections } from './CanvasExplorerConnections';
 import styles from './CanvasExplorer.module.css';
 import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
 import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
-import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
+import { canvasExplorerSearchText, normalizeCatalogueQuery } from './canvasExplorerSearch';
 
 export function CanvasExplorerList({
   items,
   onSelect,
   disabled,
   onDragStart,
-  onRemoveEmptyModel,
   onImport,
   connections,
   status,
   countKnown = true,
   pending = false,
   presentation,
+  directFlows,
 }: Readonly<{
   items: readonly CanvasExplorerItem[];
   /** Observe completion/failure without interpreting the caller-owned admission result. */
   onSelect: (id: string) => unknown;
   disabled?: boolean;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;
   connections?: ReactNode;
   status?: ReactNode;
   countKnown?: boolean;
   pending?: boolean;
   presentation?: CanvasExplorerCatalogPresentation;
+  directFlows?: FlowEntries | undefined;
 }>): JSX.Element {
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const controls = presentation ?? localPresentation;
@@ -49,7 +49,8 @@ export function CanvasExplorerList({
     []
   );
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
-  const search = normalizeCanvasExplorerQuery(query);
+  const search = normalizeCatalogueQuery(query);
+  const flows = useMatchingFlows(search, directFlows);
   const searchIndex = useMemo(
     () =>
       items.map((item) => ({
@@ -71,7 +72,8 @@ export function CanvasExplorerList({
   return (
     <CanvasExplorerListTemplate
       {...matchingGroups}
-      views={<FlowViewExplorer query={search} />}
+      flows={<ProjectFlowExplorer title={copy.flows} entries={flows} />}
+      matchesFlow={!!search && !!flows?.length}
       hasItems={items.length > 0}
       hasSources={items.some((item) => item.resourceKind === 'source')}
       presentation={controls}
@@ -89,7 +91,6 @@ export function CanvasExplorerList({
       }}
       disabled={disabled}
       onDragStart={onDragStart}
-      onRemoveEmptyModel={onRemoveEmptyModel}
       status={
         inspectionFailed ? (
           <>

@@ -43,8 +43,7 @@ import {
 
 const receiver = 'join-transform';
 const canvasTab = '[data-slot="canvas-workspace-tab"]';
-const row = (id: string): string =>
-  `[data-slot="canvas-workspace-surface"] [data-element-id="${id}"]`;
+const row = (id: string): string => `[data-slot="comparison-explorer"] [data-element-id="${id}"]`;
 const pending = '[data-slot="canvas-model-editor"]:visible [data-pending="true"]';
 
 function openModel(id = receiver): void {
@@ -121,7 +120,8 @@ function assertIndependentModelCopy({
 }
 
 function assertPhysicalInputCatalogue(sourceId: string): void {
-  cy.get('[data-slot="canvas-model-editor"]:visible').within(() => {
+  cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
+  cy.get('[data-slot="comparison-explorer"]:visible').within(() => {
     // The active model is a navigation target, never a second draggable input.
     cy.get('[data-slot="canvas-explorer-models"]')
       .should('have.length', 1)
@@ -129,6 +129,9 @@ function assertPhysicalInputCatalogue(sourceId: string): void {
         cy.get(`[data-element-id="${receiver}"]`).should('have.attr', 'aria-pressed', 'true');
         cy.get('[draggable="true"]').should('not.exist');
       });
+    cy.get('[data-slot="canvas-model-inputs"]').should('not.exist');
+  });
+  cy.get('[data-slot="canvas-model-inspector-dock"]').within(() => {
     cy.get('[data-slot="canvas-model-inputs"]').within(() => {
       cy.get('[data-slot="canvas-explorer-models"]').should('not.exist');
       cy.get(`[data-slot="canvas-relational-tree-source"][data-node-id="${sourceId}"]`)
@@ -314,6 +317,11 @@ describe('Model composition inside the selected Model', () => {
     cy.viewport(1280, 800);
     visitWorkbenchCanvas();
     openModel();
+    cy.wrap(null).should(() => {
+      expect(getE2eApiCalls('/workspace/files', 'GET'), 'file discovery').not.to.be.empty;
+      expect(getE2eApiCalls('/workspace/files/dbt_project.yml', 'GET'), 'configuration binding').not
+        .to.be.empty;
+    });
     cy.wrap(null).should(() =>
       expect(
         getE2eApiCalls('/workspace/dbt/graph', 'GET'),

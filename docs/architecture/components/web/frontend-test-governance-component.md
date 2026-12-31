@@ -157,6 +157,63 @@ another suite catalog, runner or command/query rail.
   worker. The shared frame sampler also has a controlled consumer. Validate
   the physical helper closure and the independent keyboard and graph
   consumer lists when admitting a new proof.
+- [The analytical worksheet bank](https://github.com/dunay2/dvt/issues/4153#issuecomment-7909384267)
+  runs in native Chrome with
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts`.
+  Only this selection adds the synthetic sales view and dimensions to the
+  disposable database. Use the existing protected session, an empty Flow
+  and a real connection. Run the original SELECT in the worksheet, prepare
+  and confirm it, then open the saved model and compare its sample with the
+  execution receipt. When the worksheet becomes hidden, its [detached tooltip](https://github.com/dunay2/dvt/issues/4153#issuecomment-7909950549)
+  must leave Flow tabs usable by ordinary clicks. Match the persisted revision, semantic plan and field
+  identities. Both calls run against the same immutable data, including a
+  customer with no sales. Leave the guarded lab database intact.
+  Persist every confirmed model and compare its authorized preview with
+  the matching prefix of the worksheet output at its reported cap. For
+  complete equivalence, execute the model's PostgreSQL projection through
+  the same worksheet command and compare all columns, types, ordered rows
+  and multiplicities with the original statement, with a limit above both
+  result sizes. A truncated full execution fails the proof.
+  [The contrast cases](https://github.com/dunay2/dvt/issues/4480#issuecomment-7929510422)
+  keep the twenty originals intact. During setup, a read-only PostgreSQL session
+  checks fixed results for six contrasting inputs and their faulty variants.
+  Only the unguarded division may raise SQLSTATE 22012. The browser checks the
+  positive cases against the same expectations and records one receipt per model.
+  The demo variant of Q11 alone permits an empty result with its declared column.
+  Q03, Q13, Q16 and Q19 also exercise both customer populations.
+  [On return to Flow](https://github.com/dunay2/dvt/issues/3766#issuecomment-7930258023),
+  the pointer must reach the requested card and its sample action without a
+  test-driven camera adjustment.
+  [Protected model inspection](https://github.com/dunay2/dvt/issues/4481#issuecomment-7945530456)
+  reuses that journey. For each of the two Q05 conditionals, require both
+  tied January winners, second place and the six remaining rows, then compare
+  the stored projection with the worksheet. Verify the selected operation by
+  relation identity, model, plan digest, revision and complete values. Change
+  between two filters with identical headers. Selection alone withdraws stale
+  rows without requesting new data. Refresh repeats the selected request.
+  Opening the green output binds the root and shares its sample with the
+  inspector. Check input origins and cancel an edit of an imported grouping
+  and window before comparing the unchanged projection.
+  [The two-window proof](https://github.com/dunay2/dvt/issues/3824#issuecomment-7947414359)
+  extends a reopened LEFT JOIN model through the occupied output port. Use
+  the same pointer and form as the connected pipeline proof, then read the
+  acknowledged draft and reload it. Require two different saved window IDs.
+  Compare the nine intermediate rows and four final rows as multisets with
+  their respective schemas. Check the nullable family, ranks and exact amounts.
+  Request and refresh each selection, return to the first, and reject reads
+  caused by navigation. Keep the inspector and the lower sample on the same
+  receipt. Neither a camera reset nor a test-only draft write can establish
+  this proof.
+  The [Spanish pane proof](https://github.com/dunay2/dvt/issues/4481#issuecomment-7946516072)
+  also records the project tree, comparison, model inputs and field provenance
+  in a short viewport. Inspecting a field must not write or request data.
+  [The lateral companion](https://github.com/dunay2/dvt/issues/4157#issuecomment-7910285832)
+  also checks the best sale per customer. A customer with no sales survives
+  only the LEFT variant, with a NULL sales key and amount.
+  [The integer CASE companion](https://github.com/dunay2/dvt/issues/4156#issuecomment-7910969064)
+  compares a conditional count of sales, a missing ELSE, explicit zero and NULL
+  branches, and a bigint amount in the same model. Match the names, types
+  and rows before preparation and after reopening.
 - The typed PostgreSQL JOIN proof creates two source tables only in the
   selected closure's disposable database. Use native Chrome with
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.
@@ -164,6 +221,28 @@ another suite catalog, runner or command/query rail.
   reload, preview and publish the same model. Match the exact result bag
   and the destination column types against the scoped publication token.
   A controlled editor response cannot establish database fidelity.
+- [Publish a saved native model](https://github.com/dunay2/dvt/issues/3747#issuecomment-7914200605)
+  with `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts`.
+  From a complete SQL inspection, create the derived project, check its
+  physical source and exact decimal result in PostgreSQL with dbt Core,
+  then verify the model identity and project files again after reload.
+- For [managed local dbt Git](https://github.com/dunay2/dvt/issues/3747#issuecomment-7912322772), use
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-project-git-live.cy.ts`
+  against an isolated development scope. Review the saved sources, commit in
+  the project, verify file history and run dbt Core on the saved project.
+  This proof requires Git and establishes no external Git remote.
+- For the [formula comparison](https://github.com/dunay2/dvt/issues/3124#issuecomment-7911882615), use
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-formula-lineage-live.cy.ts,apps/web/cypress/e2e/dbt/dbt-formula-equivalence-live.cy.ts`
+  with native Chrome and the isolated PostgreSQL and dbt profile. The Canvas
+  proof creates and reopens `COALESCE(TRIM(client_id), country)`, checks
+  both field identities and reads rows without a Run. The dbt proof builds
+  a model with a local macro on the same client data and additional rows for
+  missing, padded, blank and duplicate values. Compare its text column with
+  the PostgreSQL projection of the reopened Canvas expression using only
+  those two input fields. Check both against independent expected rows.
+  A match is evidence for this expression and provider only. Keep the macro
+  under dbt file authority and the typed expression in the Substrait plan.
+  Never expand arbitrary Jinja in the formula editor.
 - The [Airflow exercise](graph/dbt-project-import-and-source-authority-component.md#orchestrate-an-admitted-run-with-apache-airflow)
   uses the available Temporal worker and native Chrome. Run
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts`

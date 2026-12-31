@@ -136,6 +136,20 @@ describe('reapplying a saved SQL join', () => {
     return { harness, document };
   }
 
+  it('binds only the physical input when a saved JOIN also reads literal versions', async () => {
+    const sql = `WITH versions(key,tag) AS (SELECT 'a','A' UNION ALL SELECT 'b','B')
+     SELECT c.country, v.tag FROM client c JOIN versions v ON c.client_id=v.key`;
+    const { harness, document } = await saved(sql);
+    const reopened = await harness.query.execute(sqlTarget, sqlAuth);
+    expect(reopened.sql).toContain('JOIN');
+    expect(reopened.sql).toMatch(/\bUNION\s+ALL\b/);
+    expect(document.sidecar.relations.filter((r) => r.sourceRef != null)).toHaveLength(1);
+    const rebound = await proposeSql(harness, reopened.sql!);
+    expect(rebound.sidecar.relations.filter((r) => r.sourceRef != null)).toEqual(
+      document.sidecar.relations.filter((r) => r.sourceRef != null)
+    );
+  });
+
   it('keeps the entire current document for a reformatted authorized projection', async () => {
     const { harness, document } = await saved();
     const { sql } = await harness.query.execute(sqlTarget, sqlAuth);

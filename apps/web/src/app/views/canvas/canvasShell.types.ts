@@ -23,7 +23,7 @@ import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import type { CanvasInspectorAuthoringContract } from './canvasInspectorAuthoring.types';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasNodeWorkbenchContribution } from './canvasNodeWorkbenchContribution';
-import type { ProjectCanvasDocument } from './canvasProjectCanvasLifecycle';
+import type { ProjectCanvasDocument, SelectProjectCanvas } from './canvasProjectCanvasLifecycle';
 import type { WorkspaceOption } from '../../services/config/workspaceConfig';
 import type { RuntimeCapabilities } from '../../plugins/registry';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
@@ -40,6 +40,8 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { RunSnapshot } from '../../ports/runs';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
+import type { ProjectRemoval } from './canvasProjectRemoval';
+import type { FlowRevisionCommand } from './canvasFlowRevisionCommand';
 import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
 
 export type UserPermissions = {
@@ -142,7 +144,6 @@ export type CanvasShellGraphCommands = {
   onViewportChange: (viewport: CanvasViewport) => void;
   onDrop: React.DragEventHandler<HTMLDivElement>;
   onInspectNode: CanvasInspectorCommand;
-  onRemoveEmptyModel?: (nodeId: string) => void;
   onDragOver: React.DragEventHandler<HTMLDivElement>;
   onToggleFrozenNode: (nodeId: string) => void;
   onCreateAuthoringNode?: CreateCanvasAuthoringNode;
@@ -175,8 +176,12 @@ export type CanvasShellChromeCommands = {
 };
 
 export type CanvasShellCanvasCommands = {
+  projectRemoval?: ProjectRemoval | undefined;
+  flowRevision?: FlowRevisionCommand | undefined;
   onAddCanvas?: (title: string) => Promise<void>;
-  onSelectCanvas?: (canvasId: string, onSelected?: () => void) => void;
+  onSelectCanvas?: SelectProjectCanvas;
+  documentPending?: boolean;
+  documentMembers?: readonly string[] | undefined;
 };
 
 export type CanvasShellWorkspaceCommands = Readonly<{

@@ -15,8 +15,7 @@ export {
   haveSamePostgresComparisonType,
   postgresEqualityComparisonKey,
 } from './relationalSql/scalarArguments.js';
-export { sumOverload } from './substrait-profile/sum.js';
-export { createSumFunction } from './substraitSumFunction.js';
+export { resolvePostgresSum } from './substraitSumFunction.js';
 export { inspectFunctionProfile } from './substrait-profile/functions.js';
 export { postgresDefaultWindowBounds } from './substrait-profile/windowFrame.js';
 export {

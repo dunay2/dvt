@@ -13,6 +13,31 @@ import {
 } from './useCanvasViewportGraphModel.test.support';
 
 describe('useCanvasViewportGraphModel layout', () => {
+  it('reuses the semantic edge projection across geometry updates only', async () => {
+    const graph = buildViewportGraphModelArgs({
+      visibleNodeIds: ['orders'],
+      visibleEdges: [],
+      draftSemanticGraph: {
+        canonicalNodes: [buildCanonicalNode('orders', 'dvt:source', 'input')],
+        canonicalEdges: [],
+      },
+    });
+    const canonicalEdgeBySignature = new Map(graph.canonicalEdgeBySignature);
+    const reads = vi.spyOn(canonicalEdgeBySignature, 'values');
+    const args = { ...graph, canonicalEdgeBySignature };
+    const mounted = await renderViewportGraphModel(args);
+    try {
+      reads.mockClear();
+      await mounted.rerender({ ...args, persistedNodePositions: { orders: { x: 510, y: 120 } } });
+      expect(reads).not.toHaveBeenCalled();
+      await mounted.rerender({ ...args, visibleNodeIds: [] });
+      expect(reads).toHaveBeenCalled();
+      expect(mounted.readState()!.nodes).toHaveLength(0);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
   it('spaces the original automatic grid without moving a manually arranged graph', async () => {
     const ids = ['one', 'two', 'three', 'four'];
     const graph = buildViewportGraphModelArgs({
@@ -308,7 +333,7 @@ it('does not publish the previous drag while adopting a saved layout', async () 
   }
 });
 
-it('commits a delayed working set and its connections together, including an empty view', async () => {
+it('accepts the first layout measurement when a delayed Flow opens or reopens', async () => {
   const source = buildCanonicalNode('source', 'dvt:source', 'input');
   const model = buildCanonicalNode('model', 'dvt:transform', 'transform');
   const draftSemanticGraph = { canonicalNodes: [source, model], canonicalEdges: [] };
@@ -323,26 +348,34 @@ it('commits a delayed working set and its connections together, including an emp
     visibleEdges: [],
   });
   const frames: number[][] = [];
+  const dimensions = { width: 384, height: 179 };
   function Probe({ populated }: Readonly<{ populated: boolean }>): null {
-    const { nodes, edges } = useCanvasViewportGraphModel({
+    const { nodes, edges, onNodesChange } = useCanvasViewportGraphModel({
       ...(populated ? full : empty),
       canvasId: 'flow',
     });
     useLayoutEffect(() => {
-      frames.push([nodes.length, edges.length]);
+      frames.push([nodes.length, edges.length, nodes[0]?.measured?.height ?? 0]);
     });
+    // React Flow reports dimensions before passive effects reconcile the graph.
+    useLayoutEffect(() => {
+      if (populated) onNodesChange([{ id: source.id, type: 'dimensions', dimensions }]);
+    }, [populated, onNodesChange]);
     return null;
   }
 
   const mounted = await withTestQueryClient(<Probe populated={false} />);
   try {
-    expect(frames[0]).toEqual([0, 0]);
-    frames.length = 0;
-    await mounted.render(<Probe populated />);
-    expect(frames[0]).toEqual([2, 1]);
-    frames.length = 0;
-    await mounted.render(<Probe populated={false} />);
-    expect(frames[0]).toEqual([0, 0]);
+    expect(frames[0]).toEqual([0, 0, 0]);
+    for (let opening = 0; opening < 2; opening++) {
+      frames.length = 0;
+      await mounted.render(<Probe populated />);
+      expect(frames[0]).toEqual([2, 1, 0]);
+      expect(frames.at(-1)).toEqual([2, 1, dimensions.height]);
+      frames.length = 0;
+      await mounted.render(<Probe populated={false} />);
+      expect(frames[0]).toEqual([0, 0, 0]);
+    }
   } finally {
     await mounted.cleanup();
   }

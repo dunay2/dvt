@@ -17,7 +17,9 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-import { bindNamedWindows, bindWindowTarget } from './windowTargets.js';
+import { bindExactCase, readExactCase } from './exactCase.js';
+import { bindNamedWindows } from './windowBindings.js';
+import { bindWindowTarget } from './windowTargets.js';
 
 type ComputedTarget = Readonly<{ name: string; expression: Expression }>;
 type ComputedSelection = ComputedTarget & Readonly<{ ordinal: number }>;
@@ -68,7 +70,15 @@ export function computeSourceTargets(
     const node = sqlObject(item['val']);
     const expression =
       bindWindowTarget(windowScope, node, windows) ??
-      bindCalculatedTarget({ state, scope: names }, node);
+      (node['CaseExpr'] == null
+        ? bindCalculatedTarget({ state, scope: names }, node)
+        : {
+            name: 'case',
+            expression: bindExactCase(
+              { state, scope: names },
+              readExactCase(sqlObject(node['CaseExpr']))
+            ),
+          });
     if (expression == null) continue;
     computed.set(index, { ...expression, ordinal: scope.entry.fields.length + computed.size });
   }

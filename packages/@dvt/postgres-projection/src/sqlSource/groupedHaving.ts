@@ -1,4 +1,4 @@
-/** Bind HAVING to canonical aggregate ordinals before writing the Aggregate relation. */
+/** Bind references in HAVING and grouped projections to one set of keys and measures. */
 import {
   AggregateRel_MeasureSchema,
   type AggregateRel_Measure,
@@ -10,14 +10,12 @@ import type { PostgresAstNode } from '../postgresAst.js';
 import { sourceBudget, sourceNameScope, sqlList, sqlObject, type SqlScope } from './context.js';
 import { filterSourceRows } from './filterRelation.js';
 import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
+import { selectedGroup, type GroupKey } from './groupingKeys.js';
 import type { PredicateContext } from './predicateOperands.js';
 import { sourcePredicate } from './predicates.js';
 
 export type GroupMeasure = Readonly<{ name: string; value: AggregateRel_Measure }>;
-type Having = Readonly<{
-  predicate: PostgresAstNode;
-  aggregateOrdinals: ReadonlyMap<PostgresAstNode, number>;
-}>;
+export type GroupReferences = ReadonlyMap<PostgresAstNode, number>;
 
 function predicateChildren(node: PostgresAstNode): readonly unknown[] {
   if (node['A_Expr'] != null) {
@@ -39,37 +37,52 @@ function measureOrdinal(measures: GroupMeasure[], measure: GroupMeasure): number
   return measures.length - 1;
 }
 
-export function prepareGroupedHaving(
-  context: PredicateContext,
-  groupCount: number,
-  measures: GroupMeasure[],
-  clause: unknown
-): Having | null {
-  if (clause == null) return null;
-  const predicate = sqlObject(clause);
-  const pending = [predicate];
-  const aggregateOrdinals = new Map<PostgresAstNode, number>();
+type GroupCall = Readonly<{
+  node: PostgresAstNode;
+  measure: ReturnType<typeof readGroupedMeasure>;
+}>;
+
+export function groupCalls(
+  state: PredicateContext['state'],
+  roots: readonly PostgresAstNode[]
+): readonly GroupCall[] {
+  const pending = [...roots];
+  const calls: GroupCall[] = [];
   while (pending.length > 0) {
-    sourceBudget(context.state);
+    sourceBudget(state);
     const node = pending.pop()!;
-    const call = readGroupedMeasure(node);
-    if (call != null) {
+    if (node['FuncCall'] != null) calls.push({ node, measure: readGroupedMeasure(node) });
+    else pending.push(...predicateChildren(node).map(sqlObject));
+  }
+  return calls;
+}
+
+export function bindGroupReferences(
+  context: PredicateContext,
+  keys: readonly GroupKey[],
+  measures: GroupMeasure[],
+  calls: readonly GroupCall[]
+): GroupReferences {
+  const ordinals = new Map<PostgresAstNode, number>();
+  for (const { node, measure: call } of calls) {
+    if (call) {
       const value = bindGroupedMeasure(context, call);
       const ordinal = measureOrdinal(measures, { name: call.name, value });
-      aggregateOrdinals.set(node, groupCount + ordinal);
+      ordinals.set(node, keys.length + ordinal);
     } else {
-      pending.push(...predicateChildren(node).map(sqlObject));
+      ordinals.set(node, selectedGroup(context, keys, node).ordinal);
     }
   }
-  return { predicate, aggregateOrdinals };
+  return ordinals;
 }
 
 export function applyGroupedHaving(
   state: PredicateContext['state'],
   grouped: SqlScope,
-  having: Having | null
+  predicate: PostgresAstNode | undefined,
+  groupedOrdinals: GroupReferences
 ): SqlScope {
-  if (having == null) return grouped;
-  const scope = { ...sourceNameScope(state, grouped), aggregateOrdinals: having.aggregateOrdinals };
-  return filterSourceRows(state, grouped, sourcePredicate(state, scope, having.predicate));
+  if (!predicate) return grouped;
+  const scope = { ...sourceNameScope(state, grouped), groupedOrdinals };
+  return filterSourceRows(state, grouped, sourcePredicate(state, scope, predicate));
 }

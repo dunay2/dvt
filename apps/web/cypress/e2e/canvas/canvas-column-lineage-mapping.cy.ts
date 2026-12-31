@@ -11,6 +11,7 @@ import {
 } from '../../support/canvasGraphAuthoring';
 import { keepCanvasSourceExpanded } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
+import { leaveOverview } from '../../support/relationalWorkbench/columns';
 
 import {
   dropInspectorField,
@@ -135,7 +136,7 @@ describe('Producer fields enter Input; Output is passive', () => {
     assertRestoredSourceLineage();
     cy.get(cards).should('have.attr', 'aria-pressed', 'false').click();
     cy.get('.react-flow__edge-columnLineage').should('not.exist');
-    cy.get('.react-flow__controls-zoomin').click();
+    leaveOverview();
     cy.get('[data-testid="canvas-viewport"]').should('not.have.attr', 'data-overview');
     assertRestoredSourceLineage();
     dragCanvasNodeByViewportDelta('Orders Model', { x: -110, y: 84 }, { nodeId: 'model-orders' });

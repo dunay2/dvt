@@ -31,7 +31,7 @@ export type CanvasRelationalTreePlacedEdge = Readonly<{
   toX: number;
   toY: number;
 }>;
-const DEFAULT_SIZE: CanvasRelationalTreeNodeSize = { width: 224, height: 76 };
+export const RELATIONAL_CARD_SIZE: CanvasRelationalTreeNodeSize = { width: 224, height: 76 };
 const GAP = 48;
 export const HORIZONTAL_PADDING = 36;
 export const COLUMN_GAP = 72;
@@ -60,7 +60,7 @@ export function measureCanvasRelationalTree(
   const widths = new Map<number, number>();
   const rows = new Map<string, number>();
   const sizeFor = (node: CanvasRelationalTreeNode) => {
-    const size = sizes.get(node.locator) ?? DEFAULT_SIZE;
+    const size = sizes.get(node.locator) ?? RELATIONAL_CARD_SIZE;
     return {
       ...size,
       height: Math.max(

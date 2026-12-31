@@ -3,6 +3,11 @@ import type { CanvasViewCopy } from './canvasCopy.types';
 export const canvasViewAuthoringCopyEs = {
   // Flow selection and review precede an explicit Execution Preview.
   previewOutputLabel: 'Salida',
+  previewReviewInputs: 'Revisar entradas',
+  previewChooseOutputAction: 'Elegir salida',
+  previewReviewDestination: 'Revisar salida · {output}',
+  previewDifferentModel:
+    'El plan apunta a {output}. Revisa esa salida o elige otra antes de continuar.',
   previewReviewPlan: 'Ver plan',
   previewHidePlan: 'Ocultar plan',
   previewScopeTitle: 'Alcance elegido',
@@ -161,7 +166,13 @@ export const canvasViewAuthoringCopyEs = {
   inspectorModelSqlGenerateAction: 'Generar SQL',
   inspectorSqlOriginalLabel: 'SQL original',
   inspectorSqlReadableLabel: 'SQL simplificada',
-  inspectorSqlUnchangedMessage: 'La SQL ya está en el punto fijo del perfil admitido.',
+  inspectorSqlUnchangedMessage: 'La consulta ya está simplificada.',
+  inspectorSqlViewDirectMessage: 'La consulta ya lee directamente las columnas de la vista.',
+  inspectorSqlViewFusionMessage:
+    'Se simplificó la consulta exterior. Para ver el plan, elige la SQL original.',
+  inspectorSqlViewReferenceMessage: 'Se conserva la referencia a la vista de origen.',
+  inspectorSqlViewDefinitionMessage:
+    'La definición interna de una vista queda fuera del análisis. Raven conserva la consulta generada.',
   inspectorSqlRewrittenMessage: 'Pasos de simplificación: {count}.',
   inspectorSqlRetainedMessage:
     'Se conserva la SQL original. Este candidato no se ha podido simplificar con seguridad.',

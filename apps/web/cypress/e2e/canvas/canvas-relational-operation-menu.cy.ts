@@ -228,6 +228,8 @@ describe('Compact semantic operation menu', () => {
       .should('be.visible');
     cy.get('[data-operation="inner_join"]').should('not.have.attr', 'aria-disabled', 'true');
     cy.screenshot('compact-operation-menu');
+    cy.get('[data-slot="canvas-explorer-catalogue-search"]:visible').click();
+    cy.get('[role="listbox"]').should('not.exist');
     setWorkbenchInputsOpen(true);
     cy.get('[data-slot="canvas-relational-tree-source"]').first().click();
     setWorkbenchInputsOpen(false);
