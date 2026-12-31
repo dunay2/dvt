@@ -69,6 +69,12 @@ the consumer drops only its own rule. A joint removal is independent of
 selection order. The remaining draft passes contract validation. The viewport
 test checks React Flow admission before incident edges can be removed.
 
+When saving an existing Flow, the active projection supplies the complete
+publication policy. Removing the last rule or stage clears it from both the
+active document and its project entry. The snapshot test starts from a saved
+project with two Flows and validates the result against the draft contract.
+It also checks that the other Flow is preserved.
+
 ## Optional stages
 
 [Design](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105461983) under
