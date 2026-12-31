@@ -147,7 +147,10 @@ describe('Explorer physical Input occurrences', () => {
       `[data-slot="canvas-relational-tree-source"][data-node-id="${graph.source.id}"]`
     );
     expect(sourceRow?.getAttribute('draggable')).toBe('true');
-    expect(container.querySelector('[data-slot="canvas-explorer-models"]')).toBeNull();
+    const inputs = screen.getByRole('region', { name: 'Entradas del modelo' });
+    expect(inputs.getAttribute('data-slot')).toBe('canvas-model-inputs');
+    expect(inputs.contains(sourceRow)).toBe(true);
+    expect(sourceRow?.closest('[data-slot="canvas-explorer-panel"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Añadir modelo' })).toBeNull();
     await dropPhysicalSource(graph.source.id);
     await dropPhysicalSource(graph.source.id);
