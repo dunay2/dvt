@@ -18,6 +18,35 @@ import { createPendingSourceOccurrence } from './relational-source-occurrence/pe
 import { occurrenceGraph } from './relational-source-occurrence/occurrence.test.fixtures';
 
 describe('Source occurrence publication projection', () => {
+  it('keeps two instances of one table selectable by graph identity', () => {
+    const graph = occurrenceGraph();
+    const nodes = ['node-0123', 'node-9876'].map((id) => ({
+      ...graph.source,
+      id,
+      name: 'Transactions',
+    }));
+    const input = resolveCanvasPhysicalCompositionInput(graph.source, graph.edges[0]!)!;
+    const catalogue = projectPendingCanvasRelationalTreeCatalogue(
+      nodes.map((node) => ({ ...input, nodeId: node.id })),
+      nodes
+    );
+    const rows = projectCanvasRelationalCatalogueSelection({
+      catalogue,
+      authoringAvailable: true,
+      selectedLocator: null,
+      pending: [],
+      selectedOccurrenceId: null,
+      operations: [],
+    });
+    expect(rows.map((item) => item.label)).toEqual([
+      'Transactions · #0123',
+      'Transactions · #9876',
+    ]);
+    expect(new Set(rows.map((item) => item.key)).size).toBe(2);
+    expect(rows.map((item) => item.sourceNodeId)).toEqual(nodes.map((node) => node.id));
+    expect(catalogue.map((item) => item.label)).toEqual(['Transactions', 'Transactions']);
+  });
+
   it('keeps a catalog field visible and unbound until its nullability is known', () => {
     const graph = occurrenceGraph();
     const source = {

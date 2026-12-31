@@ -34,6 +34,37 @@ const TARGET = {
 } as const;
 
 describe('buildDbtExecutionTargetWorkbenchContributions', () => {
+  it('shows native input counts and zero expected rows without guessing counts for SQL fixtures', () => {
+    const unit = {
+      ...NODE,
+      id: 'unit_test.analytics.orders.cents',
+      kind: 'dbt:test' as const,
+      metadata: {
+        authority: 'dbt-project-files',
+        resourceType: 'unit_test',
+        testMetadata: { targetUniqueId: NODE.id, inputCount: 1, expectedRowCount: 0 },
+      },
+    };
+    const [item] = buildDbtExecutionTargetWorkbenchContributions({
+      node: unit,
+      target: TARGET,
+      language: 'es',
+    });
+    const html = renderToStaticMarkup(item?.content);
+    expect(html).toContain('Prueba unitaria');
+    expect(html).toContain('Entradas');
+    expect(html).toContain('Filas esperadas');
+    expect(html).toContain('>0<');
+    expect(html).toContain(NODE.id);
+    const [unknown] = buildDbtExecutionTargetWorkbenchContributions({
+      node: { ...unit, metadata: { ...unit.metadata, testMetadata: { targetUniqueId: NODE.id } } },
+      target: TARGET,
+      language: 'en',
+    });
+    const partial = renderToStaticMarkup(unknown?.content);
+    expect(partial).toContain('Unit test');
+    expect(partial).not.toContain('Expected rows');
+  });
   it('shows the read-only effective target without exposing its credential reference', () => {
     const contributions = buildDbtExecutionTargetWorkbenchContributions({
       node: NODE,

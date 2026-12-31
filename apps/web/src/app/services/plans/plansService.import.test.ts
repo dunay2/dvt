@@ -24,6 +24,48 @@ describe('createPlansService import behavior', () => {
     });
   });
 
+  it('keeps recognized historical metadata without copying an unrelated SQL result', async () => {
+    const graphArtifact = { repo: 'analytics', path: 'graph.json', commitSha: 'e'.repeat(40) };
+    const persisted = { planRecordId: 'record', canonicalPlanSha256: 'c'.repeat(64) };
+    const planSummary = {
+      executor: 'postgres',
+      nodeCount: 2,
+      stepCount: 1,
+      sourceTables: ['raw.orders'],
+      sinkTables: ['public.report'],
+    };
+    const postJson = vi.fn().mockResolvedValue({
+      plan: buildPlan(),
+      planRef: buildValidPlanRef(),
+      planSummary,
+      persisted,
+      provenance: { graphArtifact },
+      dbtModelSql: { compiledSql: 'select 42 as authorized_only' },
+    });
+    const service = createPlansService(buildApiClientStub(postJson));
+    const result = await service.importPlan(buildValidPlanRef(), makeRunContext('run-1'));
+    expect(result.preview).toEqual({
+      summary: planSummary,
+      persisted,
+      provenance: { graphArtifact },
+    });
+    expect(JSON.stringify(result)).not.toContain('authorized_only');
+  });
+
+  it('ignores malformed optional import metadata while preserving steps', async () => {
+    const postJson = vi.fn().mockResolvedValue({
+      plan: buildPlan(),
+      planRef: buildValidPlanRef(),
+      planSummary: { executor: 'dbt', stepCount: '2' },
+      persisted: { planRecordId: 'record' },
+      provenance: { sqlArtifact: { path: 'report.sql' } },
+    });
+    const service = createPlansService(buildApiClientStub(postJson));
+    const result = await service.importPlan(buildValidPlanRef(), makeRunContext('run-1'));
+    expect(result.preview).toEqual({});
+    expect(result.steps[0]?.type).toBe('DBT_MODEL');
+  });
+
   it('rejects an imported plan without its authoritative reference', async () => {
     const postJson = vi.fn(async () => ({ plan: buildPlan() }));
     const service = createPlansService(buildApiClientStub(postJson as ApiClient['postJson']));

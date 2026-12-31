@@ -23,7 +23,7 @@ import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport
 import type { WorkspaceStorageScope } from '../ports/workspaceFiles.js';
 
 import type { CanvasAuthoringAuthorityPolicy } from './canvasAuthoringAuthorityPolicy.js';
-import { resolveExecutionDiagnostics } from './dbtProjectGraphExecution.js';
+import { resolveProjectExecution } from './dbtProjectGraphExecution.js';
 import { projectDbtGraphNodes } from './dbtProjectGraphNodes.js';
 
 export { resolveSourceIdentity } from './dbtProjectGraphNodes.js';
@@ -32,6 +32,7 @@ export type ProjectDbtGraphFromFilesInput = Readonly<{
   scope: WorkspaceStorageScope;
   canvasId: string;
   includeGovernedSourceIdentity?: boolean;
+  includeAnalysisFiles?: boolean;
   onVerifiedTarget?: (target: DbtModelOutputTarget) => void;
 }>;
 
@@ -39,6 +40,17 @@ type FileAuthorityBinding = CanvasAuthoringAuthorityBinding &
   Readonly<{
     authority: Extract<CanvasAuthoringAuthorityBinding['authority'], { kind: 'dbt-project-files' }>;
   }>;
+
+function projectAnalysisFiles(analysis: DbtProjectAnalysis) {
+  return analysis.analysisFiles?.map(
+    ({ uniqueId, originalFilePath, name, dependencyUniqueIds }) => ({
+      uniqueId,
+      originalFilePath,
+      name,
+      dependencyUniqueIds,
+    })
+  );
+}
 
 export class ProjectDbtGraphFromFilesUseCase {
   public constructor(
@@ -48,17 +60,26 @@ export class ProjectDbtGraphFromFilesUseCase {
       readonly authorityPolicy: Pick<CanvasAuthoringAuthorityPolicy, 'resolve'>;
       readonly executionTargetResolver: IDbtExecutionTargetResolver;
       readonly executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
-      readonly connectionCatalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>;
+      readonly connectionCatalog: Pick<
+        IWarehouseConnectionCatalog,
+        'getConnection' | 'listConnections'
+      >;
     }
   ) {}
 
   public async execute(input: ProjectDbtGraphFromFilesInput): Promise<DbtProjectGraphProjection> {
+    return (await this.resolveProject(input)).projection;
+  }
+
+  public async resolveProject(
+    input: ProjectDbtGraphFromFilesInput
+  ): Promise<Readonly<{ projection: DbtProjectGraphProjection; analysis: DbtProjectAnalysis }>> {
     const authorityBinding = await this.resolveFileAuthority(input);
     const analysis = await this.deps.analyzer.analyze({
       scope: input.scope,
       projectRoot: authorityBinding.authority.projectRoot,
     });
-    return this.projectAnalysis(input, authorityBinding, analysis);
+    return { projection: await this.projectAnalysis(input, authorityBinding, analysis), analysis };
   }
 
   public async projectValidatedAnalysis(
@@ -121,18 +142,18 @@ export class ProjectDbtGraphFromFilesUseCase {
         ...dependency,
       }))
       .sort((left, right) => left.id.localeCompare(right.id));
-    const executionTarget = this.deps.executionTargetResolver.resolve();
-    const executionDiagnostics = await resolveExecutionDiagnostics({
-      analysisStatus: analysis.status,
-      adapterType: analysis.adapterType,
-      dbtVersion: analysis.projectRevision.dbtVersion,
-      executionTarget,
-      executionConnectionBindingVerifier: this.deps.executionConnectionBindingVerifier,
-      scope: input.scope,
-      connectionCatalog: this.deps.connectionCatalog,
-      connectionLookups,
-      onVerifiedTarget: input.onVerifiedTarget,
-    });
+    const { target: executionTarget, diagnostics: executionDiagnostics } =
+      await resolveProjectExecution({
+        analysisStatus: analysis.status,
+        adapterType: analysis.adapterType,
+        dbtVersion: analysis.projectRevision.dbtVersion,
+        executionTarget: this.deps.executionTargetResolver.resolve(),
+        executionConnectionBindingVerifier: this.deps.executionConnectionBindingVerifier,
+        scope: input.scope,
+        connectionCatalog: this.deps.connectionCatalog,
+        connectionLookups,
+        onVerifiedTarget: input.onVerifiedTarget,
+      });
     const executable = analysis.status === 'valid' && executionDiagnostics.length === 0;
 
     return DbtProjectGraphProjectionSchema.parse({
@@ -142,6 +163,9 @@ export class ProjectDbtGraphFromFilesUseCase {
       projectRevision: analysis.projectRevision,
       analysisSha256: analysis.analysisSha256,
       ...(analysis.adapterType === undefined ? {} : { adapterType: analysis.adapterType }),
+      ...(input.includeAnalysisFiles && analysis.analysisFiles
+        ? { analysisFiles: projectAnalysisFiles(analysis) }
+        : {}),
       nodes,
       edges,
       diagnostics: [...analysis.diagnostics, ...executionDiagnostics],

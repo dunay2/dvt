@@ -14,21 +14,27 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/pop
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
+import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
+import { CanvasPostgresExperiment } from './experiment/CanvasPostgresExperiment';
+import { CanvasSqlPlanComparison } from './CanvasSqlPlanComparison';
+
 type SqlPresentation = Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>;
 
 export function CanvasSqlOutputViewer({
   result,
+  plans,
   label,
   loadingLabel = label,
   fill = false,
 }: Readonly<{
   result: SqlPresentation;
+  plans?: CanvasPlanActions | undefined;
   label: string;
   loadingLabel?: string;
   fill?: boolean;
 }>): JSX.Element {
   return (
-    <CanvasSqlPresentationResult result={result}>
+    <CanvasSqlPresentationResult result={result} plans={plans}>
       {(sql) => (
         <MonacoCodeViewer
           ariaLabel={label}
@@ -44,9 +50,11 @@ export function CanvasSqlOutputViewer({
 
 export function CanvasSqlPresentationResult({
   result,
+  plans,
   children,
 }: Readonly<{
   result: SqlPresentation;
+  plans?: CanvasPlanActions | undefined;
   children: (sql: string) => ReactNode;
 }>): JSX.Element {
   const [original, setOriginal] = useState(false);
@@ -79,7 +87,22 @@ export function CanvasSqlPresentationResult({
       <p role="status" className={inspectorVisualClasses.contextPanelSectionDescription}>
         {sqlPresentationMessage(presentation, copy)}
       </p>
-      <CanvasSqlTrace presentation={presentation} copy={copy} />
+      {plans ? (
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <CanvasSqlTrace presentation={presentation} copy={copy} />
+          <CanvasSqlPlanComparison
+            plans={plans}
+            paired={rewritten}
+            copy={copy}
+            language={language}
+          />
+          {plans.experiments && (
+            <CanvasPostgresExperiment actions={plans.experiments} language={language} />
+          )}
+        </div>
+      ) : (
+        <CanvasSqlTrace presentation={presentation} copy={copy} />
+      )}
       {children(rewritten && !original ? presentation.sql : result.sql)}
     </div>
   );

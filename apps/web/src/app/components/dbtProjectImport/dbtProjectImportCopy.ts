@@ -2,7 +2,13 @@
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 import type { DbtProjectImportPhase } from './dbtProjectImportPresentationModel';
 
+import { dbtImportFailures } from './dbtProjectImportFailures';
 export type DbtProjectImportCopy = Readonly<{
+  failures: typeof dbtImportFailures.en;
+  install: string;
+  installHelp: string;
+  installed: string;
+  unchanged: string;
   title: string;
   description: string;
   closeLabel: string;
@@ -19,6 +25,8 @@ export type DbtProjectImportCopy = Readonly<{
   decisionLabel: string;
   sizeLabel: string;
   diagnosticsTitle: string;
+  rejectedLabel: string;
+  pythonImportUnsupported: string;
   requestFailedTitle: string;
   authorityEstablishedTitle: string;
   projectedResourcesTemplate: string;
@@ -36,6 +44,11 @@ export type DbtProjectImportCopy = Readonly<{
 
 const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
   en: {
+    failures: dbtImportFailures.en,
+    install: 'Install packages',
+    installHelp: 'For projects with approved local macros in packages.yml.',
+    installed: 'Installed',
+    unchanged: 'Already installed',
     title: 'Import dbt project',
     description: 'Validate a workspace project before establishing file-backed Flow authority.',
     closeLabel: 'Close dbt project import',
@@ -52,6 +65,9 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     decisionLabel: 'Decision',
     sizeLabel: 'Size',
     diagnosticsTitle: 'Diagnostics',
+    rejectedLabel: 'Rejected',
+    pythonImportUnsupported:
+      'This import does not support Python files. Convert the model to SQL and update its references before validating again.',
     requestFailedTitle: 'Import request failed',
     authorityEstablishedTitle: 'Project authority established',
     projectedResourcesTemplate: '{count} projected resources',
@@ -66,6 +82,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     importLabel: 'Import project',
     statusByPhase: {
       idle: 'Not validated',
+      installing: 'Installing packages',
+      installed: 'Packages ready',
       validating: 'Validating project',
       accepted: 'Ready to import',
       rejected: 'Validation rejected',
@@ -75,6 +93,11 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     },
   },
   es: {
+    failures: dbtImportFailures.es,
+    install: 'Instalar paquetes',
+    installHelp: 'Para proyectos con macros locales autorizadas en packages.yml.',
+    installed: 'Instalados',
+    unchanged: 'Ya instalados',
     title: 'Importar proyecto dbt',
     description: 'Valida un proyecto del workspace antes de establecer la autoridad de Flow.',
     closeLabel: 'Cerrar importación de proyecto dbt',
@@ -91,6 +114,9 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     decisionLabel: 'Decisión',
     sizeLabel: 'Tamaño',
     diagnosticsTitle: 'Diagnósticos',
+    rejectedLabel: 'Rechazado',
+    pythonImportUnsupported:
+      'Esta importación no admite archivos Python. Convierte el modelo a SQL y actualiza sus referencias antes de volver a validar.',
     requestFailedTitle: 'Falló la solicitud de importación',
     authorityEstablishedTitle: 'Autoridad del proyecto establecida',
     projectedResourcesTemplate: '{count} recursos proyectados',
@@ -105,6 +131,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     importLabel: 'Importar proyecto',
     statusByPhase: {
       idle: 'Sin validar',
+      installing: 'Instalando paquetes',
+      installed: 'Paquetes preparados',
       validating: 'Validando proyecto',
       accepted: 'Listo para importar',
       rejected: 'Validación rechazada',

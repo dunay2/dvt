@@ -1,78 +1,35 @@
+/** Owned concern: assemble evidence for an authorized snapshot from one retained plan and attempt. */
 import {
   MaterializationEvidenceSchema,
   type CanonicalRunStatus,
-  type DvtPostgresPublicationEvidence,
-  parseExecutionPlan,
   TransformationExecutorSchema,
   type EventEnvelope,
-  type MaterializationEvidence,
-  type PlanPreviewSummary,
   type PlanRecord,
   type WorkflowSnapshot,
+  type TransformationExecutor,
 } from '@dvt/contracts';
 
-import type { RunModelSelection } from '../ports/runtime.js';
+import type { GetRunStatusResult } from '../ports/runtime.js';
 
 import { projectDvtPostgresPlanSummary } from './postgres/projectDvtPostgresPlanSummary.js';
+import { deriveDiagnostics } from './runDiagnostics.js';
 import { deriveDvtPostgresPublicationEvidence } from './runDvtPostgresPublicationEvidence.js';
-import { projectRunModelSelection } from './runModelSelection.js';
+import { readCurrentAttempt, readNonBlankString } from './runEvidenceFields.js';
+import { projectRunPlanEvidence } from './runPlanProvenance.js';
 
-type TransformationExecutor = 'postgres' | 'dbt';
-
-interface RunGitArtifactRef {
-  readonly repo: string;
-  readonly path: string;
-  readonly ref?: string;
-  readonly commitSha?: string;
-  readonly contentSha256?: string;
-}
-
-export interface RunReadEvidenceModel {
-  readonly modelSelection?: RunModelSelection;
-  readonly planSummary?: PlanPreviewSummary;
-  readonly executor?: TransformationExecutor;
-  readonly currentStepId?: string;
-  readonly failedStepId?: string;
-  readonly errorReason?: string;
-  readonly provenance?: {
-    persistedPlan: {
-      planRecordId: PlanRecord['planId'];
-      planVersion: PlanRecord['planVersion'];
-      sourceRef: PlanRecord['sourceRef'];
-      canonicalPlanSha256: PlanRecord['canonicalHash'];
-    };
-    authoring?: {
-      graphArtifact?: RunGitArtifactRef;
-      sqlArtifact?: RunGitArtifactRef;
-    };
-  };
-  readonly materialization?: {
-    executor: MaterializationEvidence['executor'];
-    environmentId: MaterializationEvidence['environmentId'];
-    sinkTable: MaterializationEvidence['sinkTable'];
-    rowsWritten: number;
-    startedAt: MaterializationEvidence['startedAt'];
-    completedAt: MaterializationEvidence['completedAt'];
-    durationMs: number;
-  };
-  readonly publication?: DvtPostgresPublicationEvidence;
-  readonly diagnostics?: {
-    readonly runId: string;
-    readonly planId?: string;
-    readonly planSha?: string;
-    readonly stepId?: string;
-    readonly attemptId?: string;
-    readonly adapter?: string;
-    readonly durationMs?: number;
-    readonly status: CanonicalRunStatus['status'];
-    readonly errorCode?: string;
-    readonly pointers: ReadonlyArray<{
-      readonly kind: 'trace' | 'log';
-      readonly label: string;
-      readonly value: string;
-    }>;
-  };
-}
+export type RunReadEvidenceModel = Pick<
+  GetRunStatusResult,
+  | 'modelSelection'
+  | 'planSummary'
+  | 'executor'
+  | 'currentStepId'
+  | 'failedStepId'
+  | 'errorReason'
+  | 'provenance'
+  | 'materialization'
+  | 'publication'
+  | 'diagnostics'
+>;
 
 type RunReadEvidenceDraft = {
   readonly [Key in keyof RunReadEvidenceModel]?: RunReadEvidenceModel[Key] | undefined;
@@ -98,11 +55,9 @@ export function deriveRunReadEvidenceModel(args: {
   planId?: string;
   runtimeAdapter?: string;
 }): RunReadEvidenceModel {
-  const currentAttemptEvents = selectLatestLogicalAttemptEvents(args.events ?? []);
-  const plan = readRunPlan(args.planRecord);
+  const { currentAttemptEvents, attemptId } = readCurrentAttempt(args.events ?? []);
+  const { plan, modelSelection, provenance } = projectRunPlanEvidence(args.planRecord);
   const planExtra = plan?.observability?.extra;
-  const modelSelection =
-    plan && args.planRecord ? projectRunModelSelection(plan, args.planRecord) : undefined;
   const executor = deriveExecutor(currentAttemptEvents, args.snapshot.execution, planExtra);
   const currentStepId = deriveCurrentStepId(
     args.snapshot.status,
@@ -119,7 +74,6 @@ export function deriveRunReadEvidenceModel(args: {
     args.snapshot.status === 'FAILED'
       ? deriveErrorReason(currentAttemptEvents, args.snapshot.execution)
       : undefined;
-  const provenance = deriveProvenance(args.planRecord, planExtra);
   const materialization = deriveMaterialization(
     args.snapshot.status,
     currentAttemptEvents,
@@ -130,6 +84,7 @@ export function deriveRunReadEvidenceModel(args: {
     currentAttemptEvents
   );
   const diagnostics = deriveDiagnostics({
+    attemptId,
     snapshot: args.snapshot,
     currentAttemptEvents,
     planId: args.planId,
@@ -344,152 +299,6 @@ function deriveMaterialization(
   return undefined;
 }
 
-function deriveDiagnostics(args: {
-  snapshot: Pick<
-    CanonicalRunStatus,
-    'runId' | 'status' | 'execution' | 'startedAt' | 'completedAt'
-  >;
-  currentAttemptEvents: ReadonlyArray<EventEnvelope>;
-  planId: string | undefined;
-  planRecord: PlanRecord | undefined;
-  runtimeAdapter: string | undefined;
-  executor: TransformationExecutor | undefined;
-  currentStepId: string | undefined;
-  failedStepId: string | undefined;
-  errorReason: string | undefined;
-  materialization: MaterializationEvidence | undefined;
-}): RunReadEvidenceModel['diagnostics'] {
-  const runId = readNonBlankString(args.snapshot.runId);
-  if (runId === undefined) {
-    return undefined;
-  }
-
-  const planId =
-    readNonBlankString(args.planId) ??
-    readNonBlankString(args.planRecord?.planId) ??
-    deriveLatestEventString(args.currentAttemptEvents, 'planId');
-  const planSha = readNonBlankString(args.planRecord?.canonicalHash);
-  const stepId =
-    args.failedStepId ??
-    args.currentStepId ??
-    readNonBlankString(args.snapshot.execution?.failure?.stepId) ??
-    readNonBlankString(args.snapshot.execution?.activeStepId) ??
-    deriveLatestStepId(args.currentAttemptEvents);
-  const attemptId = deriveLatestLogicalAttemptId(args.currentAttemptEvents)?.toString();
-  const adapter = readNonBlankString(args.runtimeAdapter) ?? args.executor;
-  const durationMs =
-    deriveDurationMs(args.snapshot.startedAt, args.snapshot.completedAt) ??
-    args.materialization?.durationMs;
-  const errorCode = args.snapshot.status === 'FAILED' ? args.errorReason : undefined;
-  const pointerFields = {
-    runId,
-    planId,
-    planSha,
-    stepId,
-    attemptId,
-    adapter,
-    status: args.snapshot.status,
-  };
-
-  return {
-    runId,
-    ...(planId === undefined ? {} : { planId }),
-    ...(planSha === undefined ? {} : { planSha }),
-    ...(stepId === undefined ? {} : { stepId }),
-    ...(attemptId === undefined ? {} : { attemptId }),
-    ...(adapter === undefined ? {} : { adapter }),
-    ...(durationMs === undefined ? {} : { durationMs }),
-    status: args.snapshot.status,
-    ...(errorCode === undefined ? {} : { errorCode }),
-    pointers: [
-      {
-        kind: 'trace',
-        label: 'Trace query',
-        value: formatDiagnosticPointer('trace', pointerFields),
-      },
-      {
-        kind: 'log',
-        label: 'Log query',
-        value: formatDiagnosticPointer('logs', pointerFields),
-      },
-    ],
-  };
-}
-
-function selectLatestLogicalAttemptEvents(
-  events: ReadonlyArray<EventEnvelope>
-): ReadonlyArray<EventEnvelope> {
-  const latestLogicalAttemptId = deriveLatestLogicalAttemptId(events);
-  if (latestLogicalAttemptId === undefined) {
-    return events;
-  }
-
-  return events.filter((event) => event.logicalAttemptId === latestLogicalAttemptId);
-}
-
-function deriveLatestLogicalAttemptId(events: ReadonlyArray<EventEnvelope>): number | undefined {
-  let latestLogicalAttemptId: number | undefined;
-
-  for (const event of events) {
-    const logicalAttemptId = event.logicalAttemptId;
-    if (!Number.isInteger(logicalAttemptId) || logicalAttemptId <= 0) {
-      continue;
-    }
-
-    if (latestLogicalAttemptId === undefined || logicalAttemptId > latestLogicalAttemptId) {
-      latestLogicalAttemptId = logicalAttemptId;
-    }
-  }
-
-  return latestLogicalAttemptId;
-}
-
-function deriveLatestStepId(events: ReadonlyArray<EventEnvelope>): string | undefined {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const stepId = readNonBlankString(events[index]?.stepId);
-    if (stepId !== undefined) {
-      return stepId;
-    }
-  }
-
-  return undefined;
-}
-
-function deriveLatestEventString(
-  events: ReadonlyArray<EventEnvelope>,
-  field: keyof EventEnvelope
-): string | undefined {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const value = readNonBlankString(events[index]?.[field]);
-    if (value !== undefined) {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-function deriveDurationMs(startedAt: string | undefined, completedAt: string | undefined) {
-  const startedEpoch = startedAt ? Date.parse(startedAt) : NaN;
-  const completedEpoch = completedAt ? Date.parse(completedAt) : NaN;
-  if (!Number.isFinite(startedEpoch) || !Number.isFinite(completedEpoch)) {
-    return undefined;
-  }
-
-  const durationMs = completedEpoch - startedEpoch;
-  return durationMs >= 0 ? durationMs : undefined;
-}
-
-function formatDiagnosticPointer(
-  prefix: 'trace' | 'logs',
-  fields: Readonly<Record<string, string | undefined>>
-): string {
-  const pairs = Object.entries(fields)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([key, value]) => `${key}=${value}`);
-  return `${prefix} ${pairs.join(' ')}`;
-}
-
 function deriveRunningStepFromSnapshot(
   workflowSnapshot: WorkflowSnapshot | null
 ): string | undefined {
@@ -533,78 +342,6 @@ function parseExecutor(value: unknown): TransformationExecutor | undefined {
 function parseMaterialization(value: unknown) {
   const parsed = MaterializationEvidenceSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
-}
-
-function readRunPlan(planRecord?: PlanRecord) {
-  if (!planRecord) {
-    return undefined;
-  }
-
-  try {
-    const plan = parseExecutionPlan(JSON.parse(planRecord.canonicalPlanJson));
-    return plan;
-  } catch {
-    return undefined;
-  }
-}
-
-function deriveProvenance(
-  planRecord: PlanRecord | undefined,
-  planExtra: Record<string, unknown> | undefined
-): RunReadEvidenceModel['provenance'] | undefined {
-  if (!planRecord) {
-    return undefined;
-  }
-
-  const provenance = planExtra?.['planPreviewProvenance'];
-  const provenanceRecord = isRecord(provenance) ? provenance : undefined;
-  const graphArtifact = parseGitArtifactRef(provenanceRecord?.['graphArtifact']);
-  const sqlArtifact = parseGitArtifactRef(provenanceRecord?.['sqlArtifact']);
-
-  return {
-    persistedPlan: {
-      planRecordId: planRecord.planId,
-      planVersion: planRecord.planVersion,
-      sourceRef: planRecord.sourceRef,
-      canonicalPlanSha256: planRecord.canonicalHash,
-    },
-    ...(graphArtifact || sqlArtifact
-      ? {
-          authoring: {
-            ...(graphArtifact === undefined ? {} : { graphArtifact }),
-            ...(sqlArtifact === undefined ? {} : { sqlArtifact }),
-          },
-        }
-      : {}),
-  };
-}
-
-function parseGitArtifactRef(value: unknown): RunGitArtifactRef | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-
-  const repo = readNonBlankString(value['repo']);
-  const path = readNonBlankString(value['path']);
-  if (repo === undefined || path === undefined) {
-    return undefined;
-  }
-
-  const ref = readNonBlankString(value['ref']);
-  const commitSha = readNonBlankString(value['commitSha']);
-  const contentSha256 = readNonBlankString(value['contentSha256']);
-
-  return {
-    repo,
-    path,
-    ...(ref === undefined ? {} : { ref }),
-    ...(commitSha === undefined ? {} : { commitSha }),
-    ...(contentSha256 === undefined ? {} : { contentSha256 }),
-  };
-}
-
-function readNonBlankString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -15,6 +15,7 @@ import {
   SHA256_HEX_STRING_MESSAGE,
   STRICT_ISO_UTC_STRING_MESSAGE,
 } from '../../utils/contractPrimitives.js';
+import { DbtAnalysisCatalogSchema } from '../dbt-project/CompiledDbtAnalysis.v1.js';
 import { RunParameterDefinitionsSchema } from '../dbt-project/RunParameters.v1.js';
 
 import { CanvasAuthoringAuthorityBindingSchema } from './CanvasAuthoringAuthorityBinding.v1.js';
@@ -30,6 +31,7 @@ const IsoUtcStringSchema = NonBlankStringSchema.refine(isIsoUtcString, {
 const NonNegativeIntegerSchema = z.number().int().nonnegative();
 
 export const DBT_PROJECT_GRAPH_PROJECTION_FEATURE = {
+  analysisFiles: 'dbt-analysis-files.v1',
   relationBindings: 'dbt-relation-bindings.v1',
   governedSourceIdentity: 'governed-source-identity.v1',
 } as const;
@@ -83,12 +85,14 @@ const DbtProjectedColumnSchema = z
   })
   .strict();
 
-const DbtProjectedTestMetadataSchema = z
+export const DbtProjectedTestMetadataSchema = z
   .object({
     name: NonBlankStringSchema.optional(),
     targetUniqueId: NonBlankStringSchema.optional(),
     columnName: NonBlankStringSchema.optional(),
     severity: NonBlankStringSchema.optional(),
+    inputCount: z.number().int().safe().nonnegative().optional(),
+    expectedRowCount: z.number().int().safe().nonnegative().optional(),
   })
   .strict();
 
@@ -104,7 +108,16 @@ export const DbtProjectedSourceIdentitySchema = z
 const DbtProjectedNodeSchema = z
   .object({
     uniqueId: NonBlankStringSchema,
-    resourceType: z.enum(['source', 'model', 'seed', 'snapshot', 'test', 'exposure', 'metric']),
+    resourceType: z.enum([
+      'source',
+      'model',
+      'seed',
+      'snapshot',
+      'test',
+      'unit_test',
+      'exposure',
+      'metric',
+    ]),
     name: NonBlankStringSchema,
     identifier: NonBlankStringSchema.optional(),
     modelAlias: NonBlankStringSchema.optional(),
@@ -117,6 +130,7 @@ const DbtProjectedNodeSchema = z
     descriptionFilePath: NonBlankStringSchema.optional(),
     sourceName: NonBlankStringSchema.optional(),
     sourceIdentity: DbtProjectedSourceIdentitySchema.optional(),
+    freshnessEnabled: z.literal(true).optional(),
     description: z.string().optional(),
     materialized: NonBlankStringSchema.optional(),
     runParameters: RunParameterDefinitionsSchema.optional(),
@@ -135,6 +149,12 @@ const DbtProjectedNodeSchema = z
       'Column names must be unique within a projected resource'
     );
 
+    if (node.freshnessEnabled && node.resourceType !== 'source')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['freshnessEnabled'],
+        message: 'Only sources declare freshness.',
+      });
     if (node.resourceType === 'source' && node.sourceName === undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -203,6 +223,7 @@ export const DbtProjectGraphProjectionSchema = z
     projectRevision: DbtProjectRevisionSchema,
     analysisSha256: Sha256HexStringSchema,
     adapterType: NonBlankStringSchema.optional(),
+    analysisFiles: DbtAnalysisCatalogSchema.optional(),
     nodes: z.array(DbtProjectedNodeSchema),
     edges: z.array(DbtProjectedEdgeSchema),
     diagnostics: z.array(DbtDiagnosticSchema),

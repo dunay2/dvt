@@ -52,3 +52,62 @@ server rejects the explicit new option rather than inventing a fallback.
 
 See the [ARC evidence](../evidence/ED-20261116-readable-model-sql.md) and governing
 issue/PR for exact candidate validation and integration evidence.
+
+## PostgreSQL plan comparison (#3116)
+
+A comparison could associate two different model revisions, surface provider
+literals or imply that a lower estimate proves a faster run. A final cast lost
+during simplification could also change the published column type.
+
+- Accept the comparison mode on the protected SQL projection query only.
+  Recheck scope, connection, credential binding and database. Admit both SELECTs
+  before planning in one timed, read-only transaction. Always roll back.
+- Keep supported materializer casts in the outer target list. Require native
+  scalar evidence and retain the whole candidate for unsupported shapes.
+- Validate both SQL digests and the current model binding. Invalidate outdated
+  requests. Bound the operator list and return only allowlisted estimates,
+  fingerprints and context. If either plan fails, show unavailability.
+- Label costs as estimates. Preserve the authoritative SQL and keep comparisons
+  on demand. A rollback to the previous client stops comparison requests and
+  requires no data migration.
+
+See [comparison evidence](../evidence/ED-20261220-postgres-plan-comparison.md).
+
+## Historical observations for a changed target
+
+A stored estimate might outlive the permission or binding that admitted it.
+Recover receipts only after current graph, producer and metadata authorization.
+Bind the exact SQL, revision, scope, connection and private credential reference
+through a digest. Validate the stored content hash before rendering. Exclude
+provider expressions, rows and SQL text. Use a unique scoped request key so a
+lost response cannot produce duplicate history. Reject a key used for a
+different target. Display the observation time and allow explicit refresh.
+
+The history query reads at most 20 observations for the active binding.
+Failure to read the application table must surface as unavailable. Automatic
+recording is allowed only after an explicit inspection with empty history.
+Rollback retains this additive table for future recovery.
+
+See [recovery evidence](../evidence/ED-20261220-postgres-plan-history.md).
+
+## Bounded measurements, artifact integrity and statistical scope
+
+An instrumented Preview can consume more database resources than its row
+limit suggests. Require explicit measurement and current graph, metadata
+and SQL authorization. Admit only simple physical two-input equality JOINs
+with a direct composable projection. Use the same read-only snapshot for full
+equivalence and both variants, with a 3 s statement timeout and a 30 s
+measurement budget. Stop on mismatch or failure.
+
+Store hashes and typed summaries in application storage. Keep statements
+and semantic documents behind verified scoped artifact reads. A unique
+reservation and a protected journal preserve each measured attempt and
+prevent replay after response loss. A storage outage can leave a partial
+receipt. Avoid automatic restart, which would measure a different snapshot.
+
+Retain paired measurements and use empirical ranges only within supported
+volumes. A small or absent difference in a bounded preview cannot justify
+changing the production model. Observations from another context, engine
+configuration or limit must stay out of the comparison.
+
+See [measured Preview evidence](../evidence/ED-20261220-postgres-preview-experiment.md).

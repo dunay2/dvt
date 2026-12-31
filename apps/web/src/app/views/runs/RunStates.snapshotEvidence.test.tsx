@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import React from 'react';
+import { asSha256HexString } from '@dvt/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { RunWorkspaceViewModel } from '../../services/runs/runWorkspaceModel';
@@ -24,6 +24,45 @@ describe('RunStates snapshot evidence', () => {
     harness.cleanup();
   });
 
+  it.each([
+    ['en', 'Provenance', 'dbt project files (SHA-256)'],
+    ['es', 'Procedencia', 'Archivos del proyecto dbt (SHA-256)'],
+  ] as const)(
+    'shows the historical project digest separately on a failed Run in %s',
+    async (language, tab, label) => {
+      setRunStatesLanguage(language);
+      const digest = asSha256HexString('c'.repeat(64));
+      await harness.render(
+        <RunWorkspaceState
+          workspace={buildWorkspace({
+            snapshot: {
+              runId: 'run_123',
+              status: 'failed',
+              environment: 'dev',
+              gitSha: 'abc123def',
+              startedAt: '2026-03-28T10:00:00.000Z',
+              completedAt: '2026-03-28T10:00:30.000Z',
+              provenance: {
+                persistedPlan: {
+                  planRecordId: 'plan-record-1',
+                  planVersion: '1.0',
+                  sourceRef: 'plan://persisted/plan-record-1',
+                  canonicalPlanSha256: asSha256HexString('a'.repeat(64)),
+                },
+                authoring: { dbtProjectContentSetSha256: digest },
+              },
+            },
+          })}
+        />
+      );
+      await selectRunDetailTab(harness.container, tab);
+      const card = harness.container.querySelector('[data-slot="run-plan-provenance-card"]');
+      expect(card?.textContent).toContain(label);
+      expect(card?.querySelector('[data-slot="run-dbt-file-revision"]')?.textContent).toBe(digest);
+      expect(card?.textContent).toContain('a'.repeat(64));
+    }
+  );
+
   it('renders persisted execution preview and authoring provenance from snapshot fields', async () => {
     await harness.render(
       <RunWorkspaceState
@@ -40,7 +79,7 @@ describe('RunStates snapshot evidence', () => {
                 planRecordId: 'plan-record-1',
                 planVersion: '1.0',
                 sourceRef: 'plan://persisted/plan-record-1',
-                canonicalPlanSha256: 'a'.repeat(64),
+                canonicalPlanSha256: asSha256HexString('a'.repeat(64)),
               },
               authoring: {
                 graphArtifact: {
@@ -48,7 +87,7 @@ describe('RunStates snapshot evidence', () => {
                   path: 'graphs/orders.flow.yaml',
                   ref: 'refs/heads/main',
                   commitSha: '1'.repeat(40),
-                  contentSha256: '2'.repeat(64),
+                  contentSha256: asSha256HexString('2'.repeat(64)),
                 },
                 sqlArtifact: {
                   repo: 'acme/warehouse',
@@ -69,6 +108,7 @@ describe('RunStates snapshot evidence', () => {
     expect(
       harness.container.querySelector('[data-slot="run-plan-provenance-card"]')
     ).not.toBeNull();
+    expect(harness.container.querySelector('[data-slot="run-dbt-file-revision"]')).toBeNull();
     expect(harness.container.textContent).toContain('plan-record-1');
     expect(
       harness.container.querySelector('[data-slot="run-plan-record-value"]')?.className

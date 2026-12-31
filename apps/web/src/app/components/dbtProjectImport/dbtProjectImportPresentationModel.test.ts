@@ -4,6 +4,7 @@ import {
 } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
+import { resolveDbtProjectImportCopy } from './dbtProjectImportCopy';
 import { buildDbtProjectImportPresentationModel } from './dbtProjectImportPresentationModel';
 
 const ACCEPTED_REPORT = DbtProjectImportValidationReportSchema.parse({
@@ -80,13 +81,14 @@ describe('dbt project import presentation model', () => {
       canvasId: '',
       report: null,
       result: null,
-      failureMessage: null,
+      problem: null,
     });
 
     expect(model.canValidate).toBe(false);
     expect(model.canImport).toBe(false);
     expect(model.inventory).toBeNull();
-    expect(model.status).toMatchObject({ label: 'Not validated', tone: 'neutral' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Not validated');
+    expect(model.status).toEqual({ tone: 'neutral', busy: false });
   });
 
   it('presents accepted inventory, exclusions, diagnostics, and import readiness', () => {
@@ -96,12 +98,13 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: null,
-      failureMessage: null,
+      problem: null,
     });
 
     expect(model.canValidate).toBe(true);
     expect(model.canImport).toBe(true);
-    expect(model.status).toMatchObject({ label: 'Ready to import', tone: 'success' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Ready to import');
+    expect(model.status).toEqual({ tone: 'success', busy: false });
     expect(model.project).toEqual({
       name: 'warehouse_analytics',
       adapter: 'postgres',
@@ -123,6 +126,91 @@ describe('dbt project import presentation model', () => {
         message: 'The adapter is not available for execution yet.',
       }),
     ]);
+  });
+
+  it('offers the Python remedy only for unsupported files, never for secret or binary input', () => {
+    const diagnostic = {
+      severity: 'error',
+      message: 'unsupported',
+      path: 'analytics/models/score.PY',
+    };
+    const report = DbtProjectImportValidationReportSchema.parse({
+      schemaVersion: 'dbt-project-import-validation-report.v1',
+      status: 'rejected',
+      projectRoot: 'analytics',
+      inventory: {
+        ...ACCEPTED_REPORT.inventory,
+        files: [
+          ACCEPTED_REPORT.inventory.files[0],
+          {
+            ...ACCEPTED_REPORT.inventory.files[1],
+            classification: 'unsupported',
+            decision: 'rejected',
+            path: diagnostic.path,
+          },
+        ],
+      },
+      diagnostics: [
+        { ...diagnostic, code: 'dbt_project_file_unsupported' },
+        { ...diagnostic, code: 'dbt_project_secret_material' },
+        { ...diagnostic, code: 'dbt_project_binary_file' },
+        { ...diagnostic, code: 'dbt_project_file_unsupported', path: 'analytics/data.py.json' },
+      ],
+    });
+    const model = buildDbtProjectImportPresentationModel({
+      phase: 'rejected',
+      projectRoot: 'analytics',
+      canvasId: 'warehouse-analytics',
+      report,
+      result: null,
+      problem: null,
+    });
+    expect(model.canImport).toBe(false);
+    expect(model.diagnostics.map(({ copyKey }) => copyKey)).toEqual([
+      'pythonImportUnsupported',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(model.diagnostics[0]?.location).toBe(diagnostic.path);
+    expect(model.inventory?.files[1]).toMatchObject({
+      copyKey: 'pythonImportUnsupported',
+      decisionLabel: 'Rejected',
+    });
+    expect(resolveDbtProjectImportCopy('es').pythonImportUnsupported).toMatch(/Python.*SQL/);
+    expect(resolveDbtProjectImportCopy('en').pythonImportUnsupported).toMatch(/Python.*SQL/);
+  });
+
+  it('keeps the symlink diagnostic in both the inventory and the list for a Python-looking path', () => {
+    const path = 'analytics/models/link.py';
+    const reason = 'Symbolic links are not accepted in imported dbt projects.';
+    const report = DbtProjectImportValidationReportSchema.parse({
+      schemaVersion: 'dbt-project-import-validation-report.v1',
+      status: 'rejected',
+      projectRoot: 'analytics',
+      inventory: {
+        ...ACCEPTED_REPORT.inventory,
+        totalBytes: 256,
+        files: [
+          ACCEPTED_REPORT.inventory.files[0],
+          { path, classification: 'unsupported', decision: 'rejected', byteSize: 0, reason },
+        ],
+      },
+      diagnostics: [
+        { path, code: 'dbt_project_symlink_unsupported', severity: 'error', message: reason },
+      ],
+    });
+    const model = buildDbtProjectImportPresentationModel({
+      phase: 'rejected',
+      projectRoot: 'analytics',
+      canvasId: 'warehouse-analytics',
+      report,
+      result: null,
+      problem: null,
+    });
+    expect(model.diagnostics[0]?.copyKey).toBeUndefined();
+    expect(model.inventory?.files[1]?.copyKey).toBeUndefined();
+    expect(model.inventory?.files[1]?.reason).toBe(reason);
   });
 
   it('keeps rejected and in-flight states non-importable', () => {
@@ -151,7 +239,7 @@ describe('dbt project import presentation model', () => {
         canvasId: 'warehouse-analytics',
         report: rejected,
         result: null,
-        failureMessage: null,
+        problem: null,
       }).canImport
     ).toBe(false);
     expect(
@@ -161,7 +249,7 @@ describe('dbt project import presentation model', () => {
         canvasId: 'warehouse-analytics',
         report: ACCEPTED_REPORT,
         result: null,
-        failureMessage: null,
+        problem: null,
       }).canImport
     ).toBe(false);
   });
@@ -173,7 +261,7 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: null,
-      failureMessage: 'The API could not be reached.',
+      problem: 'network',
     });
 
     expect(model.canImport).toBe(true);
@@ -187,10 +275,11 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: IMPORT_RESULT,
-      failureMessage: null,
+      problem: null,
     });
 
-    expect(model.status).toMatchObject({ label: 'Imported', tone: 'success' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Imported');
+    expect(model.status).toEqual({ tone: 'success', busy: false });
     expect(model.canValidate).toBe(false);
     expect(model.canImport).toBe(false);
     expect(model.receipt).toEqual({

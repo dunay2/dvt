@@ -17,12 +17,15 @@ import {
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { hasLiveProtectedRuntimeEnv, readLiveGraphDraft } from '../../support/liveProtectedRuntime';
 import {
-  createPublicationWorkspace,
   loadPublicationRows,
-  publicationRows,
   runPublicationModel,
   waitForPublicationConfig,
 } from '../../support/postgresPublicationFlow';
+import {
+  createPublicationWorkspace,
+  publicationColumns,
+  publicationRows,
+} from '../../support/postgresPublicationInputs';
 import { openWorkbenchProperties } from '../../support/relationalWorkbench/navigation';
 
 describe('Explicit PostgreSQL Sink live', () => {
@@ -54,27 +57,15 @@ describe('Explicit PostgreSQL Sink live', () => {
       });
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
     connectCanvasNodes('Model 1', 'Sink 1');
-    cy.get('.react-flow__edge').should('have.length', 3);
-    cy.then(() => {
-      openWorkbenchProperties(sinkId);
-      cy.get('[data-slot="canvas-card-metrics-switch"]')
-        .should('have.attr', 'aria-checked', 'false')
-        .click()
-        .should('have.attr', 'aria-checked', 'true');
-      cy.contains('[role="tab"]', /^Sink$/).click();
-      cy.get('select[name="dvt-sink-connection"]').should('have.value', '').select(connectionId);
-      cy.get('input[name="dvt-sink-schema"]').clear().type(schema);
-      cy.get('input[name="dvt-sink-table"]').clear().type(relation);
-      cy.get('select[name="dvt-sink-materialization"]').should('have.value', 'table');
-      cy.get('select[name="dvt-sink-write-mode"]').should('have.value', 'replace');
-      cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
-      waitForPublicationConfig(scope, sinkId, {
-        schema,
-        table: relation,
-        connectionRef: { connectionId },
-      });
-      cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    // In overview the two inputs are inside the model, with only the Sink edge visible.
+    cy.get('[data-testid="canvas-viewport"]:visible').then(($viewport) => {
+      if ($viewport.is('[data-overview]')) {
+        cy.wrap($viewport).find('[data-slot="canvas-card-density"]').click();
+      }
     });
+    cy.get('[data-testid="canvas-viewport"]:visible').should('not.have.attr', 'data-overview');
+    cy.get('.react-flow__edge').should('have.length', 3);
+    cy.then(() => configureSink(scope, { sinkId, connectionId, schema, relation }));
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
     cy.then(() => assertSavedSink(scope, { modelId, sinkId, connectionId, schema, relation }));
     cy.reload();
@@ -82,15 +73,46 @@ describe('Explicit PostgreSQL Sink live', () => {
       assertReloadedSink({ sinkId, connectionId, relation });
     });
     cy.intercept('GET', '**/source-data-sample?*').as('publicationSample');
-    cy.then(() => runPublicationModel(sinkId, scope, true)).then(({ runId, evidence }) => {
+    cy.then(() =>
+      runPublicationModel({
+        modelId: sinkId,
+        scope,
+        loseReceipt: true,
+        rowsWritten: publicationRows.length,
+      })
+    ).then(({ runId, evidence }) => {
       expect(evidence.target).to.deep.include({ schema, relation });
       expect(evidence.publication.nodeId).to.equal(sinkId);
       expect(evidence.publication.outcome).to.equal('created');
-      loadPublicationRows(evidence.publication.token, publicationRows);
+      loadPublicationRows(evidence.publication.token, publicationRows, publicationColumns);
       assertPublicationReturn(runId, sinkId, evidence);
     });
   });
 });
+
+function configureSink(
+  scope: WorkspaceGraphDraftScope,
+  { sinkId, connectionId, schema, relation }: Omit<SinkTarget, 'modelId'>
+): void {
+  openWorkbenchProperties(sinkId);
+  cy.get('[data-slot="canvas-card-metrics-switch"]')
+    .should('have.attr', 'aria-checked', 'false')
+    .click()
+    .should('have.attr', 'aria-checked', 'true');
+  cy.contains('[role="tab"]', /^Sink$/).click();
+  cy.get('select[name="dvt-sink-connection"]').should('have.value', '').select(connectionId);
+  cy.get('input[name="dvt-sink-schema"]').clear().type(schema);
+  cy.get('input[name="dvt-sink-table"]').clear().type(relation);
+  cy.get('select[name="dvt-sink-materialization"]').should('have.value', 'table');
+  cy.get('select[name="dvt-sink-write-mode"]').should('have.value', 'replace');
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
+  waitForPublicationConfig(scope, sinkId, {
+    schema,
+    table: relation,
+    connectionRef: { connectionId },
+  });
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+}
 
 function assertPublicationReturn(
   runId: string,
@@ -117,27 +139,30 @@ function assertPublicationReturn(
   cy.get('[data-slot="run-dvt-publication-target"]').should('have.text', target);
 }
 
+type SinkTarget = {
+  modelId: string;
+  sinkId: string;
+  connectionId: string;
+  schema: string;
+  relation: string;
+};
+
 function assertSavedSink(
   scope: WorkspaceGraphDraftScope,
-  {
-    modelId,
-    sinkId,
-    connectionId,
-    schema,
-    relation,
-  }: {
-    modelId: string;
-    sinkId: string;
-    connectionId: string;
-    schema: string;
-    relation: string;
-  }
+  { modelId, sinkId, connectionId, schema, relation }: SinkTarget
 ): void {
   readLiveGraphDraft(scope).then(({ status, body }) => {
     expect(status).to.equal(200);
     const draft = WorkspaceGraphAuthoringDraftSchema.parse(
       (body as { record: { draft: unknown } }).record.draft
     );
+    const inputs = draft.edges.filter((edge) => edge.targetId === modelId);
+    expect(draft.edges).to.have.length(3);
+    expect(new Set(inputs.map((edge) => edge.sourceId)).size).to.equal(2);
+    const publishesToSink = draft.edges.some(
+      (edge) => edge.sourceId === modelId && edge.targetId === sinkId
+    );
+    expect(publishesToSink, 'Model output is connected to its Sink').to.equal(true);
     const transformConfig = draft.nodes.find((node) => node.id === modelId)!.metadata!.config;
     expect(transformConfig)
       .to.include({ materialized: 'ephemeral' })

@@ -7,11 +7,14 @@
  */
 import type {
   DbtProjectFilesProvenance,
+  DbtFileOperation,
   DbtProjectGraphProjection,
   GenericGraphSourceV1,
 } from '@dvt/contracts';
 import {
   eligibleDbtFileNodes,
+  findDbtPythonBlocker,
+  postgresDbtPythonBlockers,
   projectDbtFileExecutionGraph,
   parseExecutionSelection,
   PlanPreviewProvenanceSchema,
@@ -31,7 +34,8 @@ export type DbtProjectFileExecutionStrategy = Extract<
 >;
 
 export function buildDbtProjectFileExecutionStrategy(
-  projection: DbtProjectGraphProjection
+  projection: DbtProjectGraphProjection,
+  operation?: DbtFileOperation
 ): CanvasExecutionStrategy {
   const dbtVersion = projection.projectRevision.dbtVersion;
   if (projection.freshness !== 'fresh' || !projection.capabilities.canPreview)
@@ -40,13 +44,15 @@ export function buildDbtProjectFileExecutionStrategy(
     return { kind: 'not_executable' };
   }
 
-  const plannerGraphSource = projectDbtFileExecutionGraph(projection);
+  const plannerGraphSource = projectDbtFileExecutionGraph(projection, operation);
   if (plannerGraphSource.nodes.length === 0) {
     return { kind: 'not_executable' };
   }
 
+  const pythonBlockers = postgresDbtPythonBlockers(projection);
   return {
     kind: 'dbt_project_file_preview',
+    ...(pythonBlockers.size ? { pythonBlockers } : {}),
     previewProfile: 'planner-generic-v1',
     sourceFamily: 'dbt',
     canvasId: projection.authorityBinding.canvasId,
@@ -55,6 +61,7 @@ export function buildDbtProjectFileExecutionStrategy(
     analysisSha256: projection.analysisSha256,
     dbtVersion,
     plannerGraphSource,
+    ...(operation ? { operation } : {}),
     executionTarget: projection.executionTarget,
   };
 }
@@ -84,6 +91,10 @@ export function buildDbtProjectFilePlannerProjection(
       cause: 'no_executable_workspace_resources' as const,
       invalidNodeIds: [],
     };
+  const resourceId = findDbtPythonBlocker(strategy.pythonBlockers, executionScope.nodeIds);
+  if (resourceId !== undefined) {
+    return { ok: false as const, cause: 'dbt_python_unsupported' as const, resourceId };
+  }
   const scopedIds = new Set(executionScope.nodeIds);
 
   const graphSource: GenericGraphSourceV1 = {
@@ -126,6 +137,7 @@ export function buildDbtProjectFilePreviewProvenance(
     selectedUniqueIds: [...new Set(selectedUniqueIds)].sort((left, right) =>
       left.localeCompare(right)
     ),
+    ...(strategy.operation ? { operation: strategy.operation } : {}),
     executionTarget: strategy.executionTarget,
   });
   if (provenance.kind !== 'dbt-project-files') {
@@ -145,6 +157,7 @@ export function buildDbtProjectFileExecutionDraftSignature(
     contentSetSha256: strategy.contentSetSha256,
     analysisSha256: strategy.analysisSha256,
     dbtVersion: strategy.dbtVersion,
+    ...(strategy.operation ? { operation: strategy.operation } : {}),
     executionTarget: strategy.executionTarget,
   });
 }

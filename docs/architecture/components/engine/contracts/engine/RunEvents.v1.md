@@ -118,8 +118,14 @@ interface RunEventRecord extends RunEventWrite {
 ## Known payload rules
 
 - `RunCancelRequested` MAY include `{ reason }`
-- `StepCompleted` MAY include `{ gatewayDecision }`, `{ resultEvidence }`, or both
-- `StepFailed` MAY include `{ reason, message }`
+- `StepCompleted` MAY include `gatewayDecision`, `resultEvidence` and/or `diagnostic`.
+- `StepFailed` MAY include `reason` and/or `message` plus an optional `diagnostic`.
+- `diagnostic` on either terminal Step is a tagged value. `available` carries a
+  content-addressed `StepArtifactRef` and the technical execution activity
+  attempt. `unavailable` has no locator. The event emitter attempt remains
+  independent. Prior events omit this field. Do not copy diagnostic content,
+  provider paths or sample rows into the ledger or promote it to a Run result.
+  See [terminal Step diagnostics](../../../lineage-worker/artifact-lineage-extraction-component.md#terminal-step-diagnostics).
 - `RunCompleted` MAY include `{ executor, resultEvidence }`
 - `RunFailed` MUST include `{ reason }` and MAY include `{ executor, message }`
 

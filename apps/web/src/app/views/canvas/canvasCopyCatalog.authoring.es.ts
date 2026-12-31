@@ -165,6 +165,21 @@ export const canvasViewAuthoringCopyEs = {
   inspectorSqlRewrittenMessage: 'Pasos de simplificación: {count}.',
   inspectorSqlRetainedMessage:
     'Se conserva la SQL original. Este candidato no se ha podido simplificar con seguridad.',
+  inspectorPlanSingle: 'Plan PostgreSQL',
+  inspectorPlanRefresh: 'Actualizar',
+  inspectorPlanHistory: 'Estimaciones guardadas',
+  inspectorPlanRetry: 'Reintentar',
+  inspectorPlanRevision: 'Revisión',
+  inspectorPlanCompare: 'Comparar planes',
+  inspectorPlanLoading: 'Consultando estimaciones de PostgreSQL…',
+  inspectorPlanUnavailable:
+    'Los planes no están disponibles para este SQL. Vuelve a generar la consulta o revisa la conexión.',
+  inspectorPlanNotice:
+    'Estimaciones de PostgreSQL. EXPLAIN no ejecuta la consulta ni mide su duración.',
+  inspectorPlanCost: 'Coste total',
+  inspectorPlanRows: 'Filas estimadas',
+  inspectorPlanOperator: 'Operación',
+  inspectorPlanObserved: 'Contexto del plan',
   inspectorSqlTraceLabel: 'Detalles de simplificación',
   inspectorSqlProjectionFusionLabel: 'Fusionar proyecciones',
   inspectorSqlPredicatePushdownLabel: 'Acercar el predicado a su entrada',
@@ -197,6 +212,7 @@ export const canvasViewAuthoringCopyEs = {
   inspectorDbtTableLabel: 'Tabla lógica',
   inspectorDbtDatabaseLabel: 'Base de datos',
   inspectorDbtIdentifierLabel: 'Tabla física (identifier)',
+  inspectorDbtModelNameLabel: 'Nombre del modelo en dbt',
   inspectorDbtAliasLabel: 'Alias físico del modelo',
   inspectorDbtMaterializedLabel: 'Materialización',
   inspectorDbtOriginLabel: 'Entrada',
@@ -213,6 +229,7 @@ export const canvasViewAuthoringCopyEs = {
   inspectorDbtMaterializedEphemeralLabel: 'efímero',
   inspectorDbtTestTitle: 'Validación DBT',
   inspectorDbtTestTypeLabel: 'Regla de validación',
+  inspectorDbtTestTargetPlaceholder: 'Selecciona un modelo conectado',
   inspectorDbtTestTargetLabel: 'Modelo conectado',
   inspectorDbtTestColumnLabel: 'Columna validada',
   inspectorDbtTestSeverityLabel: 'Severidad',
@@ -326,6 +343,8 @@ export const canvasViewAuthoringCopyEs = {
   inspectorErrorDbtSourceRequired: 'El origen es obligatorio.',
   inspectorErrorDbtSchemaRequired: 'El esquema es obligatorio.',
   inspectorErrorDbtTableRequired: 'La tabla es obligatoria.',
+  inspectorErrorDbtModelNameInvalid:
+    'Usa minúsculas, números y un solo guion bajo entre palabras. Por ejemplo, pedidos_ventas.',
   inspectorErrorDbtMaterializationInvalid:
     'La materialización debe ser vista, tabla, incremental o efímera.',
   inspectorErrorDbtTestTypeInvalid: 'Elige una regla de validación DBT admitida.',

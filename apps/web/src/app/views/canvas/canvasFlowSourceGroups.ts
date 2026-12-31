@@ -1,5 +1,6 @@
 /** Fold complete visible Flow groups without changing the saved graph. */
-import { placeUnanchoredCanvasCards } from './canvasRelationalUnplacedCards';
+import { distinguishRelationLabels } from './canvasRelationLabels';
+export { spaceFlowInputCards } from './canvasFlowCardSpacing';
 import type { Node, Edge } from '@xyflow/react';
 import type { GroupedSource } from '../../plugins/graph/graphNodeColumnContracts';
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
@@ -83,29 +84,8 @@ export function projectCanvasCompactedSources(
   const { inputs, hidden } = visibleGroups(graph.nodes, graph.edges);
   if (hidden.size === 0) return graph;
   return foldSources(graph, hidden, (node) => {
-    const groupedSources = inputs.get(node.id);
+    const rows = inputs.get(node.id);
+    const groupedSources = rows && distinguishRelationLabels(rows, (row) => row.sourceId);
     return groupedSources ? { ...node, data: { ...node.data, groupedSources } } : node;
   });
-}
-
-function measuredCard(
-  node: Node
-): Array<{ node: Node; x: number; y: number; width: number; height: number }> {
-  if (node.hidden) return [];
-  const { width, height } = node.measured ?? {};
-  if (!width || !height) return [];
-  return [{ node, ...node.position, width, height }];
-}
-
-/** Reflow only grouped cards against measured neighbours, preserving the saved coordinates. */
-export function spaceFlowInputCards(nodes: Node[]): Node[] {
-  if (!nodes.some((node) => node.data.groupedSources)) return nodes;
-  const cards = nodes.flatMap(measuredCard).sort((a, b) => a.y - b.y);
-  const fixed = new Set(cards.filter((card) => !card.node.data.groupedSources));
-  placeUnanchoredCanvasCards(cards, fixed);
-  const moved = new Map<string, Node>();
-  for (const { node, x, y } of cards) {
-    if (y !== node.position.y) moved.set(node.id, { ...node, position: { x, y } });
-  }
-  return moved.size ? nodes.map((node) => moved.get(node.id) ?? node) : nodes;
 }

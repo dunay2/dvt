@@ -17,7 +17,7 @@ import {
 } from '../../support/dbtFileProjection/mixedModelSql';
 import {
   assertFileAuthority,
-  CANVAS_ID,
+  prepareFileProjectionProject,
   INVALID_CANVAS_ID,
   INVALID_PROJECT_CONFIG,
   INVALID_PROJECT_ROOT,
@@ -36,11 +36,7 @@ import {
   replaceLiveWorkspaceFile,
   seedLiveWorkspaceFiles,
 } from '../../support/dbtProjectLive';
-import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
-import {
-  hasLiveProtectedRuntimeEnv,
-  readLiveWorkspaceFile,
-} from '../../support/liveProtectedRuntime';
+import { readLiveWorkspaceFile } from '../../support/liveProtectedRuntime';
 type DragPoint = Readonly<{ x: number; y: number }>;
 
 function buildMouseEvent(
@@ -156,20 +152,7 @@ function assertModelPositionSurvivesReload(): void {
 }
 
 describe('dbt project file projection live vertical', () => {
-  before(() => {
-    if (!hasLiveProtectedRuntimeEnv()) {
-      throw new Error('The file-project proof requires its real protected runtime.');
-    }
-    const environmentId = Cypress.env('projectFilesEnvironmentId');
-    if (typeof environmentId !== 'string' || environmentId.trim().length === 0) {
-      throw new Error('The file-project proof requires its dedicated fixture environment.');
-    }
-    Cypress.env('workspaceEnvironmentId', environmentId);
-
-    return seedLiveSelectedClosureDraft()
-      .then(() => seedLiveWorkspaceFiles(PROJECT_FILES))
-      .then(() => adoptLiveDbtProjectFileAuthority(PROJECT_ROOT, CANVAS_ID));
-  });
+  before(prepareFileProjectionProject);
 
   it('projects real dbt files without draft semantics and remains inspectable', () => {
     const observedRequests: string[] = [];
@@ -240,17 +223,18 @@ describe('dbt project file projection live vertical', () => {
       'true'
     );
     cy.get('[data-slot="shell-project-code-command"]').click();
-    cy.get(
-      `[data-slot="canvas-code-workspace-surface"] [data-workspace-path="${PROJECT_ROOT}/models/orders.sql"]`
-    )
+    const path = `${PROJECT_ROOT}/models/orders.sql`;
+    cy.get(`[data-slot="canvas-code-workspace-surface"] [data-workspace-path="${path}"]`)
       .should('be.visible')
       .and('have.length', 1)
       .click();
     cy.location('search').should('eq', '');
-    cy.get('[data-slot="canvas-code-main-tab"]').should('have.attr', 'aria-selected', 'true');
+    cy.get('[data-slot="canvas-code-main-tab"][aria-selected="true"]')
+      .should('have.length', 1)
+      .and('have.text', path);
     cy.get(
       '[data-slot="canvas-code-workspace-surface"] [data-slot="workspace-file-code-editor"]'
-    ).should('have.attr', 'data-file-path', `${PROJECT_ROOT}/models/orders.sql`);
+    ).should('have.attr', 'data-file-path', path);
     cy.get('[data-slot="canvas-workspace-tab"]').click();
     cy.get('a[data-slot="left-navigation-link"][href="/canvas"]').should(
       'have.attr',

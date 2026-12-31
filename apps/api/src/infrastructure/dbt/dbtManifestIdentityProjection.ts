@@ -16,6 +16,7 @@ export const SUPPORTED_ANALYSIS_IDENTITY_TYPES = new Set([
   'model',
   'source',
   'test',
+  'unit_test',
   'snapshot',
   'seed',
   'macro',
@@ -30,7 +31,8 @@ export function projectIdentity(value: unknown): DbtProjectAnalysisIdentity | nu
   const uniqueId = stringValue(resource.unique_id);
   const name = stringValue(resource.name);
   const packageName = stringValue(resource.package_name);
-  if (uniqueId === undefined || name === undefined || packageName === undefined) return null;
+  if (uniqueId === undefined || name === undefined) return null;
+  if (packageName === undefined) return null;
 
   const originalFilePath = stringValue(resource.original_file_path);
   const sourceName = stringValue(resource.source_name);

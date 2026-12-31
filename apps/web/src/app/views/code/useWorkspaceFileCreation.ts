@@ -13,11 +13,11 @@ import {
   useWorkspaceFileContentCommandPort,
   useWorkspaceFilesQueryPort,
 } from '../../services/AppServicesContext';
+import { resolveFileCreationPath } from './workspaceFileCreationPath';
 import { hasCodeWorkspaceFilePath } from './codeViewFileSelection';
 import { resolveCodeFileCreationFailure } from './codeWorkbenchErrorModel';
 import {
   MAX_FILE_CREATION_IMPORT_BYTES,
-  resolveFileCreationPath,
   transitionFileCreation,
   type FileCreationDraft,
   type FileCreationState,

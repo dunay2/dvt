@@ -1,4 +1,6 @@
 /** Owned concern: project connected DBT model targets and their columns for test authoring. */
+import { selectConnectedDbtResource } from './canvasDbtRelationCatalog';
+import { distinguishRelationLabels } from './canvasRelationLabels';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
   readEffectiveDbtModelColumnNames,
@@ -26,23 +28,22 @@ type BuildDbtTestAuthoringFieldsModelArgs = Readonly<{
 export function buildDbtTestAuthoringFieldsModel(
   args: BuildDbtTestAuthoringFieldsModelArgs
 ): DbtTestAuthoringFieldsModel {
-  const nodeById = new Map(args.nodes.map((node) => [node.id, node]));
   const targetNodes = resolveConnectedDbtTestTargets({
     testNodeId: args.node.id,
     nodes: args.nodes,
     edges: args.edges,
   });
-  const targetOptions = targetNodes.map((node) => ({ value: node.id, label: node.name }));
-  const requestedTargetId = args.targetModelId.trim();
-  const selectedTargetModelId = targetNodes.some((node) => node.id === requestedTargetId)
-    ? requestedTargetId
-    : (targetNodes[0]?.id ?? '');
+  const targetOptions = distinguishRelationLabels(
+    targetNodes.map((node) => ({ value: node.id, label: node.name })),
+    (item) => item.value
+  );
+  const target = selectConnectedDbtResource(targetNodes, args.targetModelId);
 
   return {
     targetOptions,
-    selectedTargetModelId,
+    selectedTargetModelId: target?.id ?? '',
     columnOptions: readEffectiveDbtModelColumnNames({
-      node: nodeById.get(selectedTargetModelId),
+      node: target,
       nodes: args.nodes,
       edges: args.edges,
     }),

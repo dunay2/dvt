@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isSensitiveDbtFileName } from '../../application/services/dbt/dbtSourceFilePolicy.js';
+
 import {
   hashProjectContent,
   snapshotProjectContent,
@@ -35,9 +37,6 @@ const EXCLUDED_DIRECTORY_NAMES = [
   'node_modules',
   'venv',
 ] as const;
-const SENSITIVE_FILE_NAME =
-  /^(?:\.env(?:\..+)?|credentials?(?:\..+)?|profiles?\.(?:yml|yaml)|secrets?(?:\..+)?|service[-_]?account(?:\..+)?)$/iu;
-const SENSITIVE_FILE_EXTENSION = /\.(?:key|p12|pem|pfx)$/iu;
 
 export const DEFAULT_DBT_PROJECT_SOURCE_LIMITS: ProjectContentLimits = Object.freeze({
   maxFiles: 10_000,
@@ -59,35 +58,35 @@ export class DbtProjectSourcePolicyError extends Error {
   }
 }
 
-export async function snapshotDbtProjectSource(input: {
-  readonly projectDirectory: string;
-  readonly snapshotDirectory: string;
-  readonly limits: ProjectContentLimits;
-}): Promise<ProjectContentRevision> {
-  const sourcePolicy = await loadDbtProjectSourcePolicy(input.projectDirectory);
-  const revision = await snapshotProjectContent(
-    input.projectDirectory,
-    input.snapshotDirectory,
-    input.limits,
-    sourcePolicy.selection
-  );
+type SourceRevisionInput = Readonly<{ projectDirectory: string; limits: ProjectContentLimits }>;
 
-  await verifyDbtProjectConfigUnchanged(input.projectDirectory, sourcePolicy.projectConfig);
+async function withStableSource(
+  projectDirectory: string,
+  capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>
+): Promise<ProjectContentRevision> {
+  const policy = await loadDbtProjectSourcePolicy(projectDirectory);
+  const revision = await capture(policy.selection);
+  await verifyDbtProjectConfigUnchanged(projectDirectory, policy.projectConfig);
   return revision;
 }
 
-export async function hashDbtProjectSource(input: {
-  readonly projectDirectory: string;
-  readonly limits: ProjectContentLimits;
-}): Promise<ProjectContentRevision> {
-  const sourcePolicy = await loadDbtProjectSourcePolicy(input.projectDirectory);
-  const revision = await hashProjectContent(
-    input.projectDirectory,
-    input.limits,
-    sourcePolicy.selection
+export function snapshotDbtProjectSource({
+  projectDirectory,
+  snapshotDirectory,
+  limits,
+}: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>): Promise<ProjectContentRevision> {
+  return withStableSource(projectDirectory, (selection) =>
+    snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection)
   );
-  await verifyDbtProjectConfigUnchanged(input.projectDirectory, sourcePolicy.projectConfig);
-  return revision;
+}
+
+export function hashDbtProjectSource({
+  projectDirectory,
+  limits,
+}: SourceRevisionInput): Promise<ProjectContentRevision> {
+  return withStableSource(projectDirectory, (selection) =>
+    hashProjectContent(projectDirectory, limits, selection)
+  );
 }
 
 async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
@@ -138,7 +137,7 @@ function isCanonicalDbtProjectSourceFile(
   if (DBT_ROOT_SOURCE_FILES.has(relativePath)) return true;
 
   const fileName = path.posix.basename(relativePath);
-  if (SENSITIVE_FILE_NAME.test(fileName) || SENSITIVE_FILE_EXTENSION.test(fileName)) {
+  if (isSensitiveDbtFileName(fileName)) {
     return false;
   }
   if (!DBT_SOURCE_EXTENSIONS.has(path.posix.extname(fileName).toLowerCase())) {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 
 import { mockExecutionPlan } from '../../../testing/fixtures/mockDbtData';
+import { RunStartReceiptUnavailableError } from '../../ports/runs';
 import type { PlanViewModel } from '../../types/plans';
 import { canvasViewCopy } from './copy';
 import {
@@ -132,6 +133,34 @@ describe('useCanvasExecutionActions successful run start', () => {
           environmentId: 'prod',
         }),
       })
+    );
+  });
+
+  it('only carries the pending attempt through explicit recovery in the original Flow', async () => {
+    const startRun = vi
+      .fn(async () => ({ runId: 'original', accepted: true }))
+      .mockRejectedValueOnce(new RunStartReceiptUnavailableError('flow-attempt'));
+    const started = await renderRunStartHarness({
+      runsService: createRunsServiceMock({ startRun }),
+    });
+    harness = started.harness;
+    await harness.clickStartRun();
+    expect(harness.text('run-submission-message')).toBe(
+      canvasViewCopy.runReceiptUnavailableMessage
+    );
+    expect(harness.onRunStarted).not.toHaveBeenCalled();
+    await harness.openPlanModal();
+    await harness.clickStartRun();
+    expect(startRun).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ retryOf: 'flow-attempt' })
+    );
+    expect(harness.onRunStarted).toHaveBeenCalledWith('original');
+    expect(harness.text('run-submission-message')).toBe('');
+    await harness.clickStartRun();
+    expect(startRun).toHaveBeenNthCalledWith(
+      3,
+      expect.not.objectContaining({ retryOf: expect.anything() })
     );
   });
 

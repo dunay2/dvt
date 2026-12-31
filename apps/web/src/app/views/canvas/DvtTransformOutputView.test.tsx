@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
 
+import {
+  TransformSqlProjectionResponseSchema,
+  type TransformSqlProjectionResponse,
+} from '@dvt/contracts';
+import { SOURCE } from './canvasOutputProjection.test-support';
 import { act } from 'react';
 import { fireEvent, getByRole } from '@testing-library/dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -40,13 +45,25 @@ const PROPS: DvtTransformOutputViewProps = {
   },
 };
 
+function projectedSql(sql: string): TransformSqlProjectionResponse {
+  return TransformSqlProjectionResponseSchema.parse({
+    schemaVersion: 'canvas-transform-sql-projection.v1',
+    canvasId: 'canvas',
+    transformNodeId: TRANSFORM.id,
+    semanticPlanSha256: 'c'.repeat(64),
+    draftRevision: 'current',
+    sql,
+    provenance: { sourceRefs: [SOURCE.metadata!.connectedSourceRef] },
+  });
+}
+
 function pendingProjection(): Readonly<{
-  promise: Promise<{ sql: string }>;
+  promise: Promise<TransformSqlProjectionResponse>;
   resolve: (value: string) => void;
 }> {
   let resolve!: (value: string) => void;
-  const promise = new Promise<{ sql: string }>((accept) => {
-    resolve = (sql) => accept({ sql });
+  const promise = new Promise<TransformSqlProjectionResponse>((accept) => {
+    resolve = (sql) => accept(projectedSql(sql));
   });
   return { promise, resolve };
 }
@@ -95,7 +112,7 @@ describe('Canonical code inspection query lifecycle', () => {
   });
 
   it('opens readable SQL directly when Code has an authorized query port', async () => {
-    project.mockResolvedValue({ sql: 'select current_model' });
+    project.mockResolvedValue(projectedSql('select current_model'));
     await act(async () => {
       render({
         ...PROPS,
@@ -113,7 +130,7 @@ describe('Canonical code inspection query lifecycle', () => {
   });
 
   it('does not query canonical JSON and revalidates SQL after returning from another view', async () => {
-    project.mockResolvedValue({ sql: 'select current_model' });
+    project.mockResolvedValue(projectedSql('select current_model'));
     render();
     expect(project).not.toHaveBeenCalled();
     expect(container.querySelector('pre')?.dataset.language).toBe('json');
@@ -196,7 +213,7 @@ describe('Canonical code inspection query lifecycle', () => {
   it.each(['transformNode', 'nodes', 'edges'] as const)(
     'does not reuse SQL after %s changes',
     async (field) => {
-      project.mockResolvedValue({ sql: 'select previous_graph' });
+      project.mockResolvedValue(projectedSql('select previous_graph'));
       render();
       select('postgres-sql');
       await act(async () => {
@@ -212,7 +229,7 @@ describe('Canonical code inspection query lifecycle', () => {
       expect(container.querySelector('select')?.value).toBe('substrait');
       expect(container.querySelector('pre')?.textContent).toBe(PROPS.canonicalContent);
       expect(project).toHaveBeenCalledOnce();
-      project.mockResolvedValue({ sql: 'select current_graph' });
+      project.mockResolvedValue(projectedSql('select current_graph'));
       select('postgres-sql');
       await act(async () => {
         await Promise.resolve();
@@ -249,7 +266,7 @@ describe('Canonical code inspection query lifecycle', () => {
   it('keeps a failed query explicit and retries only after another SQL selection', async () => {
     project
       .mockRejectedValueOnce(new Error('Invalid graph'))
-      .mockResolvedValueOnce({ sql: 'select recovered' });
+      .mockResolvedValueOnce(projectedSql('select recovered'));
     render();
     select('postgres-sql');
     await act(async () => {

@@ -156,7 +156,7 @@ export function useCodeViewFiles({
     },
     [persistPendingFileSelection, resolvedPath, scopedWorkspaceFileTree, selectedPath]
   );
-  useProjectFileTabs(
+  const approvedPaths = useProjectFileTabs(
     isProjectWorkspace ? resolvedPath : undefined,
     scopedWorkspaceFileTree,
     requestFileSelection
@@ -178,6 +178,7 @@ export function useCodeViewFiles({
   ]);
 
   return {
+    approvedPaths,
     selectedFile,
     filePropertiesMessage,
     fileHistoryQuery,

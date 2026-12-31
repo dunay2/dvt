@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -49,12 +50,15 @@ export function useProjectFileTabs(
   active: string | undefined,
   tree: Parameters<typeof flattenCodeWorkspaceFiles>[0],
   request: (path: string, onSelected?: () => void) => Promise<void>
-): void {
+): ReadonlySet<string> {
+  const available = useMemo(
+    () => new Set(flattenCodeWorkspaceFiles(tree).map((file) => file.path)),
+    [tree]
+  );
   const publish = useContext(PublishFiles);
   const retained = useRef<readonly string[]>([]);
   useLayoutEffect(() => {
     if (!publish || !active) return;
-    const available = new Set(flattenCodeWorkspaceFiles(tree).map((file) => file.path));
     if (!available.has(active)) return;
     const paths = retainedFilePaths(retained.current, available, active);
     retained.current = paths;
@@ -75,5 +79,6 @@ export function useProjectFileTabs(
     };
     publish({ paths, active, select, close });
     return () => publish(null);
-  }, [active, publish, request, tree]);
+  }, [active, publish, request, available]);
+  return available;
 }

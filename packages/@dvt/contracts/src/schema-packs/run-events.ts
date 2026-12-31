@@ -56,21 +56,41 @@ const StepStartedPayloadSchema = z
   })
   .strict();
 
+/** The public event links only to a logical digest. Storage paths stay server-side. */
+export const StepDiagnosticSchema = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('available'),
+      activityAttempt: z.number().int().positive(),
+      artifactRef: StepArtifactRefSchema.refine(
+        (ref) => ref.storageUri === 'cas:sha256:' + ref.sha256 && ref.sizeBytes > 0
+      ),
+    })
+    .strict(),
+  z.object({ status: z.literal('unavailable') }).strict(),
+]);
+export type StepDiagnostic = z.infer<typeof StepDiagnosticSchema>;
+
 const StepCompletedPayloadSchema = z
   .object({
     gatewayDecision: z.boolean().optional(),
+    diagnostic: StepDiagnosticSchema.optional(),
     resultEvidence: StepResultEvidenceSchema.optional(),
   })
   .refine(
-    (payload) => payload.gatewayDecision !== undefined || payload.resultEvidence !== undefined,
+    (payload) =>
+      payload.gatewayDecision !== undefined ||
+      payload.resultEvidence !== undefined ||
+      payload.diagnostic !== undefined,
     {
-      message: 'StepCompleted payload must contain gatewayDecision or resultEvidence',
+      message: 'StepCompleted payload must contain gatewayDecision, resultEvidence or diagnostic',
     }
   )
   .strict();
 
 const StepFailedPayloadSchema = z
   .object({
+    diagnostic: StepDiagnosticSchema.optional(),
     reason: NonBlankStringSchema.optional(),
     message: NonBlankStringSchema.optional(),
   })

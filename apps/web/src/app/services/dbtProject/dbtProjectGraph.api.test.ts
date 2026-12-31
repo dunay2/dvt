@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import { DbtProjectGraphProjectionSchema, type DbtProjectGraphProjection } from '@dvt/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createApiClient } from '../api/createApiClient';
 import { createApiDbtProjectGraphQueryPort } from './dbtProjectGraph.api';
 import type { DbtProjectFilesAuthorityBinding } from '../../ports/dbtProjectGraph';
 import { createApiClientHarness, jsonResponse } from '../workspace/workspaceApiClient.test.harness';
@@ -48,8 +49,55 @@ function readFileAuthorityBinding(
 }
 
 describe('dbtProjectGraph api query port', () => {
+  const request = {
+    scope: { ...buildWorkspaceScope(), targetAdapter: 'temporal' as const },
+    signal: new AbortController().signal,
+  };
   beforeEach(() => {
     setWorkspaceScope(buildWorkspaceScope());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [500, 'server'],
+    [204, 'response'],
+    [200, 'response'],
+  ] as const)(
+    'preserves the protected graph failure on unreadable HTTP %s',
+    async (status, category) => {
+      const fetch = vi.fn(
+        async () =>
+          new Response(status === 204 ? null : '{invalid', {
+            status,
+            headers: { 'Content-Type': 'application/json' },
+          })
+      );
+      vi.stubGlobal('fetch', fetch);
+      const port = createApiDbtProjectGraphQueryPort(createApiClient('/api'));
+      await expect(
+        port.getProjectGraph(readFileAuthorityBinding(buildProjection()), request)
+      ).rejects.toMatchObject({
+        category,
+        statusCode: status,
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('preserves a graph transport failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('private network route')));
+    const port = createApiDbtProjectGraphQueryPort(createApiClient('/api'));
+    await expect(
+      port.getProjectGraph(readFileAuthorityBinding(buildProjection()), request)
+    ).rejects.toMatchObject({
+      category: 'network',
+      statusCode: null,
+    });
   });
 
   it('queries the protected file projection with granted scope and explicit authority', async () => {
@@ -61,12 +109,12 @@ describe('dbtProjectGraph api query port', () => {
     });
     const port = createApiDbtProjectGraphQueryPort(apiClient);
 
-    await expect(port.getProjectGraph(readFileAuthorityBinding(projection))).resolves.toEqual(
-      projection
-    );
+    await expect(
+      port.getProjectGraph(readFileAuthorityBinding(projection), request)
+    ).resolves.toEqual(projection);
     expect(requestRaw).toHaveBeenCalledWith(
-      `/workspace/dbt/graph?tenantId=${scope.tenantId}&projectId=${scope.projectId}&environmentId=${scope.environmentId}&canvasId=analytics-canvas&projectRoot=.&projectionFeature=dbt-relation-bindings.v1`,
-      { method: 'GET' }
+      `/workspace/dbt/graph?tenantId=${scope.tenantId}&projectId=${scope.projectId}&environmentId=${scope.environmentId}&canvasId=analytics-canvas&projectRoot=.&projectionFeature=dbt-analysis-files.v1`,
+      { method: 'GET', workspaceScope: request.scope, signal: request.signal }
     );
   });
 
@@ -77,7 +125,7 @@ describe('dbtProjectGraph api query port', () => {
     const port = createApiDbtProjectGraphQueryPort(apiClient);
 
     await expect(
-      port.getProjectGraph(readFileAuthorityBinding(buildProjection()))
+      port.getProjectGraph(readFileAuthorityBinding(buildProjection()), request)
     ).rejects.toThrowError();
   });
 
@@ -96,7 +144,7 @@ describe('dbtProjectGraph api query port', () => {
     const port = createApiDbtProjectGraphQueryPort(apiClient);
 
     await expect(
-      port.getProjectGraph(readFileAuthorityBinding(requestedProjection))
+      port.getProjectGraph(readFileAuthorityBinding(requestedProjection), request)
     ).rejects.toThrow('returned a projection for a different authority');
   });
 
@@ -105,7 +153,7 @@ describe('dbtProjectGraph api query port', () => {
     const { apiClient } = createApiClientHarness({ requestRaw });
     const port = createApiDbtProjectGraphQueryPort(apiClient);
 
-    await port.getProjectGraph(readFileAuthorityBinding(buildProjection()));
+    await port.getProjectGraph(readFileAuthorityBinding(buildProjection()), request);
 
     expect(requestRaw.mock.calls.flat().join(' ')).not.toContain('/workspace/graph/draft');
   });

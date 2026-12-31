@@ -8,7 +8,10 @@ import type {
 } from '../../../src/app/ports/workspace';
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { contextFixture } from '../../../src/app/views/code/codeWorkspaceFileContext.test-support';
-import { stubCodeWorkbenchBootstrapApis } from '../../support/codeWorkbench/bootstrap';
+import {
+  CODE_WRITE_SCOPES,
+  stubCodeWorkbenchBootstrapApis,
+} from '../../support/codeWorkbench/bootstrap';
 import { getE2eApiCalls, stubE2eApi, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
 
@@ -132,7 +135,7 @@ it('compares and restores a Git version of the selected operation through the Co
   };
   const original = 'CREATE TASK tarea AS SELECT 1;';
   const revision = 'a'.repeat(40);
-  stubCodeWorkbenchBootstrapApis();
+  stubCodeWorkbenchBootstrapApis(CODE_WRITE_SCOPES);
   stubE2eJsonApi('GET', '/workspace/files', [{ path, name: file.name, kind: 'file' }]);
   stubE2eApi('GET', /\/workspace\/files\/.+/, () => ({ body: file }));
   stubOperationVersionHistory(file, original, revision);
@@ -185,7 +188,7 @@ function stubCreateOnlyExplorerFiles({
 }): string[] {
   const files: FileContent[] = [file];
   const writes: string[] = [];
-  stubCodeWorkbenchBootstrapApis();
+  stubCodeWorkbenchBootstrapApis(CODE_WRITE_SCOPES);
   stubE2eApi('GET', '/workspace/files', () => ({
     body: files.map(({ path, name }) => ({ path, name, kind: 'file' })),
   }));

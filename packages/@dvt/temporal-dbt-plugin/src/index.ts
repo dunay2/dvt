@@ -8,6 +8,11 @@
  * @version 1.0.0
  */
 export type {
+  DbtFailureSampleRequest,
+  DbtFailureSampleSource,
+} from './diagnostics/dbtFailureSample.js';
+export type { DbtDiagnosticPublisher } from './diagnostics/dbtAttemptEvidence.js';
+export type {
   DbtPluginExecutionInput,
   DbtPluginRunner,
   DbtStepActivityDeps,

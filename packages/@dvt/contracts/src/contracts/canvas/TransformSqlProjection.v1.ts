@@ -5,6 +5,7 @@
  * @consequence SQL remains a derived read model without granting row execution or semantic write authority.
  * @version 1.0.0
  */
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { z } from 'zod';
 
 import { isSha256HexString } from '../../utils/contractPrimitives.js';
@@ -15,6 +16,7 @@ import {
   hasCanvasModelProvenance,
   matchesCanvasLiteralPlan,
 } from './CanvasLiteralModelProvenance.v1.js';
+import { PostgresPlanComparisonSchema } from './PostgresPlanComparison.v1.js';
 
 const NonBlankStringSchema = z.string().trim().min(1);
 const Sha256Schema = z.string().refine(isSha256HexString);
@@ -35,6 +37,7 @@ export const TransformSqlPresentationSchema = z.discriminatedUnion('status', [
   z
     .object({
       status: z.literal('rewritten'),
+      comparison: PostgresPlanComparisonSchema.optional(),
       sql: SqlTextSchema,
       steps: z.array(PresentationStepSchema).min(1).max(256),
     })
@@ -60,7 +63,7 @@ export const TransformSqlProjectionRequestSchema = z
     transformNodeId: NonBlankStringSchema,
     semanticPlanSha256: Sha256Schema,
     relationId: NonBlankStringSchema.optional(),
-    presentation: z.literal('readable').optional(),
+    presentation: z.enum(['readable', 'compare']).optional(),
   })
   .strict();
 
@@ -99,6 +102,26 @@ export const TransformSqlProjectionResponseSchema = z
       }),
   })
   .strict()
+  .refine(
+    ({ sql, presentation, provenance }) => {
+      if (presentation?.status !== 'rewritten' || !presentation.comparison) return true;
+      const { original, readable, connectionRef } = presentation.comparison;
+      return (
+        original.sqlSha256 === sha256HexUtf8(sql) &&
+        readable.sqlSha256 === sha256HexUtf8(presentation.sql) &&
+        !provenance.literalModel &&
+        provenance.sourceRefs.every(
+          (source) =>
+            source.connectionRef.provider === connectionRef.provider &&
+            source.connectionRef.connectionId === connectionRef.connectionId
+        )
+      );
+    },
+    {
+      message: 'PostgreSQL estimates must match both projections and their connection.',
+      path: ['presentation', 'comparison'],
+    }
+  )
   .refine(matchesCanvasLiteralPlan, {
     message: 'Literal provenance must match the selected semantic plan.',
     path: ['provenance', 'literalModel'],

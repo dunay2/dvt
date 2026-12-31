@@ -116,6 +116,24 @@ Given a `StepArtifactRef` with an artifact kind other than `compiled-sql`, when 
 - Traceability must not add its own S3/file/memory reader hierarchy, cache, resolver, or integrity implementation.
 - A custom compiled-code lineage facet must not coexist with the standard SQL facet.
 
+### Terminal Step diagnostics
+
+StepStarted continues to identify inputs. A terminal step may additionally
+carry a diagnostic reference for the Run reader. It is separate from business
+output evidence and is never projected as a SQL facet. The dbt plugin publishes
+a bounded artifact using the existing content-addressed store. StepArtifactRef
+uses a logical digest URI for this kind. Only the server can choose the physical
+locator. ReadDbtStepEvidence verifies the recorded identity and bytes, as
+specified by the [dbt Run contract](../web/graph/dbt-project-import-and-source-authority-component.md#historical-dbt-attempt-diagnostics).
+
+### Restricted test samples
+
+A failed PostgreSQL data test may opt into a separate immutable row sample.
+Only the internal attempt artifact can point to it. Run event and lineage
+consumers receive neither the data nor its reference. The scoped
+[historical test query](../web/graph/dbt-project-import-and-source-authority-component.md#historical-test-rows)
+verifies both artifact identities and both authorizations.
+
 ### Traceability
 
 - Contract authority: `@dvt/contracts::StepArtifactRef`

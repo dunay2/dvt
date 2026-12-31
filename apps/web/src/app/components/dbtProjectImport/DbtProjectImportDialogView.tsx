@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { cn } from '../ui/utils';
 import type { DbtProjectImportPresentationModel } from './dbtProjectImportPresentationModel';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { DbtPackageInstallation } from './DbtPackageInstallation';
 import { resolveDbtProjectImportCopy, type DbtProjectImportCopy } from './dbtProjectImportCopy';
 
 type DbtProjectImportDialogViewProps = Readonly<{
@@ -29,6 +30,7 @@ type DbtProjectImportDialogViewProps = Readonly<{
   onProjectRootChange: (value: string) => void;
   onCanvasIdChange: (value: string) => void;
   onRestoreFocus?: () => void;
+  onInstallPackages: () => void;
   onValidate: () => void;
   onImport: () => void;
 }>;
@@ -127,17 +129,21 @@ function ProjectInventory({
                 <TableCell className="max-w-80 whitespace-normal font-mono text-xs">
                   <span>{file.path}</span>
                   {file.reason == null ? null : (
-                    <span className="mt-1 block font-sans text-(--text-muted)">{file.reason}</span>
+                    <span className="mt-1 block font-sans text-(--text-muted)">
+                      {file.copyKey ? copy[file.copyKey] : file.reason}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell>{file.classification}</TableCell>
                 <TableCell>
                   <Badge variant="outline">
-                    {file.decisionLabel === 'Included'
-                      ? copy.includedLabel
-                      : file.decisionLabel === 'Excluded'
-                        ? copy.excludedLabel
-                        : file.decisionLabel}
+                    {
+                      {
+                        Included: copy.includedLabel,
+                        Excluded: copy.excludedLabel,
+                        Rejected: copy.rejectedLabel,
+                      }[file.decisionLabel]
+                    }
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs">{file.byteSizeLabel}</TableCell>
@@ -154,7 +160,7 @@ function ProjectDiagnostics({
   model,
   copy,
 }: Readonly<{ model: DbtProjectImportPresentationModel; copy: DbtProjectImportCopy }>) {
-  if (model.diagnostics.length === 0 && model.failureMessage == null) {
+  if (model.diagnostics.length === 0 && model.problem == null) {
     return null;
   }
 
@@ -167,11 +173,11 @@ function ProjectDiagnostics({
         {copy.diagnosticsTitle}
       </h3>
       <div className="grid gap-2">
-        {model.failureMessage == null ? null : (
+        {model.problem == null ? null : (
           <Alert variant="destructive">
             <AlertCircle />
             <AlertTitle>{copy.requestFailedTitle}</AlertTitle>
-            <AlertDescription>{model.failureMessage}</AlertDescription>
+            <AlertDescription>{copy.failures[model.problem]}</AlertDescription>
           </Alert>
         )}
         {model.diagnostics.map((diagnostic, index) => (
@@ -186,7 +192,7 @@ function ProjectDiagnostics({
             <AlertCircle />
             <AlertTitle>{diagnostic.code}</AlertTitle>
             <AlertDescription>
-              <span>{diagnostic.message}</span>
+              <span>{diagnostic.copyKey ? copy[diagnostic.copyKey] : diagnostic.message}</span>
               {diagnostic.location == null ? null : (
                 <span className="font-mono text-xs">{diagnostic.location}</span>
               )}
@@ -237,6 +243,7 @@ export function DbtProjectImportDialogView({
   onProjectRootChange,
   onCanvasIdChange,
   onRestoreFocus,
+  onInstallPackages,
   onValidate,
   onImport,
 }: DbtProjectImportDialogViewProps): JSX.Element {
@@ -301,6 +308,7 @@ export function DbtProjectImportDialogView({
             </div>
           </div>
 
+          <DbtPackageInstallation model={model} copy={copy} onInstall={onInstallPackages} />
           <div className="mt-5 grid gap-5">
             <ProjectSummary model={model} copy={copy} />
             <ProjectInventory model={model} copy={copy} />

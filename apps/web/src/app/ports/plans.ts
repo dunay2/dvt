@@ -1,4 +1,5 @@
 import type {
+  DbtModelPreviewSql,
   ExecutabilityValidationResult,
   GitArtifactRef,
   PlanPreviewProvenance,
@@ -22,7 +23,7 @@ export type PreviewedPlanViewModel = PlanViewModel & { readonly planRef: PlanRef
 export type PreviewAffectedModel = Readonly<{ nodeId: string; name: string }>;
 
 export type PlanPreviewOutcome =
-  | Readonly<{ kind: 'accepted'; plan: PreviewedPlanViewModel }>
+  | Readonly<{ kind: 'accepted'; plan: PreviewedPlanViewModel; dbtModelSql?: DbtModelPreviewSql }>
   | Readonly<{
       kind: 'selection-rejected';
       rejection: PlanPreviewSelectionRejection;

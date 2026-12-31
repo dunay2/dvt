@@ -1,6 +1,6 @@
 /** Project documentation and dbt configuration live in the active workspace file tree. */
 import type { WorkspaceFileEntry } from '../../ports/workspace';
-import { resolveFileCreationPath } from '../code/workspaceFileCreationModel';
+import { resolveFileCreationPath } from '../code/workspaceFileCreationPath';
 
 export type ProjectArtifactSection = 'documentation' | 'configuration';
 

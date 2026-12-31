@@ -208,6 +208,7 @@ function buildFixture(persistedAuthority = false): {
         credentialRef: 'env:DBT_PROFILES_DIR',
       }),
     },
+    installPackages: { execute: vi.fn() },
     inspector: {
       inspect: vi.fn().mockResolvedValue({
         projectRoot: 'analytics',

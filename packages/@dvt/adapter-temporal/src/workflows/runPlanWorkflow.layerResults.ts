@@ -65,7 +65,7 @@ async function processLayerStepResult(
     await handleCompletedStepResult({
       stepId,
       gatewayDecision,
-      resultEvidence: result.resultEvidence,
+      result,
       ctx: args.ctx,
       planRef: args.planRef,
       state: args.state,
@@ -80,14 +80,14 @@ async function processLayerStepResult(
     planRef: args.planRef,
     eventType: 'StepFailed',
     stepId,
-    ...toOptionalPayload(buildFailedStepPayload(result.failureReason, result.error)),
+    ...toOptionalPayload(stepPayload(result)),
   });
 }
 
 async function handleCompletedStepResult(args: {
   stepId: string;
   gatewayDecision: boolean | undefined;
-  resultEvidence: LayerStepExecution['result']['resultEvidence'] | undefined;
+  result: LayerStepExecution['result'];
   ctx: WorkflowCtx;
   planRef: WorkflowPlanRef;
   state: RuntimeWorkflowState;
@@ -99,19 +99,19 @@ async function handleCompletedStepResult(args: {
     planRef: args.planRef,
     eventType: 'StepCompleted',
     stepId: args.stepId,
-    ...toOptionalPayload(buildCompletedPayload(args.gatewayDecision, args.resultEvidence)),
+    ...toOptionalPayload(stepPayload(args.result, args.gatewayDecision)),
   });
 
   if (args.retainedGatewayDependencyStepIds.includes(args.stepId)) {
     args.runtime.gatewayDependencyFacts[args.stepId] = buildCompletedStepFact(
       args.stepId,
       args.gatewayDecision,
-      args.resultEvidence
+      args.result.resultEvidence
     );
   }
 
-  if (args.resultEvidence !== undefined) {
-    args.runtime.latestResultEvidence = args.resultEvidence;
+  if (args.result.resultEvidence !== undefined) {
+    args.runtime.latestResultEvidence = args.result.resultEvidence;
   }
 
   args.runtime.completedSteps += 1;
@@ -139,6 +139,17 @@ async function settleLayerFailure(args: {
     status: 'FAILED',
     continuedAsNewCount: args.continuedAsNewCount,
   };
+}
+
+function stepPayload(
+  result: LayerStepExecution['result'],
+  gatewayDecision?: boolean
+): Record<string, unknown> | undefined {
+  const payload =
+    result.status === 'COMPLETED'
+      ? buildCompletedPayload(gatewayDecision, result.resultEvidence)
+      : buildFailedStepPayload(result.failureReason, result.error);
+  return result.diagnostic === undefined ? payload : { ...payload, diagnostic: result.diagnostic };
 }
 
 function buildCompletedPayload(

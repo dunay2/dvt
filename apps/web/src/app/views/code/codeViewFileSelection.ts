@@ -1,5 +1,5 @@
 /** Owned concern: project workspace file trees into Code route file-selection state. */
-import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
+import { dbtModelReferenceName, dbtModelSqlPath } from '../../plugins/dbt/dbtIdentifier';
 import { WorkspaceDbtModelReferenceSchema } from '@dvt/contracts';
 import type { WorkspaceFileEntry, WorkspaceGraphSnapshot } from '../../ports/workspace';
 import type { DbtNode } from '../../types/dbt';
@@ -58,7 +58,7 @@ function addGraphNodeFilePath(paths: Set<string>, node: DbtNode): void {
   addNonEmptyPath(paths, node.path);
 
   if (isDbtModelNode(node)) {
-    paths.add(`models/${normalizeDbtIdentifier(node.name, node.id)}.sql`);
+    paths.add(dbtModelSqlPath(dbtModelReferenceName(node)));
     return;
   }
 

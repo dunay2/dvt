@@ -1,18 +1,12 @@
 /** Owned concern: derive dbt Inspector authoring presentation state from Canvas graph inputs. */
+import { distinguishRelationLabels } from './canvasRelationLabels';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
-import {
-  isDbtCompatibleModel,
-  isDbtCompatibleSource,
-  type DbtNodeAuthoringMetadata,
-} from './canvasDbtAuthoringModel';
+import type { DbtNodeAuthoringMetadata } from './canvasDbtAuthoringModel';
+import { isDbtCompatibleModel, readDbtRelations } from './canvasDbtRelationCatalog';
 import {
   createDbtModelArtifactProjector,
   type DbtModelArtifactProjection,
 } from './canvasDbtModelArtifactProjection';
-import { isObjectFilePostgresNode } from './objectFilePostgresAuthoringModel';
-
-export type DbtOriginNode = CanonicalNode;
-
 export type DbtOriginOption = Readonly<{
   value: string;
   label: string;
@@ -25,49 +19,21 @@ export type DbtAuthoringModelProjection = Readonly<{
   projectionError: string | null;
 }>;
 
-function isDbtSourceOrigin(candidate: CanonicalNode | undefined): candidate is CanonicalNode {
-  return candidate != null && isDbtCompatibleSource(candidate);
-}
+type Labels = Readonly<Record<'dvt:source' | 'dvt:transform', string>>;
 
-function isWarehouseSourceOrigin(candidate: CanonicalNode | undefined): candidate is CanonicalNode {
-  return candidate?.pluginId === 'dvt.warehouse-source' && candidate.kind === 'dvt:source';
-}
-
-function isDbtModelOrigin(candidate: CanonicalNode | undefined): candidate is CanonicalNode {
-  return candidate != null && isDbtCompatibleModel(candidate);
-}
-
-function isDbtOriginNode(candidate: CanonicalNode | undefined): candidate is DbtOriginNode {
-  return (
-    isDbtSourceOrigin(candidate) ||
-    isWarehouseSourceOrigin(candidate) ||
-    (candidate != null && isObjectFilePostgresNode(candidate)) ||
-    isDbtModelOrigin(candidate)
-  );
-}
-
-function formatOriginKindLabel(
-  candidate: DbtOriginNode,
-  kindLabels: Readonly<Record<'dvt:source' | 'dvt:transform', string>>
-): string {
-  return isDbtModelOrigin(candidate) ? kindLabels['dvt:transform'] : kindLabels['dvt:source'];
-}
-
-export function buildDbtOriginOptions(args: {
-  node: CanonicalNode;
-  nodes: readonly CanonicalNode[];
-  edges: readonly CanonicalEdge[];
-  kindLabels: Readonly<Record<'dvt:source' | 'dvt:transform', string>>;
-}): readonly DbtOriginOption[] {
-  const nodeById = new Map(args.nodes.map((candidate) => [candidate.id, candidate]));
-  return args.edges
-    .filter((edge) => edge.targetId === args.node.id)
-    .map((edge) => nodeById.get(edge.sourceId))
-    .filter(isDbtOriginNode)
-    .map((candidate) => ({
-      value: candidate.id,
-      label: `${candidate.name} (${formatOriginKindLabel(candidate, args.kindLabels)})`,
-    }));
+function originOptionsFor(
+  nodes: readonly CanonicalNode[],
+  kindLabels: Labels
+): readonly DbtOriginOption[] {
+  const options = nodes.map((node) => ({
+    value: node.id,
+    label:
+      node.name +
+      ' (' +
+      kindLabels[isDbtCompatibleModel(node) ? 'dvt:transform' : 'dvt:source'] +
+      ')',
+  }));
+  return distinguishRelationLabels(options, (option) => option.value);
 }
 
 export function buildDbtAuthoringModelProjection(args: {
@@ -75,16 +41,15 @@ export function buildDbtAuthoringModelProjection(args: {
   nodes: readonly CanonicalNode[];
   edges: readonly CanonicalEdge[];
   authoringMetadata: DbtNodeAuthoringMetadata;
-  kindLabels: Readonly<Record<'dvt:source' | 'dvt:transform', string>>;
+  kindLabels: Labels;
 }): DbtAuthoringModelProjection {
-  const originOptions = buildDbtOriginOptions(args);
-  const selectedOriginId = originOptions.some(
-    (option) => option.value === args.authoringMetadata.selectedSourceId
-  )
-    ? args.authoringMetadata.selectedSourceId
-    : originOptions.length === 1
-      ? (originOptions[0]?.value ?? '')
-      : '';
+  const { origins, selected } = readDbtRelations(
+    args,
+    args.node,
+    args.authoringMetadata.selectedSourceId
+  );
+  const originOptions = originOptionsFor(origins, args.kindLabels);
+  const selectedOriginId = selected?.id ?? '';
   const artifactProjection = createDbtModelArtifactProjector({
     nodes: args.nodes,
     edges: args.edges,

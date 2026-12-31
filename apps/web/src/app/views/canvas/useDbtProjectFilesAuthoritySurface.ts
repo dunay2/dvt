@@ -1,4 +1,9 @@
 /** Owned concern: adapt external dbt project-file authority into the shared Canvas surface contracts. */
+import { useWorkbenchScope } from '../../components/shell/useWorkbenchScope';
+import {
+  resolveDbtSourceImportContinuation,
+  useCanvasDbtSourceImportContinuationStore,
+} from './canvasDbtSourceImportContinuationStore';
 import { usePublishedRouteBootstrap } from '../../bootstrap/usePublishedRouteBootstrap';
 import { dbtCanvasSurfaceStrategy } from '../../plugins/dbt/dbtCanvasSurfaceStrategy';
 import { DVT_AUTHORING_NODE_KINDS } from '../../plugins/dvt/dvtNodeTypeCatalog';
@@ -13,13 +18,19 @@ import { CANVAS_ROUTE_ID } from './canvasDraftPresentationStore';
 import type { CanvasShellProps } from './canvasShell.types';
 import { buildCanvasPlanPreview } from './canvasModalHostPropsBuilder';
 import { renderDbtProjectFileStatus } from './DbtProjectFileStatus';
-import { resolveDbtProjectFileState } from './dbtProjectFileSurfaceState';
+import {
+  presentDbtExecutionConnectionReadiness,
+  resolveDbtProjectFileState,
+} from './dbtProjectFileSurfaceState';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { buildDbtExecutionTargetWorkbenchContributions } from './dbtExecutionTargetWorkbenchContribution';
 import { buildDbtProjectFileCodeWorkbench } from './dbtProjectFileCodeWorkbench';
 import { buildDbtWorkspaceFileCodeContributions } from './dbtWorkspaceFileCodeContribution';
 import { buildDbtYamlDescriptionWorkbenchContributions } from './dbtYamlDescriptionWorkbenchContribution';
-import { useDbtProjectFilesAuthorityController } from './useDbtProjectFilesAuthorityController';
+import {
+  resolveDbtProjectFileSourceImportFocus,
+  useDbtProjectFilesAuthorityController,
+} from './useDbtProjectFilesAuthorityController';
 
 const FILE_AUTHORITY_SOURCE_IMPORT_KINDS = DVT_AUTHORING_NODE_KINDS.filter(
   (registration) => registration.kind === 'dvt:source'
@@ -82,25 +93,41 @@ function buildFileWorkbenches(
   return { inspectorWorkbenchContributions, contextualWorkbench };
 }
 
+function useSourceImportContinuation(
+  binding: DbtProjectFilesAuthorityBinding
+): CanvasShellProps['sourceImportContinuation'] {
+  const { instanceKey } = useWorkbenchScope();
+  const session = useCanvasDbtSourceImportContinuationStore();
+  const current = resolveDbtSourceImportContinuation(session.pending, instanceKey, binding);
+  if (current == null) return;
+  const { initialSelection, autoOpen } = current;
+  return {
+    initialSelection,
+    autoOpen,
+    onDismiss: () => session.dismiss(initialSelection),
+    onComplete: (result) => {
+      if (resolveDbtProjectFileSourceImportFocus(binding, result) != null)
+        session.consume(initialSelection);
+    },
+  };
+}
+
 export function useDbtProjectFilesAuthoritySurface({
   authorityBinding,
   onDbtProjectImported,
   screenToFlowPosition,
-  sourceImportInitialSelection,
-  onSourceImportInitialSelectionConsumed,
 }: Readonly<{
   authorityBinding: DbtProjectFilesAuthorityBinding;
   onDbtProjectImported: NonNullable<CanvasShellProps['onDbtProjectImported']>;
   screenToFlowPosition: NonNullable<CanvasShellProps['canvasContextScreenToFlowPosition']>;
-  sourceImportInitialSelection?: CanvasShellProps['sourceImportInitialSelection'];
-  onSourceImportInitialSelectionConsumed?: CanvasShellProps['onSourceImportInitialSelectionConsumed'];
 }>): DbtProjectFilesAuthoritySurface {
   const controller = useDbtProjectFilesAuthorityController(authorityBinding);
+  const sourceImportContinuation = useSourceImportContinuation(authorityBinding);
   const sessionContext = useSessionContext();
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasViewCopy(applicationLanguage);
   const state = resolveDbtProjectFileState(
-    controller.query,
+    controller.graphRead,
     controller.canonicalNodes.length > 0,
     copy
   );
@@ -128,7 +155,10 @@ export function useDbtProjectFilesAuthoritySurface({
       canSelectNodes: true,
       surfaceStrategy: dbtCanvasSurfaceStrategy,
       contextualWorkbench,
-      ...renderDbtProjectFileStatus(state),
+      ...renderDbtProjectFileStatus(
+        state,
+        controller.execution.commandBar ? { bar: controller.execution.commandBar, copy } : undefined
+      ),
     },
     panels: {
       authoringNodeKinds: FILE_AUTHORITY_SOURCE_IMPORT_KINDS,
@@ -182,7 +212,11 @@ export function useDbtProjectFilesAuthoritySurface({
       canStartRun: controller.execution.canStartRun,
       canExportProjectSnapshot: false,
       canImportProjectSnapshot: false,
-      planRunReadiness: controller.execution.planRunReadiness,
+      planRunReadiness: presentDbtExecutionConnectionReadiness(
+        controller.execution.planRunReadiness,
+        controller.query.data,
+        copy
+      ),
       executionSelectionRecovery: controller.executionSelectionRecovery,
       exclusiveOverlayMode: 'runtime',
       canUseCostOverlay: false,
@@ -197,8 +231,7 @@ export function useDbtProjectFilesAuthoritySurface({
       onOpenProjectCode: controller.openProjectCode,
     },
     canvasContextScreenToFlowPosition: screenToFlowPosition,
-    sourceImportInitialSelection,
-    onSourceImportInitialSelectionConsumed,
+    sourceImportContinuation,
     onDbtProjectImported,
   };
 

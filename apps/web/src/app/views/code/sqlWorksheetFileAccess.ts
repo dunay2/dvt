@@ -5,7 +5,7 @@ import type {
   IWorkspaceFilesQueryPort,
 } from '../../ports/workspace';
 import { isWorkspaceOperationSqlPath } from './codeWorkspaceFileEditPosture';
-import { resolveFileCreationPath } from './workspaceFileCreationModel';
+import { resolveFileCreationPath } from './workspaceFileCreationPath';
 
 export type WorksheetRevision = Readonly<{ path: string; digest: string }>;
 

@@ -2,16 +2,23 @@
 import { createRequire } from 'node:module';
 import { URL } from 'node:url';
 
+import {
+  DvtTransformAuthoringAuthorityV1Schema,
+  TransformSqlProjectionRequestSchema,
+} from '@dvt/contracts';
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { renderPostgresAst, simplifyPostgresSqlAst } from '@dvt/postgres-projection';
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { parsePostgresTransformSqlStructure } from '../../../src/application/services/postgresTransformSqlPolicy.js';
+import { ProjectCanvasTransformSqlQuery } from '../../../src/application/services/projectCanvasTransformSqlQuery.js';
 import { PostgresSqlPresentationEvidenceReader } from '../../../src/infrastructure/warehouseSourceImport/PostgresSqlPresentationEvidenceReader.js';
+import { buildDvtJoinPreviewDraft } from '../../fixtures/dvtJoinPreviewFixture.js';
 
 import { createSqlReadTables, seedSqlReadDataset, sqlReadDatasets } from './fixtures.js';
 import { comparePostgresSql } from './oracle.js';
-import { presentationFixture } from './presentation.fixtures.js';
+import { fixtureProjection, presentationFixture } from './presentation.fixtures.js';
 
 type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
 const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
@@ -38,7 +45,8 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
   afterEach(async () => {
     await client.query(`drop view if exists public.clientes, public.pedidos, public.volatile_orders, raw.client_view;
       drop schema if exists custom cascade; drop schema if exists cast_proof cascade;
-      drop table if exists raw.child, raw.parent;
+      drop table if exists raw.child, raw.parent, raw.order_details;
+      alter table raw.orders drop column if exists customer;
       alter table raw.orders drop column if exists order_date;
       alter table raw.items disable row level security`);
   });
@@ -103,6 +111,87 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
       expect(f.draft).toEqual(originalDocument);
       expect((await f.query.execute(f.request, f.context)).sql).toBe(original.sql);
     });
+
+  it('estimates the published three-input JOIN with the exact native column catalogue', async () => {
+    await seedSqlReadDataset(client, sqlReadDatasets[0]!);
+    await client.query(`CREATE TABLE raw.order_details(order_id text NOT NULL,product text NOT NULL);
+      INSERT INTO raw.order_details VALUES ('O-001','Book'),('O-001','Book'),('O-002','Pen');
+      ALTER TABLE raw.orders ADD COLUMN customer text`);
+    const f = presentationFixture(lease.url);
+    const draft = buildDvtJoinPreviewDraft(3);
+    const target = draft.nodes.find((node) => node.role === 'transform')!;
+    const authority = DvtTransformAuthoringAuthorityV1Schema.parse(
+      target.metadata?.transformAuthoring
+    );
+    const config = {
+      materialized: 'table',
+      resultTarget: {
+        schemaVersion: 'dvt-transform-result-target.v1',
+        connectionRef: authority.semanticDocument.sidecar.relations[0]!.sourceRef!.connectionRef,
+        schema: 'public',
+        relation: 'joined_orders',
+      },
+    };
+    const published = {
+      ...draft,
+      nodes: draft.nodes.map((node) =>
+        node === target ? { ...node, metadata: { ...node.metadata, config } } : node
+      ),
+    };
+    const query = new ProjectCanvasTransformSqlQuery({
+      projection: fixtureProjection(published, new Map()),
+      presentation: f.presentation,
+    });
+    const result = await query.execute(
+      TransformSqlProjectionRequestSchema.parse({
+        canvasId: draft.activeCanvasId ?? draft.canvas.id,
+        transformNodeId: target.id,
+        semanticPlanSha256: authority.semanticDocument.semanticPlan.sha256,
+        presentation: 'compare',
+      }),
+      f.context
+    );
+    if (result.presentation?.status !== 'rewritten')
+      throw new Error(JSON.stringify(result.presentation));
+    expect(result.presentation.comparison?.original.sqlSha256).toBe(sha256HexUtf8(result.sql));
+    expect(result.presentation.sql.match(/::text/g)).toHaveLength(5);
+    expect(result.presentation.sql.match(/SELECT/gi)!.length).toBeLessThan(
+      result.sql.match(/SELECT/gi)!.length
+    );
+    expect(await comparePostgresSql(client, result.sql, result.presentation.sql)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
+    });
+  });
+
+  it('observes both exact JOIN projections on the same governed PostgreSQL connection', async () => {
+    const f = presentationFixture(lease.url);
+    const before = await f.query.execute({ ...f.request, presentation: 'readable' }, f.context);
+    expect(before.presentation).not.toHaveProperty('comparison');
+    const result = await f.query.execute({ ...f.request, presentation: 'compare' }, f.context);
+    if (result.presentation?.status !== 'rewritten' || !result.presentation.comparison)
+      throw new Error('Missing native plans.');
+    const { comparison, ...readable } = result.presentation;
+    expect({ ...result, presentation: readable }).toEqual(before);
+    expect(comparison.connectionRef.connectionId).toBe('local-postgres-proof');
+    expect(comparison.scope.environmentId).toBe('dev');
+    expect(comparison.original.sqlSha256).toBe(sha256HexUtf8(result.sql));
+    expect(comparison.readable.sqlSha256).toBe(sha256HexUtf8(readable.sql));
+    expect(comparison.original.sqlSha256).not.toBe(comparison.readable.sqlSha256);
+    for (const plan of [comparison.original, comparison.readable]) {
+      expect(plan.operators[0]?.totalCost).toBeGreaterThan(0);
+      expect(plan.operators.filter((op) => op.kind.endsWith('Scan')).length).toBeGreaterThanOrEqual(
+        2
+      );
+      expect(
+        plan.operators.some((op) => op.kind.endsWith('Join') || op.kind === 'Nested Loop')
+      ).toBe(true);
+    }
+    expect(JSON.stringify(comparison)).not.toMatch(
+      /raw\.|orders|client_id|credential|Hash Cond|Filter/
+    );
+  });
 
   it('keeps the original query free of catalog IO and supports exact selected-relation scope', async () => {
     const f = presentationFixture(lease.url),
@@ -231,6 +320,21 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
     });
     expect((await client.query(result.sql)).rowCount).toBe(5);
     await client.query("insert into raw.orders (order_id) values ('invalid')");
+    const observed = await f.presentation.execute(
+      {
+        scope: { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' },
+        connectionRef: f.externalProducers.values().next().value!.connection,
+        ast: parsed.ast,
+        sql,
+        generatedFromSubstrait: true,
+        comparePlans: true,
+      },
+      f.context
+    );
+    expect(observed).toMatchObject({
+      status: 'rewritten',
+      comparison: { original: { sqlSha256: sha256HexUtf8(sql) } },
+    });
     for (const statement of [sql, result.sql]) {
       await expect(client.query(statement)).rejects.toMatchObject({ code: '22P02' });
     }

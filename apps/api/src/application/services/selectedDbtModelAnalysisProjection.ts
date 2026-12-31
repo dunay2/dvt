@@ -60,100 +60,85 @@ type RawRegion =
 
 type OutputDependency = DbtSelectedModelAnalysis['dependencies'][number];
 
-export function projectSelectedDbtModelAnalysis(
-  input: Readonly<{
-    authorityBinding: DbtSelectedModelAnalysis['authorityBinding'];
-    analysis: DbtProjectAnalysis;
-    selectedUniqueId: string;
-  }>
+type SelectionInput = Readonly<{
+  authorityBinding: DbtSelectedModelAnalysis['authorityBinding'];
+  analysis: DbtProjectAnalysis;
+  selectedUniqueId: string;
+}>;
+
+function unavailableAnalysis(
+  input: SelectionInput,
+  diagnostics: readonly RawDiagnostic[]
 ): DbtSelectedModelAnalysis {
-  const capabilitySet = buildCapabilitySet(input.analysis);
-  if (input.analysis.status !== 'valid') {
-    return parseOutput({
-      ...input,
-      status: input.analysis.status === 'unavailable' ? 'unavailable' : 'refused',
-      capabilitySet,
-      identities: [],
-      dependencies: [],
-      regions: [],
-      diagnostics: input.analysis.diagnostics.map((diagnostic) => ({
-        ...diagnostic,
-        subject: { kind: 'project' as const },
-      })),
-    });
-  }
+  return parseOutput({
+    ...input,
+    status: input.analysis.status === 'unavailable' ? 'unavailable' : 'refused',
+    capabilitySet: buildCapabilitySet(input.analysis),
+    identities: [],
+    dependencies: [],
+    regions: [],
+    diagnostics,
+  });
+}
 
-  const selected = input.analysis.semanticEvidence.identities.find(
-    (identity) => identity.uniqueId === input.selectedUniqueId && identity.resourceType === 'model'
-  );
-  if (selected === undefined) {
-    return parseOutput({
-      ...input,
-      status: 'refused',
-      capabilitySet,
-      identities: [],
-      dependencies: [],
-      regions: [],
-      diagnostics: [
-        {
-          code: 'dbt_selected_model_not_found',
-          severity: 'error',
-          message: 'The selected dbt model is not present in the authoritative analysis.',
-          subject: { kind: 'resource', uniqueId: input.selectedUniqueId },
-        },
-      ],
-    });
-  }
-
-  if (input.analysis.adapterType === undefined) {
-    return parseOutput({
-      ...input,
-      status: 'refused',
-      capabilitySet,
-      identities: [],
-      dependencies: [],
-      regions: [],
-      diagnostics: [
-        {
-          code: 'dbt_analysis_adapter_unknown',
-          severity: 'error',
-          message: 'The authoritative dbt analysis does not identify its adapter.',
-          subject: { kind: 'adapter' },
-        },
-      ],
-    });
-  }
-
-  const overlappingRegions = findFirstOverlappingRegions(
+function selectionProblem(
+  input: SelectionInput,
+  selected: DbtProjectAnalysisIdentity
+): RawDiagnostic | undefined {
+  if (input.analysis.adapterType === undefined)
+    return {
+      code: 'dbt_analysis_adapter_unknown',
+      severity: 'error',
+      message: 'The authoritative dbt analysis does not identify its adapter.',
+      subject: { kind: 'adapter' },
+    };
+  const collision = findFirstOverlappingRegions(
     input.analysis.semanticEvidence.regions.filter((region) =>
       region.ownerUniqueIds.includes(selected.uniqueId)
     )
   );
-  if (overlappingRegions !== null) {
-    return parseOutput({
-      ...input,
-      status: 'refused',
-      capabilitySet,
-      identities: [],
-      dependencies: [],
-      regions: [],
-      diagnostics: [
-        {
-          code: 'dbt_semantic_regions_overlap',
-          severity: 'error',
-          message: 'The authoritative dbt analysis contains overlapping semantic regions.',
-          subject: {
-            kind: 'file',
-            path: overlappingRegions[1].path,
-          },
-          evidence: {
-            path: overlappingRegions[1].path,
-            range: overlappingRegions[1].range,
-          },
-        },
-      ],
-    });
-  }
+  if (!collision) return;
+  const { path, range } = collision[1];
+  return {
+    code: 'dbt_semantic_regions_overlap',
+    severity: 'error',
+    message: 'The authoritative dbt analysis contains overlapping semantic regions.',
+    subject: { kind: 'file', path },
+    evidence: { path, range },
+  };
+}
+
+export function projectSelectedDbtModelAnalysis(input: SelectionInput): DbtSelectedModelAnalysis {
+  if (input.analysis.status !== 'valid')
+    return unavailableAnalysis(
+      input,
+      input.analysis.diagnostics.map((diagnostic) => ({
+        ...diagnostic,
+        subject: { kind: 'project' as const },
+      }))
+    );
+  const selected = input.analysis.semanticEvidence.identities.find(
+    (identity) => identity.uniqueId === input.selectedUniqueId && identity.resourceType === 'model'
+  );
+  if (!selected)
+    return unavailableAnalysis(input, [
+      {
+        code: 'dbt_selected_model_not_found',
+        severity: 'error',
+        message: 'The selected dbt model is not present in the authoritative analysis.',
+        subject: { kind: 'resource', uniqueId: input.selectedUniqueId },
+      },
+    ]);
+  const problem = selectionProblem(input, selected);
+  if (problem) return unavailableAnalysis(input, [problem]);
+  return selectedAnalysis(input, selected);
+}
+
+function selectedAnalysis(
+  input: SelectionInput,
+  selected: DbtProjectAnalysisIdentity
+): DbtSelectedModelAnalysis {
+  const capabilitySet = buildCapabilitySet(input.analysis);
 
   const relationById = resolveRelations(selected, input.analysis.semanticEvidence.identities);
   const identities = input.analysis.semanticEvidence.identities
@@ -256,15 +241,16 @@ function resolveRelations(
     [selected.uniqueId, 'selected'],
   ]);
   selected.dependencyUniqueIds.forEach((uniqueId) => relations.set(uniqueId, 'upstream'));
-  for (const identity of identities) {
-    if (!identity.dependencyUniqueIds.includes(selected.uniqueId)) continue;
-    relations.set(identity.uniqueId, identity.resourceType === 'test' ? 'test' : 'downstream');
+  const downstream = identities.filter((item) =>
+    item.dependencyUniqueIds.includes(selected.uniqueId)
+  );
+  for (const identity of downstream) {
+    const isTest = identity.resourceType === 'test' || identity.resourceType === 'unit_test';
+    relations.set(identity.uniqueId, isTest ? 'test' : 'downstream');
   }
-  for (const identity of identities.filter((candidate) => relations.has(candidate.uniqueId))) {
-    identity.macroUniqueIds.forEach((uniqueId) => {
-      if (!relations.has(uniqueId)) relations.set(uniqueId, 'macro');
-    });
-  }
+  const resources = identities.filter((candidate) => relations.has(candidate.uniqueId));
+  const macros = new Set(resources.flatMap((identity) => identity.macroUniqueIds));
+  for (const id of macros) relations.set(id, relations.get(id) ?? 'macro');
   return relations;
 }
 

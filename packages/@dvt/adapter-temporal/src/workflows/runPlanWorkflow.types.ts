@@ -9,6 +9,7 @@
  */
 import type { PlanRef, StepResultEvidence } from '@dvt/contracts';
 
+import type { StepResult } from '../activities/activityTypes.js';
 import type { EventType, ExecutionStep, ResolvedRunContext } from '../engine-types.js';
 
 import type { ResolvedExecutionSegment } from './executionSegmentResolver.js';
@@ -27,15 +28,7 @@ export interface WorkflowStepActivityRouting {
   routesByStepKind: Readonly<Record<string, WorkflowStepActivityRoute>>;
 }
 
-export type ExecutedStepResult = {
-  stepId: string;
-  status: 'COMPLETED' | 'FAILED';
-  gatewayDecision?: boolean;
-  resultEvidence?: StepResultEvidence;
-  failureReason?: string;
-  retriable?: boolean;
-  error?: string;
-};
+export type ExecutedStepResult = StepResult;
 
 export type WorkflowActivitiesPort = {
   executeStep(input: {

@@ -75,8 +75,7 @@ export default function CanvasShell({
   canvasCommands,
   workspaceCommands,
   canvasContextScreenToFlowPosition,
-  sourceImportInitialSelection,
-  onSourceImportInitialSelectionConsumed,
+  sourceImportContinuation,
   onDbtProjectImported,
   warehouseSourceDataSampleQuery,
   canvasTransformDataSampleQuery,
@@ -195,8 +194,7 @@ export default function CanvasShell({
     scope: panels.inspectorAuthoring.workspaceScope,
     runtimeCapabilities: panels.runtimeCapabilities,
     canOpenSourceImport: layout.canOpenSourceImport,
-    initialSelection: sourceImportInitialSelection,
-    onInitialSelectionConsumed: onSourceImportInitialSelectionConsumed,
+    continuation: sourceImportContinuation,
     onComplete: graphCommands.onSourceImportComplete,
   });
   const contextMenuPresenter = useCanvasContextMenuPresenter({
@@ -254,6 +252,7 @@ export default function CanvasShell({
         >
           <CanvasRunModelRouteEntry
             activeModelId={model.active && !code.active ? model.selected?.id : null}
+            inspectedNodeId={layout.inspectorPanelVisible ? panels.inspectorNode?.id : undefined}
             canvasId={panels.activeCanvasId}
             state={chromeState.routeState}
             nodes={panels.inspectorGraphNodes}

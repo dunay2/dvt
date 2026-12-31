@@ -1,4 +1,6 @@
 /** Owned concern: prove Canvas draft access fail-closed posture in browser. */
+import type { WorkspaceGraphDraftReadResponse } from '@dvt/contracts';
+
 import { resolveShellTopBarCopy } from '../../../src/app/components/shell/copy';
 import { buildDraftReadDeniedResponse } from '../../../src/app/services/workspace/workspaceGraphDraftProtocol.test.fixtures';
 import { resolveCanvasViewCopy, type CanvasViewCopy } from '../../../src/app/views/canvas/copy';
@@ -18,6 +20,10 @@ import {
 } from '../../support/workspaceSession';
 
 type DraftDeniedReason = 'unauthenticated' | 'workspace_scope_denied';
+type DraftReadScenario = Readonly<{
+  statusCode: 200 | 401 | 403;
+  body: WorkspaceGraphDraftReadResponse;
+}>;
 type CanvasDraftAccessCopyKey = keyof Pick<
   CanvasViewCopy,
   | 'draftSessionRequiredTitle'
@@ -60,14 +66,10 @@ function buildDeniedDraftReadResponse(
   });
 }
 
-function stubDraftReadResponse(body: unknown): void {
+function stubDraftReadResponse(response: DraftReadScenario): void {
   stubE2eApi('GET', '/workspace/graph/draft', ({ url }) => {
     assertDraftReadScope(url);
-
-    return {
-      statusCode: 200,
-      body,
-    };
+    return response;
   });
 }
 
@@ -77,14 +79,14 @@ function stubUnexpectedDraftSave(): void {
   });
 }
 
-function visitCanvasWithDraftRead(body: unknown): void {
+function visitCanvasWithDraftRead(response: DraftReadScenario): void {
   stubShellBootstrapApis();
   stubRuntimeCapabilities();
   stubE2eJsonApi('GET', '/workspace/context', {
     defaultWorkspace: E2E_PROJECT_WORKSPACE,
     availableWorkspaces: [E2E_PROJECT_WORKSPACE],
   });
-  stubDraftReadResponse(body);
+  stubDraftReadResponse(response);
   stubUnexpectedDraftSave();
 
   visitWithE2eWorkspaceSession('/canvas');
@@ -146,28 +148,39 @@ function assertDraftSyncedCopyIsHidden(): void {
 }
 
 describe('Canvas draft access posture', () => {
-  it('shows session recovery and disables unsafe Canvas actions when draft access is unauthenticated', () => {
-    visitCanvasWithDraftRead(buildDeniedDraftReadResponse('unauthenticated'));
+  const deniedReads = [
+    {
+      scenario:
+        'shows session recovery and disables unsafe Canvas actions when draft access is unauthenticated',
+      statusCode: 401,
+      reason: 'unauthenticated',
+      title: 'draftSessionRequiredTitle',
+      action: 'refreshSessionActionLabel',
+    },
+    {
+      scenario: 'shows forbidden-scope recovery when workspace scope is denied',
+      statusCode: 403,
+      reason: 'workspace_scope_denied',
+      title: 'draftForbiddenScopeTitle',
+      action: 'changeScopeActionLabel',
+    },
+  ] as const;
 
-    assertCanvasCopyVisible('draftSessionRequiredTitle');
-    assertCanvasButtonVisible('refreshSessionActionLabel');
-    assertDraftSyncedCopyIsHidden();
-    assertUnsafeCanvasCommandsAreDisabled();
-  });
-
-  it('shows forbidden-scope recovery when workspace scope is denied', () => {
-    visitCanvasWithDraftRead(buildDeniedDraftReadResponse('workspace_scope_denied'));
-
-    assertCanvasCopyVisible('draftForbiddenScopeTitle');
-    assertCanvasButtonVisible('changeScopeActionLabel');
-    assertDraftSyncedCopyIsHidden();
-    assertUnsafeCanvasCommandsAreDisabled();
-  });
+  for (const { scenario, statusCode, reason, title, action } of deniedReads) {
+    it(scenario, () => {
+      visitCanvasWithDraftRead({ statusCode, body: buildDeniedDraftReadResponse(reason) });
+      assertCanvasCopyVisible(title);
+      assertCanvasButtonVisible(action);
+      assertDraftSyncedCopyIsHidden();
+      assertUnsafeCanvasCommandsAreDisabled();
+    });
+  }
 
   it('keeps inspection visible and graph mutation disabled for read-only drafts', () => {
-    visitCanvasWithDraftRead(
-      buildCanvasDraftReadResponse(E2E_WORKSPACE_SESSION, { readOnly: true })
-    );
+    visitCanvasWithDraftRead({
+      statusCode: 200,
+      body: buildCanvasDraftReadResponse(E2E_WORKSPACE_SESSION, { readOnly: true }),
+    });
 
     cy.get('[data-slot="canvas-readonly-state"]').should('be.visible');
     cy.get('.react-flow').should('be.visible');

@@ -1,3 +1,4 @@
+import { PLAN_PREVIEW_PROVENANCE_KIND } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AuthorizedExecutionContext } from '../../../src/application/ports/auth.js';
@@ -989,6 +990,7 @@ describe('GetRunStatusUseCase', () => {
                     executor: 'postgres',
                   },
                   planPreviewProvenance: {
+                    kind: PLAN_PREVIEW_PROVENANCE_KIND.transformationGitArtifacts,
                     graphArtifact: {
                       repo: 'acme/warehouse',
                       path: 'graphs/orders.flow.yaml',

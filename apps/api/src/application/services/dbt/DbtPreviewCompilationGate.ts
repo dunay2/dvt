@@ -5,7 +5,12 @@
  * @consequence Parse results, missing SQL and stale compilations cannot enable Run.
  * @version 1.0.0
  */
-import type { DbtProjectGraphProjection, DbtStepSelector } from '@dvt/contracts';
+import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
+  DbtProjectGraphProjection,
+  DbtStepSelector,
+} from '@dvt/contracts';
 
 import type {
   DbtProjectAnalysis,
@@ -16,6 +21,22 @@ import type {
 import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
 
 import { compiledDbtStepSelectors } from './dbtCompiledStepSelectors.js';
+import { matchesFreshnessTarget } from './dbtFreshnessTarget.js';
+import { dbtModelPreviewSql } from './dbtModelPreviewSql.js';
+import { confirmedModels, matchesUnitTest } from './dbtUnitTestTargets.js';
+
+type CompilationResource = Pick<
+  DbtProjectGraphProjection['nodes'][number],
+  | 'uniqueId'
+  | 'resourceType'
+  | 'originalFilePath'
+  | 'materialized'
+  | 'testMetadata'
+  | 'sourceLocation'
+  | 'identifier'
+  | 'sourceName'
+  | 'freshnessEnabled'
+>;
 
 type CompilationInput = Readonly<{
   scope: WorkspaceStorageScope;
@@ -24,10 +45,9 @@ type CompilationInput = Readonly<{
   dbtVersion: string;
   adapter: string;
   targetName: string;
-  resources: readonly Pick<
-    DbtProjectGraphProjection['nodes'][number],
-    'uniqueId' | 'resourceType' | 'originalFilePath' | 'materialized'
-  >[];
+  resources: readonly CompilationResource[];
+  inspectDbtModel?: DbtModelSqlSelection;
+  unitTargets?: readonly CompilationResource[];
 }> &
   (
     | { dbtVariablesJson: string; expectedDependencies: readonly DbtProjectAnalysisDependency[] }
@@ -35,14 +55,21 @@ type CompilationInput = Readonly<{
   );
 
 type CompilationResult =
-  | Readonly<{ ok: true; selectors: ReadonlyMap<string, DbtStepSelector> }>
+  | Readonly<{
+      ok: true;
+      dbtModelSql?: DbtModelPreviewSql;
+      selectors: ReadonlyMap<string, DbtStepSelector>;
+    }>
   | Readonly<{ ok: false; reason: string }>;
 
 function matchesCompiledResource(
   resource: CompilationInput['resources'][number],
-  result: DbtProjectAnalysisResource | undefined
+  result: DbtProjectAnalysisResource | undefined,
+  models: ReadonlySet<string>
 ): boolean {
   if (!result || result.resourceType !== resource.resourceType) return false;
+  if (result.resourceType === 'source') return matchesFreshnessTarget(resource, result);
+  if (result.resourceType === 'unit_test') return matchesUnitTest(resource, result, models);
   if (result.resourceType !== 'seed') return Boolean(result.compiledSql?.trim());
   return (
     result.originalFilePath === resource.originalFilePath &&
@@ -54,7 +81,9 @@ export class DbtPreviewCompilationGate {
   public constructor(private readonly analyzer: IDbtProjectAnalyzerPort) {}
 
   public async execute(input: CompilationInput): Promise<CompilationResult> {
-    const paths = input.resources.map((resource) => resource.originalFilePath);
+    const paths = [...input.resources, ...(input.unitTargets ?? [])].map(
+      (resource) => resource.originalFilePath
+    );
     if (paths.length === 0 || paths.some((path) => !path?.trim())) {
       return { ok: false, reason: 'The selected dbt resources have no compilable file identity.' };
     }
@@ -62,6 +91,7 @@ export class DbtPreviewCompilationGate {
       const analysis = await this.analyzer.analyze({
         scope: input.scope,
         projectRoot: input.projectRoot,
+        ...(input.inspectDbtModel ? { expectedContentSetSha256: input.contentSetSha256 } : {}),
         operation: {
           kind: 'compile',
           selectors: [...new Set(paths.map((path) => `path:${path}`))].sort(),
@@ -91,19 +121,34 @@ function sameRevision(input: CompilationInput, analysis: DbtProjectAnalysis): bo
   );
 }
 
+function missingResourceReason(type: CompilationResource['resourceType']): string {
+  if (type === 'source')
+    return 'Native dbt compilation did not confirm the selected source and freshness policy.';
+  if (type === 'unit_test') return 'Native dbt compilation did not confirm the model under test.';
+  if (type === 'seed') return 'Native dbt compilation did not confirm the selected CSV identity.';
+  return 'Native dbt compilation produced no SQL for a selected resource.';
+}
+
 function checkResources(
   input: CompilationInput,
   analysis: DbtProjectAnalysis,
   selected: ReadonlySet<string>
 ): string | undefined {
   const compiled = new Map(analysis.resources.map((resource) => [resource.uniqueId, resource]));
+  const targets = confirmedModels(input.unitTargets ?? [], compiled);
   const missing = input.resources.find(
-    (resource) => !matchesCompiledResource(resource, compiled.get(resource.uniqueId))
+    (resource) => !matchesCompiledResource(resource, compiled.get(resource.uniqueId), targets)
   );
-  if (missing)
-    return missing.resourceType === 'seed'
-      ? 'Native dbt compilation did not confirm the selected CSV identity.'
-      : 'Native dbt compilation produced no SQL for a selected resource.';
+  if (missing) return missingResourceReason(missing.resourceType);
+  return variableChange(input, analysis, selected, compiled);
+}
+
+function variableChange(
+  input: CompilationInput,
+  analysis: DbtProjectAnalysis,
+  selected: ReadonlySet<string>,
+  compiled: ReadonlyMap<string, DbtProjectAnalysisResource>
+): string | undefined {
   if (input.dbtVariablesJson === undefined) return;
   const changed = input.resources.some((resource) => {
     const result = compiled.get(resource.uniqueId)!;
@@ -133,9 +178,13 @@ function admitCompilation(
   const reason = checkResources(input, analysis, selected);
   if (reason) return { ok: false, reason };
   const selectors = compiledDbtStepSelectors(analysis.resources, selected);
-  return selectors
-    ? { ok: true, selectors }
-    : { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
+  if (!selectors)
+    return { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
+  if (!input.inspectDbtModel) return { ok: true, selectors };
+  const dbtModelSql = dbtModelPreviewSql(input.inspectDbtModel, input.resources, analysis);
+  return dbtModelSql
+    ? { ok: true, selectors, dbtModelSql }
+    : { ok: false, reason: 'Native dbt compilation could not confirm the requested model file.' };
 }
 
 function sameSelectedDependencies(

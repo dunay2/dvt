@@ -1,4 +1,5 @@
 /** Owned concern: present persisted authoring and step-artifact provenance. */
+import type { RunGitArtifactRef } from '@dvt/contracts';
 import { deriveExecutionProvenance } from '../../services/runs/runExecutionProvenance';
 import { Badge } from '../../components/ui/badge';
 import styles from './RunDetail.module.css';
@@ -17,14 +18,7 @@ export function RunProvenancePanels({
   );
 }
 
-type AuthoringArtifact = {
-  title: string;
-  repo: string;
-  path: string;
-  ref?: string;
-  commitSha?: string;
-  contentSha256?: string;
-};
+type AuthoringArtifact = Readonly<RunGitArtifactRef & { title: string }>;
 
 function formatByteSize(sizeBytes: number): string {
   if (sizeBytes < 1024) {
@@ -103,6 +97,7 @@ function RunAuthoringArtifact({ artifact }: Readonly<{ artifact: AuthoringArtifa
 function RunPlanProvenance({ workspace }: Readonly<{ workspace: RunWorkspaceViewModel }>) {
   const { copy } = useRunStatesCopy();
   const planProvenance = workspace.snapshot.provenance;
+  const fileRevision = planProvenance?.authoring?.dbtProjectContentSetSha256;
   const authoringArtifacts = deriveAuthoringArtifacts(
     workspace,
     copy.graphArtifactTitle,
@@ -138,6 +133,14 @@ function RunPlanProvenance({ workspace }: Readonly<{ workspace: RunWorkspaceView
             </div>
           </div>
 
+          {fileRevision ? (
+            <div className="min-w-0">
+              <span className="text-[var(--text-muted)]">{copy.dbtProjectFilesShaLabel}</span>
+              <div data-slot="run-dbt-file-revision" className="break-all font-mono text-xs">
+                {fileRevision}
+              </div>
+            </div>
+          ) : null}
           {authoringArtifacts.length > 0 ? (
             <div className="space-y-3">
               {authoringArtifacts.map((artifact) => (

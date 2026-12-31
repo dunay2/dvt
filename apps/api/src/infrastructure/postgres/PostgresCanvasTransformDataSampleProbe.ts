@@ -1,6 +1,6 @@
 /** Owned concern: execute server-owned Transform SQL as one bounded, read-only PostgreSQL sample. */
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import { PostgresIdentifierV1Schema, TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
+import { POSTGRES_PREVIEW_PROTOCOL, TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
 import { Client, DatabaseError, type QueryResult } from 'pg';
 
 import type {
@@ -13,16 +13,16 @@ import { CanvasTransformDataSampleUnavailableError } from '../../application/por
 import { WarehouseSourceDiscoveryFailedError } from '../../application/ports/warehouseSourceImport.js';
 import { assertPostgresWarehouseDatabase } from '../warehouseSourceImport/assertPostgresWarehouseDatabase.js';
 
-import { quotePostgresIdentifier } from './postgresAuthorizedSourceObject.js';
 import {
   postgresSampleTypes,
   serializePostgresSampleCell,
 } from './postgresDataSampleSerialization.js';
 import { postgresFieldTypeNames } from './postgresFieldTypeNames.js';
+import { sampleSql } from './postgresPreviewSql.js';
 
 type PostgresSampleClient = Pick<Client, 'connect' | 'query' | 'end'>;
 
-const TRANSFORM_DATA_SAMPLE_TIMEOUT_MS = 3000;
+const TRANSFORM_DATA_SAMPLE_TIMEOUT_MS = POSTGRES_PREVIEW_PROTOCOL.statementTimeoutMs;
 
 export class PostgresCanvasTransformDataSampleProbe implements ICanvasTransformDataSampleProbe {
   public constructor(
@@ -125,29 +125,6 @@ async function runSampleTransaction(
   }
 }
 
-const sortClauses = new Map([
-  ['ASC:FIRST', 'ASC NULLS FIRST'],
-  ['ASC:LAST', 'ASC NULLS LAST'],
-  ['DESC:FIRST', 'DESC NULLS FIRST'],
-  ['DESC:LAST', 'DESC NULLS LAST'],
-]);
-
-type SampleOrder = NonNullable<CanvasTransformDataSampleProbeInput['orderBy']>[number];
-
-function sortKey({ name, direction, nulls }: SampleOrder): string {
-  const clause = sortClauses.get(`${direction}:${nulls}`);
-  if (!clause || !PostgresIdentifierV1Schema.safeParse(name).success)
-    throw new CanvasTransformDataSampleUnavailableError('query_failed');
-  return `${quotePostgresIdentifier(name)} ${clause}`;
-}
-
-function sampleSql(projectedSql: string, orderBy: readonly SampleOrder[] | undefined): string {
-  const order = orderBy?.length ? ' order by ' + orderBy.map(sortKey).join(', ') : '';
-  return `select * from (
-${withoutTrailingSemicolon(projectedSql)}
-) as dvt_transform_preview${order} limit $1`;
-}
-
 function sampleResult(result: SampleRows, limit: number, typeNames: readonly string[]): SamplePage {
   const fields = result.fields ?? [];
   const columns = fields.map((field, index) => ({
@@ -159,8 +136,4 @@ function sampleResult(result: SampleRows, limit: number, typeNames: readonly str
     values: fields.map((field) => serializePostgresSampleCell(row[field.name])),
   }));
   return { columns, rows, truncated: result.rows.length > limit };
-}
-
-function withoutTrailingSemicolon(sql: string): string {
-  return sql.trim().replace(/;\s*$/, '');
 }

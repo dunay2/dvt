@@ -59,6 +59,21 @@ export function resolveCodeProjectResource(
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+export function codeCommandResource(project: DbtProjectGraphProjection, file: FileContent) {
+  const type = codeFileResourceType(file);
+  if (!type || project.freshness !== 'fresh') return;
+  const resource = resolveCodeProjectResource(project, file.path, type);
+  const root = currentProjectRoot(project);
+  if (type !== 'model' || root === undefined) return resource;
+  const path = normalizedRelativePath(file.path);
+  const analysis = project.analysisFiles?.find(
+    (item) => scopedProjectPath(root, item.originalFilePath) === path
+  );
+  if (!analysis) return resource;
+  if (resource) return;
+  return { ...analysis, resourceType: 'analysis' as const };
+}
+
 export function matchesSelectedModel(
   analysis: DbtSelectedModelAnalysis,
   selected: string,

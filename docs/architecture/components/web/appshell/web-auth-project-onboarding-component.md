@@ -59,6 +59,11 @@ authenticated users who have tenant scope but no effective project/workspace.
 - Recovery distinguishes recognized denials and a missing session route from
   `session_check_failed`. The latter includes unknown query, validation and local
   errors without claiming a transport cause or exposing raw exception data.
+- A workspace request with an explicit scope must retain that scope across
+  bearer acquisition and the one permitted retry. A cancelled read must
+  not publish late credentials. Session admission and workspace reads have
+  independent lifetimes. Reading a dbt graph never starts another admission
+  attempt or changes the current grants.
 - The session resolver owns publication eligibility across all of its callers,
   including project activation. Only the latest non-cancelled attempt may update
   browser workspace and permission projections. A newer denial also supersedes

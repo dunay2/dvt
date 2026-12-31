@@ -3,13 +3,15 @@
  * @decision Existing file selection remains independent from the two explicit header commands.
  * @consequence Directory disclosure and viewing never publish files.
  */
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ProjectFiles } from './ProjectFileTabs';
+import { useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { FilePlus2, Upload } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import type { WorkspaceFileEntry } from '../../ports/workspace';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { resolveFileCreationFolder } from './workspaceFileCreationPath';
 import FileTreePanel from './FileTreePanel';
 import { resolveCodeFileCreationCopy } from './codeViewCopy';
 import { useWorkspaceFileCreation } from './useWorkspaceFileCreation';
@@ -43,23 +45,32 @@ export function WorkspaceFileExplorer(props: Props) {
   return <FileExplorerSession key={lifetime.identity} {...props} scope={scope} />;
 }
 
+function useExplorerSelection({ rootPath, onOpenFile }: Props) {
+  const active = useContext(ProjectFiles)?.active;
+  const [directory, setDirectory] = useState<{ path: string; active?: string }>();
+  const [localFile, setLocalFile] = useState<string>();
+  const selectedPath = active ?? localFile;
+  const parent = selectedPath?.slice(0, Math.max(0, selectedPath.lastIndexOf('/'))) ?? '';
+  const currentDirectory = directory && directory.active === active ? directory.path : undefined;
+  function openFile(path: string): void {
+    setDirectory(undefined);
+    if (!active) setLocalFile(path);
+    onOpenFile(path);
+  }
+  return {
+    folder: resolveFileCreationFolder(rootPath, currentDirectory ?? parent),
+    selectedPath: currentDirectory ?? selectedPath,
+    chooseFolder: (path: string) => setDirectory({ path, active }),
+    openFile,
+  };
+}
+
 function FileExplorerSession({ scope, ...props }: Props & { scope: WorkspaceScope }) {
   const copy = resolveCodeFileCreationCopy(useApplicationLanguageStore((state) => state.language));
   const input = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [folder, setFolder] = useState('');
-  const [selectedPath, setSelectedPath] = useState<string>();
-  const chooseFolder = (path: string) => {
-    const root = props.rootPath === '.' ? '' : props.rootPath;
-    const relative = root ? path.slice(root.length + 1) : path;
-    setFolder(relative ? relative.replace(/\/$/, '') + '/' : '');
-  };
-  const openFile = (path: string) => {
-    setSelectedPath(path);
-    chooseFolder(path.slice(0, Math.max(0, path.lastIndexOf('/'))));
-    props.onOpenFile(path);
-  };
+  const { folder, selectedPath, chooseFolder, openFile } = useExplorerSelection(props);
   const controller = useWorkspaceFileCreation(props.rootPath, scope, openFile);
   const disabled = props.disabled || controller.state.kind !== 'closed';
   return (
@@ -69,10 +80,7 @@ function FileExplorerSession({ scope, ...props }: Props & { scope: WorkspaceScop
         tree={props.tree}
         selectedPath={selectedPath}
         stateMessage={props.stateMessage}
-        onSelectDirectory={(path) => {
-          setSelectedPath(path);
-          chooseFolder(path);
-        }}
+        onSelectDirectory={chooseFolder}
         onSelect={(entry) => openFile(entry.path)}
         headerActions={
           <div className={styles.actions}>

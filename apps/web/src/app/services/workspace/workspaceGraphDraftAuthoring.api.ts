@@ -3,6 +3,7 @@ import {
   parseWorkspaceGraphDraftReadResponse,
   parseWorkspaceGraphDraftSaveResponse,
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+  WORKSPACE_GRAPH_DRAFT_CAPABILITY_REASON,
   WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION,
 } from '@dvt/contracts';
 
@@ -12,7 +13,7 @@ import type {
   WorkspaceGraphDraftAuthoringReadResult,
   WorkspaceGraphDraftAuthoringSaveResult,
 } from '../../ports/workspaceGraphDraftAuthoring';
-import type { ApiClient } from '../api/createApiClient';
+import { unreadableApiResponse, type ApiClient } from '../api/createApiClient';
 import {
   buildWorkspaceGraphDraftEndpoint,
   createRequestFailedApiError,
@@ -21,12 +22,49 @@ import {
   WORKSPACE_GRAPH_DRAFT_ENDPOINT,
 } from './workspaceGraphDraftHttp';
 
-function isProtectedDraftReadResponseStatus(statusCode: number): boolean {
-  return statusCode === 200 || statusCode === 403 || statusCode === 404 || statusCode === 422;
+type DraftResponse =
+  WorkspaceGraphDraftAuthoringReadResult | WorkspaceGraphDraftAuthoringSaveResult;
+
+const statusByOutcome = {
+  ok: 200,
+  saved: 200,
+  not_found: 404,
+  conflict: 409,
+  idempotency_mismatch: 409,
+  authoring_authority_conflict: 409,
+  format_error: 422,
+  unsupported_schema_version: 422,
+} satisfies Record<Exclude<DraftResponse['kind'], 'denied'>, number>;
+
+function draftResponseStatus(result: DraftResponse): number {
+  if (result.kind !== 'denied') return statusByOutcome[result.kind];
+  return result.capability.reason === WORKSPACE_GRAPH_DRAFT_CAPABILITY_REASON.unauthenticated
+    ? 401
+    : 403;
 }
 
-function isProtectedDraftSaveResponseStatus(statusCode: number): boolean {
-  return statusCode === 200 || statusCode === 403 || statusCode === 409 || statusCode === 422;
+/** A draft conflict or denial has a typed body. Never acknowledge a mismatched status. */
+async function readDraftResponse<T extends DraftResponse>(
+  endpoint: string,
+  response: Response,
+  parse: (payload: unknown) => T
+): Promise<T> {
+  const payload = await parseJsonResponse(response);
+  let result: T;
+  try {
+    result = parse(payload);
+  } catch {
+    throw invalidDraftResponse(endpoint, response, payload);
+  }
+  if (draftResponseStatus(result) !== response.status)
+    throw invalidDraftResponse(endpoint, response, payload);
+  return result;
+}
+
+function invalidDraftResponse(endpoint: string, response: Response, payload: unknown): Error {
+  return response.ok
+    ? unreadableApiResponse(endpoint, response.status)
+    : createRequestFailedApiError(endpoint, response.status, payload);
 }
 
 function buildWorkspaceGraphDraftSaveRequestBody(input: SaveWorkspaceGraphDraftAuthoringInput) {
@@ -49,13 +87,7 @@ export function createApiWorkspaceGraphDraftAuthoringPort(
       const response = await apiClient.requestRaw(endpoint, {
         method: 'GET',
       });
-      const responseBody = await parseJsonResponse(response);
-
-      if (!isProtectedDraftReadResponseStatus(response.status)) {
-        throw createRequestFailedApiError(endpoint, response.status, responseBody);
-      }
-
-      return parseWorkspaceGraphDraftReadResponse(responseBody);
+      return readDraftResponse(endpoint, response, parseWorkspaceGraphDraftReadResponse);
     },
 
     async saveGraphDraft(
@@ -65,17 +97,11 @@ export function createApiWorkspaceGraphDraftAuthoringPort(
         method: 'PUT',
         jsonBody: buildWorkspaceGraphDraftSaveRequestBody(input),
       });
-      const responseBody = await parseJsonResponse(response);
-
-      if (!isProtectedDraftSaveResponseStatus(response.status)) {
-        throw createRequestFailedApiError(
-          WORKSPACE_GRAPH_DRAFT_ENDPOINT,
-          response.status,
-          responseBody
-        );
-      }
-
-      return parseWorkspaceGraphDraftSaveResponse(responseBody);
+      return readDraftResponse(
+        WORKSPACE_GRAPH_DRAFT_ENDPOINT,
+        response,
+        parseWorkspaceGraphDraftSaveResponse
+      );
     },
   };
 }

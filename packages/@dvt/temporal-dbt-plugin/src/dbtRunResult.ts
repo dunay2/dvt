@@ -4,52 +4,58 @@
  * @decision Inspect only the current invocation's run results before completing its step.
  * @consequence Empty, skipped and mismatched executions cannot masquerade as a successful run.
  */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { DbtObservedResultSchema, isDbtUnitTestId } from '@dvt/contracts';
 
-export async function assertDbtRunResult(target: string, uniqueId?: string): Promise<void> {
-  let artifact: unknown;
-  try {
-    artifact = JSON.parse(await readFile(join(target, 'run_results.json'), 'utf8'));
-  } catch {
+function isTest(id: string): boolean {
+  return id.startsWith('test.') || isDbtUnitTestId(id);
+}
+
+type DbtResourceResult = Readonly<{ unique_id: string; status: string; failures?: unknown }>;
+
+export function assertDbtRunResult(results: readonly unknown[], uniqueId?: string): void {
+  const resources = results.filter((entry) => !isProjectHook(entry));
+  if (!resources.length || !resources.every(isAcceptedResource)) {
     throw new Error('DBT_STEP_RESULT_UNCONFIRMED');
   }
-  if (
-    !artifact ||
-    typeof artifact !== 'object' ||
-    !('results' in artifact) ||
-    !Array.isArray(artifact.results)
-  ) {
+  if (uniqueId !== undefined && !findSingleResult(resources, uniqueId))
     throw new Error('DBT_STEP_RESULT_UNCONFIRMED');
-  }
-  const resources: unknown[] = artifact.results.filter((entry: unknown) => !isProjectHook(entry));
-  if (resources.length === 0 || !resources.every(isAcceptedResource)) {
-    throw new Error('DBT_STEP_RESULT_UNCONFIRMED');
-  }
-  if (uniqueId !== undefined && (resources.length !== 1 || resources[0]?.unique_id !== uniqueId)) {
-    throw new Error('DBT_STEP_RESULT_UNCONFIRMED');
-  }
+}
+
+export function dbtTestFailureCount(
+  results: readonly unknown[],
+  uniqueId: string
+): number | undefined {
+  if (!isTest(uniqueId)) return undefined;
+  const result = findSingleResult(
+    results.filter((entry) => !isProjectHook(entry)),
+    uniqueId
+  );
+  if (result?.status !== 'fail') return undefined;
+  return DbtObservedResultSchema.shape.failures.safeParse(result.failures).data;
+}
+
+function findSingleResult(
+  results: readonly unknown[],
+  uniqueId: string
+): DbtResourceResult | undefined {
+  if (results.length !== 1) return undefined;
+  const [result] = results;
+  return isResult(result) && result.unique_id === uniqueId ? result : undefined;
 }
 
 function isProjectHook(entry: unknown): boolean {
   return isResult(entry) && entry.unique_id.startsWith('operation.') && entry.status === 'success';
 }
 
-function isAcceptedResource(entry: unknown): entry is { unique_id: string; status: string } {
+function isAcceptedResource(entry: unknown): entry is DbtResourceResult {
   if (!isResult(entry)) return false;
   return (
     entry.status === 'success' ||
-    (entry.unique_id.startsWith('test.') && (entry.status === 'pass' || entry.status === 'warn'))
+    (isTest(entry.unique_id) && ['pass', 'warn'].includes(entry.status))
   );
 }
 
-function isResult(entry: unknown): entry is { unique_id: string; status: string } {
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    'unique_id' in entry &&
-    typeof entry.unique_id === 'string' &&
-    'status' in entry &&
-    typeof entry.status === 'string'
-  );
+function isResult(value: unknown): value is DbtResourceResult {
+  const entry = value as Partial<DbtResourceResult> | null;
+  return typeof entry?.unique_id === 'string' && typeof entry.status === 'string';
 }

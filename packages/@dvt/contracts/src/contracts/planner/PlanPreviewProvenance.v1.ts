@@ -18,6 +18,7 @@ import { DbtVariablesJsonSchema } from '../dbt-project/RunParameters.v1.js';
 import { ConnectionRefSchema } from '../source-import/ConnectedSourceRef.v1.js';
 
 import { WorkspaceRelativeProjectRootSchema } from './CanvasAuthoringAuthorityBinding.v1.js';
+import { DbtFileOperationSchema } from './DbtFileOperation.v1.js';
 
 const NonBlankStringSchema = z.string().trim().min(1);
 const Sha256HexStringSchema = NonBlankStringSchema.refine(isSha256HexString, {
@@ -87,11 +88,19 @@ const DbtProjectFilesProvenanceSchema = z
     analysisSha256: Sha256HexStringSchema,
     dbtVersion: NonBlankStringSchema,
     selectedUniqueIds: z.array(NonBlankStringSchema).min(1),
+    operation: DbtFileOperationSchema.optional(),
     executionTarget: DbtExecutionTargetIdentitySchema,
   })
   .strict()
   .superRefine((provenance, ctx) => {
     const uniqueIds = new Set(provenance.selectedUniqueIds);
+    if (provenance.operation && !uniqueIds.has(provenance.operation.resourceId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['operation', 'resourceId'],
+        message: 'A file command must select its target.',
+      });
+    }
     if (uniqueIds.size !== provenance.selectedUniqueIds.length) {
       ctx.addIssue({
         code: 'custom',

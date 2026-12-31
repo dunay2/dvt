@@ -9,13 +9,12 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const WINDOWS_SPECS_PER_INVOCATION = 8;
-
-function partitionCypressProofSpecs(specs, platform = process.platform) {
-  if (platform !== 'win32') return [specs];
+function partitionCypressProofSpecs(specs, platform = process.platform, { live = false } = {}) {
+  if (platform !== 'win32' && !live) return [specs];
+  const specsPerInvocation = 8;
   const batches = [];
-  for (let start = 0; start < specs.length; start += WINDOWS_SPECS_PER_INVOCATION) {
-    batches.push(specs.slice(start, start + WINDOWS_SPECS_PER_INVOCATION));
+  for (let start = 0; start < specs.length; start += specsPerInvocation) {
+    batches.push(specs.slice(start, start + specsPerInvocation));
   }
   return batches;
 }

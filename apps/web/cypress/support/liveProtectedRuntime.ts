@@ -5,6 +5,11 @@
  * @consequence Transport-only stories no longer transitively import canvas scenario builders.
  * @version 1.0.0
  */
+import {
+  APPLICATION_LANGUAGE_STORAGE_KEY,
+  type ApplicationLanguage,
+} from '../../src/app/stores/applicationLanguageStore';
+
 import { installE2eApiFetchStub } from './e2eApiStub';
 import {
   buildAuthorizationHeaders,
@@ -46,6 +51,7 @@ export function resolveLiveWorkspaceSession(): E2eWorkspaceSession {
 export function visitWithLiveWorkspaceSession(
   path: string,
   options: {
+    language?: ApplicationLanguage;
     onBeforeLoad?: (window: Cypress.AUTWindow) => void;
   } = {}
 ): void {
@@ -56,6 +62,12 @@ export function visitWithLiveWorkspaceSession(
       window.localStorage.clear();
       seedE2eWorkspaceSession(window, session);
       installE2eApiFetchStub(window);
+      if (options.language) {
+        window.localStorage.setItem(
+          APPLICATION_LANGUAGE_STORAGE_KEY,
+          JSON.stringify({ state: { language: options.language }, version: 0 })
+        );
+      }
       options.onBeforeLoad?.(window);
     },
   });
@@ -77,65 +89,59 @@ export function readLiveGraphDraft(
 export function readLiveRunIds(
   session: E2eWorkspaceSession = resolveLiveWorkspaceSession()
 ): Cypress.Chainable<string[]> {
+  const limit = 100;
   const query = new URLSearchParams(session);
+  query.set('limit', String(limit));
 
-  return cy
-    .request({
-      method: 'GET',
-      url: `${readRequiredEnv('apiBaseUrl')}/runs?${query.toString()}`,
-      headers: buildAuthorizationHeaders(),
-      auth: buildBearerAuth(),
-    })
-    .then((response) => {
-      expect(response.status).to.equal(200);
-      const items = (response.body as { readonly items?: ReadonlyArray<{ runId?: string }> }).items;
-      return (items ?? []).flatMap(({ runId }) => (runId === undefined ? [] : [runId])).sort();
-    });
+  return readRunResource('', query).then((response) => {
+    expect(response.status).to.equal(200);
+    const { items } = response.body as { readonly items: readonly { runId: string }[] };
+    expect(items.length, 'Incomplete run history').to.be.lessThan(limit);
+    return items.map(({ runId }) => runId).sort();
+  });
+}
+
+function readRunResource(
+  path: string,
+  query = new URLSearchParams(resolveLiveWorkspaceSession())
+): Cypress.Chainable<Cypress.Response<unknown>> {
+  return cy.request({
+    method: 'GET',
+    url: `${readRequiredEnv('apiBaseUrl')}/runs${path}?${query.toString()}`,
+    headers: buildAuthorizationHeaders(),
+    auth: buildBearerAuth(),
+  });
 }
 
 export function readLiveRunSnapshot(runId: string): Cypress.Chainable<Cypress.Response<unknown>> {
-  const session = resolveLiveWorkspaceSession();
-  const query = new URLSearchParams(session);
-
-  return cy.request({
-    method: 'GET',
-    url: `${readRequiredEnv('apiBaseUrl')}/runs/${runId}?${query.toString()}`,
-    headers: buildAuthorizationHeaders(),
-    auth: buildBearerAuth(),
-  });
+  return readRunResource(`/${runId}`);
 }
 
 export function readLiveRunEvents(runId: string): Cypress.Chainable<Cypress.Response<unknown>> {
-  const session = resolveLiveWorkspaceSession();
-  const query = new URLSearchParams(session);
-
-  return cy.request({
-    method: 'GET',
-    url: `${readRequiredEnv('apiBaseUrl')}/runs/${runId}/events?${query.toString()}`,
-    headers: buildAuthorizationHeaders(),
-    auth: buildBearerAuth(),
-  });
+  return readRunResource(`/${runId}/events`);
 }
 
 export function readLiveWorkspaceFile(
   path: string,
-  session: E2eWorkspaceSession = resolveLiveWorkspaceSession()
+  session: E2eWorkspaceSession = resolveLiveWorkspaceSession(),
+  options: { failOnStatusCode?: boolean } = {}
 ): Cypress.Chainable<Cypress.Response<unknown>> {
   const query = new URLSearchParams(session);
 
   return cy.request({
     method: 'GET',
     url: `${readRequiredEnv('apiBaseUrl')}/workspace/files/${encodeURIComponent(path)}?${query.toString()}`,
+    failOnStatusCode: options.failOnStatusCode,
     headers: buildAuthorizationHeaders(),
     auth: buildBearerAuth(),
   });
 }
 
 export function waitForLiveWorkspaceFileContent(
-  path: string,
-  expectedContent: string,
+  file: Readonly<{ path: string; expectedContent: string }>,
   attempt = 0
 ): Cypress.Chainable<unknown> {
+  const { path, expectedContent } = file;
   return readLiveWorkspaceFile(path).then<unknown>((response) => {
     expect(response.status).to.equal(200);
     const content = String((response.body as { content?: unknown }).content ?? '');
@@ -151,8 +157,6 @@ export function waitForLiveWorkspaceFileContent(
       );
     }
 
-    return cy
-      .wait(250)
-      .then(() => waitForLiveWorkspaceFileContent(path, expectedContent, attempt + 1));
+    return cy.wait(250).then(() => waitForLiveWorkspaceFileContent(file, attempt + 1));
   });
 }

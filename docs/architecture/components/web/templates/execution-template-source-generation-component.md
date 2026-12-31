@@ -2,7 +2,7 @@
 title: Execution Template Source Generation Component
 status: Accepted
 date: 2026-05-22
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-20
 owners:
   - apps/web
 component: Templates workbench
@@ -126,6 +126,45 @@ observe stale sources. Inspect the analysis with `dbt compile` and the descripti
 with `dbt docs generate`. The browser never runs macros, hooks or provider commands.
 A preview proves substitution only. Native compilation and execution provide
 separate evidence for the generated project.
+
+### Exercise the generated sales project through Raven
+
+[The dbt Core acceptance exercise](https://github.com/dunay2/dvt/issues/4313#issuecomment-7892814045)
+uses one supported PostgreSQL connection per isolated project. Start in
+Templates with a new directory, set the profile name, and create the
+seventeen files at their suggested relative paths. Reopen the files
+and compare their content. Validate the import before binding the Flow.
+
+```mermaid
+flowchart LR
+  Form[Templates] --> Create[SaveWorkspaceFileContent]
+  Create --> Import[Validate and import the project]
+  Import --> Files[ProjectDbtGraphFromFiles]
+  Files --> Choose[Select one resource and its dependencies]
+  Choose --> Compile[PreviewExecutionPlan]
+  Compile --> Run[StartRun]
+  Run --> Logs[ReadDbtStepEvidence]
+  Run --> Rows[ExecuteWorkspaceSql]
+  Files --> Code[Inspect saved revision in Code]
+```
+
+Check the profile, connection and selected sources on the imported Flow.
+Load both seeds before consuming their data. Compare the customer totals
+after editing the shared macro. Confirm that the view and table exist
+in the selected schema and the ephemeral expression stays inline.
+
+Update a single order and advance its timestamp. A repeat incremental
+load must preserve the order count. The corresponding snapshot must
+close exactly one previous version and leave one open version for that
+order. Repeating unchanged input must leave both counts stable.
+Exercise the hook before and after the write, and check that a failed
+post-hook rolls back the attempted change.
+
+Check singular, generic and custom tests against a known bad input and
+its correction. Preserve evidence per Run including resource identity,
+timing, status and classified events. A fresh preview alone cannot
+confirm a warehouse change. Independent exercises keep failures
+reproducible without rerunning the whole course.
 
 ResolveWebVitestChangedSuitePlan selects both the renderer and dbt project
 tests for SQL, YAML, Markdown and CSV files directly inside the dbt recipe

@@ -9,18 +9,29 @@
  */
 import { resolveDbtCliSubcommand } from './dbtPluginManifest.js';
 
-export function buildDbtCliArgs(
-  stepKind: string,
-  stepId: string,
-  targetProfile: string | undefined,
-  profilesDir: string,
-  dbtVariablesJson?: string
-): readonly string[] {
+type DbtInvocation = Readonly<{
+  stepKind: string;
+  selector: string;
+  profilesDir: string;
+  targetProfile: string | undefined;
+  dbtVariablesJson: string | undefined;
+  captureEvents: boolean;
+}>;
+
+export function buildDbtCliArgs({
+  stepKind,
+  selector,
+  targetProfile,
+  profilesDir,
+  dbtVariablesJson,
+  captureEvents,
+}: DbtInvocation): readonly string[] {
   const subcommand = resolveDbtCliSubcommand(stepKind);
   return [
-    subcommand,
+    ...subcommand.split(' '),
     '--select',
-    stepId,
+    selector,
+    ...(subcommand === 'build' ? ['--indirect-selection', 'empty'] : []),
     ...(typeof targetProfile === 'string' && targetProfile.trim().length > 0
       ? ['--target', targetProfile]
       : []),
@@ -30,7 +41,7 @@ export function buildDbtCliArgs(
       ? []
       : [
           '--log-level',
-          'none',
+          captureEvents ? 'info' : 'none',
           '--log-level-file',
           'none',
           '--no-print',

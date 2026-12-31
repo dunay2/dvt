@@ -12,7 +12,9 @@ import type { FileContent } from '../../ports/workspace';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { resolveCodeProjectResource, codeFileResourceType } from './codeProjectResource';
+import { CodeAnalysisCommands } from './CodeAnalysisCommands';
+import { CodeModelSqlButton } from './CodeCompiledSqlDialog';
+import { codeCommandResource } from './codeProjectResource';
 import { CodeModelCommandBar } from './CodeModelCommandBar';
 import { useCodeModelExecution } from './useCodeModelExecution';
 import { CodeRunParametersDialog } from './CodeRunParametersDialog';
@@ -33,12 +35,14 @@ export function CodeModelCommands({
     session.getWorkspaceScopeSnapshot
   );
   const permissions = useAuthorizationStore((state) => state.userPermissions);
-  const type = codeFileResourceType(file);
-  if (!type) return null;
-  const resource = resolveCodeProjectResource(project, file.path, type);
-  if (!resource || resource.materialized === 'ephemeral') return null;
+  const principalId = useAuthorizationStore((state) => state.principalId);
+  const principalType = useAuthorizationStore((state) => state.principalType);
+  const resource = codeCommandResource(project, file);
+  if (!resource) return null;
   const modelId = resource.uniqueId;
   const identity = JSON.stringify([
+    principalType,
+    principalId,
     scope.tenantId,
     scope.projectId,
     scope.environmentId,
@@ -51,9 +55,23 @@ export function CodeModelCommands({
     file.contentSha256,
     modelId,
     synchronized,
+    permissions.canBrowseFiles,
     permissions.canPlan,
     permissions.canRun,
   ]);
+  if (resource.resourceType === 'analysis') {
+    return (
+      <CodeAnalysisCommands
+        key={identity}
+        project={project}
+        file={file}
+        entry={resource}
+        synchronized={synchronized}
+        allowed={permissions.canBrowseFiles === true}
+      />
+    );
+  }
+  if (resource.materialized === 'ephemeral') return null;
   return (
     <CodeModelCommandSession
       key={identity}
@@ -61,6 +79,27 @@ export function CodeModelCommands({
       project={project}
       modelId={modelId}
       synchronized={synchronized}
+    />
+  );
+}
+
+function ModelSqlAction({
+  project,
+  file,
+  execution,
+}: Readonly<{
+  project: DbtProjectGraphProjection;
+  file: FileContent;
+  execution: Pick<ReturnType<typeof useCodeModelExecution>, 'canInspectSql' | 'modelSql'>;
+}>) {
+  if (!execution.canInspectSql || !project.executionTarget) return null;
+  return (
+    <CodeModelSqlButton
+      key={execution.modelSql ? 'ready' : 'pending'}
+      receipt={execution.modelSql}
+      targetName={project.executionTarget.targetName}
+      fileName={file.name}
+      contentSetSha256={project.projectRevision.contentSetSha256}
     />
   );
 }
@@ -91,7 +130,9 @@ function CodeModelCommandSession(
         language={language}
         modelName={modelName}
         synchronized={props.synchronized}
-      />
+      >
+        <ModelSqlAction project={props.project} file={props.file} execution={execution} />
+      </CodeModelCommandBar>
       {execution.dialog && execution.parameters && (
         <CodeRunParametersDialog
           command={execution.dialog}

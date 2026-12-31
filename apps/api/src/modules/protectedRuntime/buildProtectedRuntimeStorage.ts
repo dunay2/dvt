@@ -2,18 +2,13 @@
  * Owned concern: assemble the protected-runtime storage and stored-plan
  * dependencies for `apps/api`.
  */
-import path from 'node:path';
 
 import { PostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
 import {
-  createDefaultS3ContentAddressedArtifactStore,
-  encodeS3TenantPathSegment,
-  FileContentAddressedArtifactStore,
-  locateFileContentAddressedArtifact,
+  resolveContentAddressedArtifactRuntime,
   resolveRunExecutionContextArtifactStore as resolveCanonicalRunExecutionContextArtifactStore,
   S3RunExecutionContextReferenceStore,
   type DbtProjectBundleArtifactStore,
-  type IContentAddressedArtifactStore,
 } from '@dvt/artifacts';
 import { asIsoUtcString, createDefaultStepTypeRegistry } from '@dvt/contracts';
 import type { ExecutionPlan } from '@dvt/engine';
@@ -40,32 +35,8 @@ export type BuildProtectedRuntimeStorageDeps = {
 };
 
 export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageDeps) {
-  const stateStore = new deps.PostgresStateStoreAdapter({
-    connectionString: deps.databaseUrl,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-  });
+  const { stateStore, intentStore, planStore } = createPostgresStores(deps);
   const stateStoreRoles = bindStateStoreRoles(stateStore);
-  const intentStore = new deps.PostgresStartRunIntentStore({
-    connectionString: deps.databaseUrl,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-  });
-  const planStore = new deps.PostgresPlanStore({
-    pool: deps.pool,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-    toExecutablePlan: (buildResult) => {
-      const plan: ExecutionPlan = buildResult.plan;
-      return {
-        schemaVersion: plan.metadata.schemaVersion,
-        text: JSON.stringify(plan),
-      };
-    },
-  });
   const projector = new deps.SnapshotProjector();
   const stepTypeRegistry = createDefaultStepTypeRegistry();
   const executablePlanResolver = new StoredExecutablePlanResolver({
@@ -121,6 +92,35 @@ export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageD
   };
 }
 
+function createPostgresStores(deps: BuildProtectedRuntimeStorageDeps) {
+  const postgres = {
+    schema: deps.env.DVT_PG_SCHEMA,
+    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
+    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
+  };
+  const stateStore = new deps.PostgresStateStoreAdapter({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+
+  const intentStore = new deps.PostgresStartRunIntentStore({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+  const planStore = new deps.PostgresPlanStore({
+    ...postgres,
+    pool: deps.pool,
+    toExecutablePlan: (buildResult) => {
+      const plan: ExecutionPlan = buildResult.plan;
+      return {
+        schemaVersion: plan.metadata.schemaVersion,
+        text: JSON.stringify(plan),
+      };
+    },
+  });
+  return { stateStore, intentStore, planStore };
+}
+
 export type ProtectedRuntimeStorage = ReturnType<typeof buildProtectedRuntimeStorage>;
 
 export function resolveRunExecutionContextArtifactStore(env: Env): DbtProjectBundleArtifactStore {
@@ -149,42 +149,4 @@ function resolveDbtBundleArtifactStore(env: Env) {
   }
 
   return undefined;
-}
-
-export type ContentAddressedArtifactRuntime = {
-  readonly artifactStore: IContentAddressedArtifactStore;
-  readonly locateArtifact: (identity: {
-    readonly tenantId: string;
-    readonly sha256: string;
-  }) => string;
-};
-
-export function resolveContentAddressedArtifactRuntime(
-  env: Env,
-  workspaceFilesRoot: string
-): ContentAddressedArtifactRuntime | undefined {
-  if (env.DVT_CAS_BACKEND === 's3') {
-    const bucket = env.DVT_CAS_S3_BUCKET;
-    if (bucket === undefined) {
-      throw new Error('DVT_CAS_S3_BUCKET is required when DVT_CAS_BACKEND=s3');
-    }
-    return {
-      artifactStore: createDefaultS3ContentAddressedArtifactStore(),
-      locateArtifact: ({ tenantId, sha256 }) =>
-        's3://' + bucket + '/tenants/' + encodeS3TenantPathSegment(tenantId) + '/' + sha256,
-    };
-  }
-
-  if (env.DVT_CAS_BACKEND === undefined && env.NODE_ENV === 'production') {
-    return undefined;
-  }
-
-  const rootPath = path.resolve(
-    env.DVT_CAS_FILE_ROOT ?? path.join(workspaceFilesRoot, '.dvt', 'cas')
-  );
-  return {
-    artifactStore: new FileContentAddressedArtifactStore({ rootPath }),
-    locateArtifact: ({ tenantId, sha256 }) =>
-      locateFileContentAddressedArtifact({ rootPath, tenantId, sha256 }),
-  };
 }

@@ -1,4 +1,6 @@
 /** Owned concern: persist project-canvas selection through protected draft CAS semantics. */
+import { serializeCanvasDraftAuthoringSignature } from './canvasDraftAuthoring';
+import { failedDraftStatus } from './canvasDraftSaveFailure';
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
 
 import type { CanvasProjectCanvasLifecycleCommandDto } from './canvasDraftLifecycle.types';
@@ -54,8 +56,14 @@ async function executeProjectCanvasDraftSave(
       setDraftSession: args.setDraftSession,
       setDraftSaveStatus: args.setDraftSaveStatus,
     });
-  } catch {
-    args.setDraftSaveStatus('idle');
+  } catch (error) {
+    // A failed switch leaves the confirmed document active. Keep conflicts and denials visible.
+    const failure = failedDraftStatus(error);
+    const unchanged =
+      (failure === 'network' || failure === 'server') &&
+      serializeCanvasDraftAuthoringSignature(args.currentDraftPayload) ===
+        args.lastSavedSignatureRef.current;
+    args.setDraftSaveStatus(unchanged ? 'idle' : failure);
   }
   return false;
 }

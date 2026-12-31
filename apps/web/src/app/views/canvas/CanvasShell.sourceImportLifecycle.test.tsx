@@ -16,6 +16,12 @@ import type { CanvasShellProps } from './canvasShell.types';
 
 const shellState = getCanvasShellState();
 
+function continuation(
+  initialSelection: NonNullable<CanvasShellProps['sourceImportContinuation']>['initialSelection']
+): NonNullable<CanvasShellProps['sourceImportContinuation']> {
+  return { initialSelection, autoOpen: true, onDismiss: vi.fn(), onComplete: vi.fn() };
+}
+
 describe('CanvasShell source import lifecycle', () => {
   let renderShell: (overrides?: CanvasShellPropsOverrides) => Promise<CanvasShellProps>;
   let renderShellProps: (props: CanvasShellProps) => Promise<void>;
@@ -34,7 +40,9 @@ describe('CanvasShell source import lifecycle', () => {
 
   it('opens management without inheriting the retained object selection', async () => {
     // The gear must carry its intent through the shell, rather than reopen the retained source selection.
-    await renderShell({ sourceImportInitialSelection: { connectionId: 'old', sourceObjects: [] } });
+    await renderShell({
+      sourceImportContinuation: continuation({ connectionId: 'old', sourceObjects: [] }),
+    });
     await act(async () => {
       const manage = shellState.canvasViewportProps?.onManageConnections as () => void;
       manage();
@@ -50,10 +58,9 @@ describe('CanvasShell source import lifecycle', () => {
   it('rejects a completion from an earlier import after management supersedes it', async () => {
     // A stale request cannot consume the pending dbt continuation or complete against a newer dialog entry.
     const onComplete = vi.fn();
-    const onConsumed = vi.fn();
+    const retained = continuation({ kind: 'dbt-source-binding', sourceTableDeclarations: [] });
     await renderShell({
-      sourceImportInitialSelection: { kind: 'dbt-source-binding', sourceTableDeclarations: [] },
-      onSourceImportInitialSelectionConsumed: onConsumed,
+      sourceImportContinuation: retained,
       graphCommands: { onSourceImportComplete: onComplete },
     });
     const earlierComplete = shellState.sourceImportWizardProps?.onComplete as (
@@ -64,16 +71,30 @@ describe('CanvasShell source import lifecycle', () => {
       earlierComplete(buildGraphDraftSourceImportResult());
     });
     expect(onComplete).not.toHaveBeenCalled();
-    expect(onConsumed).not.toHaveBeenCalled();
+    expect(retained.onComplete).not.toHaveBeenCalled();
+    expect(retained.onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('keeps Code clear on remount and restores the declarations on explicit Add source', async () => {
+    const retry = continuation({ kind: 'dbt-source-binding', sourceTableDeclarations: [] });
+    await renderShell({ sourceImportContinuation: { ...retry, autoOpen: false } });
+    expect(shellState.sourceImportWizardProps).toBeNull();
+    await act(async () => {
+      (shellState.canvasViewportProps?.onOpenSourceImport as () => void)();
+    });
+    expect(shellState.sourceImportWizardProps).toMatchObject({
+      entry: { intent: 'import-sources', initialSelection: retry.initialSelection },
+    });
+    expect(retry.onComplete).not.toHaveBeenCalled();
   });
 
   it('does not reinterpret an old retained prefill as an entry in a new Canvas', async () => {
     // A new owner invalidates an opening; retaining the same object must not grant it to another Canvas.
     const initialSelection = { connectionId: 'old', sourceObjects: [] };
-    await renderShell({ sourceImportInitialSelection: initialSelection });
+    await renderShell({ sourceImportContinuation: continuation(initialSelection) });
     await renderShellProps(
       buildCanvasShellProps({
-        sourceImportInitialSelection: initialSelection,
+        sourceImportContinuation: continuation(initialSelection),
         panels: { activeCanvasId: 'another-canvas' },
       })
     );

@@ -424,6 +424,47 @@ describe('RunExecutionContextBindingUseCase', () => {
     expect(delegate.execute).not.toHaveBeenCalled();
   });
 
+  it('rejects a preview resolved to a different workspace connection even when its dbt profile matches', async () => {
+    const replacement = {
+      id: 'warehouse-recreated',
+      name: 'Warehouse',
+      type: 'postgres' as const,
+      database: 'analytics',
+    };
+    const dependencies = dbtBindingDependencies(async (_scope, connectionId) => {
+      if (connectionId !== replacement.id) throw new WarehouseConnectionNotFoundError(connectionId);
+      return { ...replacement, credentialRef: TARGET.credentialRef, sourceObjects: [] };
+    });
+    const delegate = makeDelegate();
+    const bundleBuilder = { build: vi.fn() };
+    const useCase = new RunExecutionContextBindingUseCase({
+      delegate,
+      contextWriter: { write: vi.fn() },
+      preparers: [
+        new DbtRunExecutionContextPreparer({
+          ...dependencies,
+          warehouseConnectionCatalog: {
+            ...dependencies.warehouseConnectionCatalog,
+            listConnections: async () => [replacement],
+          },
+          bundleBuilder,
+          executionTargetResolver: { resolve: () => TARGET },
+          stepTypeRegistry: STEP_TYPE_REGISTRY,
+        }),
+      ],
+    });
+
+    const result = await useCase.executeAdmitted(
+      { ...buildCommand(), planRef: PLAN_REF },
+      buildContext(),
+      makeAdmission('DBT_MODEL', DBT_PROVENANCE)
+    );
+
+    expect(result).toMatchObject({ value: { cause: 'run_dbt_target_changed' } });
+    expect(bundleBuilder.build).not.toHaveBeenCalled();
+    expect(delegate.execute).not.toHaveBeenCalled();
+  });
+
   it('rejects Run when the dbt profile does not resolve to the preview-bound connection', async () => {
     const delegate = makeDelegate();
     const bundleBuilder = { build: vi.fn() };
@@ -542,7 +583,7 @@ function dbtBindingDependencies(
   return {
     executionConnectionBindingVerifier: { verify: vi.fn(async () => true) },
     warehouseConnectionCatalog: {
-      listConnections: unexpected,
+      listConnections: async () => [],
       listSourceObjects: unexpected,
       getConnection,
       createConnection: unexpected,

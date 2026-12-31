@@ -15,6 +15,9 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/CanvasAuthoringFieldPolicy.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/CustomPolicyNamespaceRegistry.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtFileExecutionGraph.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DbtFileModelCompatibility.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DbtFileOperation.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DbtFileResourceSelector.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtProjectGraphProjection.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtStepSelector.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtInputBindings.v1.ts`
@@ -74,6 +77,7 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresPublicationBoundary.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresRelationTarget.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresWorkloadConstraints.ts`
+- `packages/@dvt/contracts/src/contracts/planner/RunPlanProvenance.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/StepKindRegistry.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/StoredPlanArtifactValidation.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/TransformationFlowPreview.v1.ts`

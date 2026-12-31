@@ -4,6 +4,7 @@ import type {
   IStoredPlanArtifactStore,
   IStoredPlanRefReader,
 } from '@dvt/artifacts';
+import type { ContentAddressedArtifactRuntime } from '@dvt/artifacts';
 import type { ExecutionPlan, IPlanner, IsoUtcString, PlanRef } from '@dvt/contracts';
 import type {
   EngineRunRef,
@@ -19,6 +20,8 @@ import type { IRunExecutionContextBindingPolicy } from '@dvt/engine';
 
 import type { IAuthenticator } from '../application/ports/auth.js';
 import type { ICanvasAuthoringAuthorityStore } from '../application/ports/canvasAuthoringAuthority.js';
+import type { ICanvasExperimentStore } from '../application/ports/canvasPostgresExperiment.js';
+import type { ICanvasPostgresPlanStore } from '../application/ports/canvasPostgresPlanStore.js';
 import type { IStartRunTargetAdapterRegistry } from '../application/ports/IStartRunTargetAdapterRegistry.js';
 import type { LocalDataCaptureRuntime } from '../application/ports/localDataAcquisition.js';
 import type { IRunExecutionContextInheritanceWriter } from '../application/ports/runExecutionContextInheritanceWriter.js';
@@ -45,7 +48,6 @@ import type { UpdateProjectDescriptionUseCase } from '../application/services/up
 
 import type { DbtProjectImportRuntime } from './dbtProjectImport/buildDbtProjectImportRuntime.js';
 import type { DbtProjectRootRelocationRuntime } from './dbtProjectRootRelocation/buildDbtProjectRootRelocationRuntime.js';
-import type { ContentAddressedArtifactRuntime } from './protectedRuntime/buildProtectedRuntimeStorage.js';
 import type { StateStoreRoleBindings } from './stateStoreRoles.js';
 
 export interface ProtectedRuntimeModule {
@@ -98,6 +100,8 @@ export interface ProtectedRuntimeModule {
   postgresCredentialResolver: IPostgresCredentialBindingResolver;
   workspaceGraphDraftCapabilityService: AuthorizeWorkspaceGraphDraftCapabilityService;
   entityModel: EntityModelService;
+  canvasPostgresPlans: ICanvasPostgresPlanStore;
+  canvasPostgresExperiments: ICanvasExperimentStore;
   getWorkspaceGraphDraftUseCase: GetWorkspaceGraphDraftUseCase;
   saveWorkspaceGraphDraftUseCase: SaveWorkspaceGraphDraftUseCase;
   migrate: () => Promise<void>;

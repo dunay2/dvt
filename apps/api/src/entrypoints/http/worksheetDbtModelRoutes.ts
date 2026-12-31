@@ -31,13 +31,10 @@ export function registerWorksheetDbtModelRoutes(
       const parsed = parseDbtProjectFileScope(request.query);
       if (!parsed.ok)
         return httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsed.issue));
-      const grant = await authorizeDbtProjectFileRequest(
-        request,
-        reply,
-        deps,
-        parsed.value,
-        AUTHORIZATION_ACTION.workspaceFilesSave
-      );
+      const grant = await authorizeDbtProjectFileRequest(request, reply, deps, {
+        accessScope: parsed.value,
+        fileAction: AUTHORIZATION_ACTION.workspaceFilesSave,
+      });
       if (!grant) return;
       const input = WorksheetDbtModelRequestSchema.safeParse(request.body);
       if (!input.success)

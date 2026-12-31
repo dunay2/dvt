@@ -2,6 +2,7 @@
 import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { create } from '@bufbuild/protobuf';
 
+import { composeOrdinals } from '../composeOrdinals.js';
 import type { PostgresAstNode } from '../postgresAst.js';
 
 import {
@@ -118,7 +119,7 @@ function replaceAdjacentTargetProjection(
   state.schemas.delete(scope.entry.binding.relationId);
   return {
     input: previous.input,
-    ordinals: ordinals.map((ordinal) => previous.ordinals[ordinal]!),
+    ordinals: composeOrdinals(ordinals, previous.ordinals),
   };
 }
 

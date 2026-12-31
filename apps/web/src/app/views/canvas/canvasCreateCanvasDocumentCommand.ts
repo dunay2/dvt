@@ -1,4 +1,5 @@
 /** Owned concern: persist first or explicitly replaced typed canvas documents through authoritative draft CAS save semantics. */
+import { failedDraftStatus } from './canvasDraftSaveFailure';
 import type { CanvasCreateCanvasDocumentCommandDto } from './canvasDraftLifecycle.types';
 import {
   buildCreateCanvasDocumentDraftInput,
@@ -59,8 +60,8 @@ export async function executeCreateCanvasDocumentCommand({
       setDraftSession,
       setDraftSaveStatus,
     });
-  } catch {
-    setDraftSaveStatus('failed');
+  } catch (error) {
+    setDraftSaveStatus(failedDraftStatus(error));
   }
   return false;
 }

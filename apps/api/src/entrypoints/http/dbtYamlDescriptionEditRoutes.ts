@@ -22,6 +22,7 @@ import {
   type IRevertDbtYamlDescriptionEditCommand,
 } from '../../application/ports/dbtYamlDescriptionEdit.js';
 import {
+  type WorkspaceStorageScope,
   InvalidWorkspacePathError,
   WorkspaceFileBatchIdempotencyConflictError,
   WorkspaceFileNotFoundError,
@@ -29,8 +30,7 @@ import {
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 
 import {
-  authorizeDbtProjectFileRequest,
-  parseDbtProjectFileScope,
+  authorizeScopedDbtProjectFiles,
   type DbtProjectFileScopeQuery,
 } from './dbtProjectFileRouteAuthorization.js';
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
@@ -51,94 +51,53 @@ export function registerDbtYamlDescriptionEditRoutes(
   app: FastifyInstance,
   deps: DbtYamlDescriptionEditRouteDeps
 ): void {
-  app.post<{ Querystring: DbtProjectFileScopeQuery; Body: unknown }>(
-    RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditProposals,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const parsed = ProposeDbtYamlDescriptionEditRequestSchema.safeParse(request.body);
-      if (!parsed.success) return respondInvalidRequest(reply);
-      const authorized = await authorizeRequest(
-        request,
-        reply,
-        deps,
-        AUTHORIZATION_ACTION.workspaceFilesView
-      );
-      if (!authorized) return;
-      try {
-        reply
-          .code(200)
-          .send(await deps.proposalQuery.propose({ scope: authorized.scope, ...parsed.data }));
-      } catch (error) {
-        if (respondDomainError(reply, error)) return;
-        throw error;
-      }
-    }
-  );
-
-  app.post<{ Querystring: DbtProjectFileScopeQuery; Body: unknown }>(
-    RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditApplications,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const parsed = ApplyDbtYamlDescriptionEditRequestSchema.safeParse(request.body);
-      if (!parsed.success) return respondInvalidRequest(reply);
-      const authorized = await authorizeRequest(
-        request,
-        reply,
-        deps,
-        AUTHORIZATION_ACTION.workspaceFilesSave
-      );
-      if (!authorized) return;
-      try {
-        reply
-          .code(200)
-          .send(await deps.applyCommand.apply({ scope: authorized.scope, ...parsed.data }));
-      } catch (error) {
-        if (respondDomainError(reply, error)) return;
-        throw error;
-      }
-    }
-  );
-
-  app.post<{ Querystring: DbtProjectFileScopeQuery; Body: unknown }>(
-    RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditReverts,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const parsed = RevertDbtYamlDescriptionEditRequestSchema.safeParse(request.body);
-      if (!parsed.success) return respondInvalidRequest(reply);
-      const authorized = await authorizeRequest(
-        request,
-        reply,
-        deps,
-        AUTHORIZATION_ACTION.workspaceFilesSave
-      );
-      if (!authorized) return;
-      try {
-        reply
-          .code(200)
-          .send(await deps.revertCommand.revert({ scope: authorized.scope, ...parsed.data }));
-      } catch (error) {
-        if (respondDomainError(reply, error)) return;
-        throw error;
-      }
-    }
-  );
+  registerEdit(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditProposals,
+    schema: ProposeDbtYamlDescriptionEditRequestSchema,
+    action: AUTHORIZATION_ACTION.workspaceFilesView,
+    execute: (input) => deps.proposalQuery.propose(input),
+  });
+  registerEdit(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditApplications,
+    schema: ApplyDbtYamlDescriptionEditRequestSchema,
+    action: AUTHORIZATION_ACTION.workspaceFilesSave,
+    execute: (input) => deps.applyCommand.apply(input),
+  });
+  registerEdit(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtYamlDescriptionEditReverts,
+    schema: RevertDbtYamlDescriptionEditRequestSchema,
+    action: AUTHORIZATION_ACTION.workspaceFilesSave,
+    execute: (input) => deps.revertCommand.revert(input),
+  });
 }
 
-async function authorizeRequest(
-  request: Parameters<typeof authorizeDbtProjectFileRequest>[0] & {
-    query: DbtProjectFileScopeQuery;
-  },
-  reply: FastifyReply,
+type DescriptionAction<Input> = Readonly<{
+  path: string;
+  action: Parameters<typeof authorizeScopedDbtProjectFiles>[3];
+  schema: { safeParse: (body: unknown) => { success: false } | { success: true; data: Input } };
+  execute: (input: Input & { scope: WorkspaceStorageScope }) => Promise<unknown>;
+}>;
+
+function registerEdit<Input>(
+  app: FastifyInstance,
   deps: DbtYamlDescriptionEditRouteDeps,
-  fileAction:
-    typeof AUTHORIZATION_ACTION.workspaceFilesView | typeof AUTHORIZATION_ACTION.workspaceFilesSave
-) {
-  const parsedScope = parseDbtProjectFileScope(request.query);
-  if (!parsedScope.ok) {
-    httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsedScope.issue));
-    return false;
-  }
-  return authorizeDbtProjectFileRequest(request, reply, deps, parsedScope.value, fileAction);
+  edit: DescriptionAction<Input>
+): void {
+  app.post<{ Querystring: DbtProjectFileScopeQuery }>(
+    edit.path,
+    { config: { rateLimit: deps.rateLimit } },
+    async (request, reply) => {
+      const parsed = edit.schema.safeParse(request.body);
+      if (!parsed.success) return respondInvalidRequest(reply);
+      const grant = await authorizeScopedDbtProjectFiles(request, reply, deps, edit.action);
+      if (!grant) return;
+      try {
+        reply.code(200).send(await edit.execute({ scope: grant.scope, ...parsed.data }));
+      } catch (error) {
+        if (!respondDomainError(reply, error)) throw error;
+      }
+    }
+  );
 }
 
 function respondInvalidRequest(reply: FastifyReply): void {
@@ -150,67 +109,56 @@ function respondInvalidRequest(reply: FastifyReply): void {
   );
 }
 
+const descriptions = [
+  [DbtProjectFileAuthorityRequiredError, 409, HTTP_ERROR_REASON.dbtProjectFileAuthorityRequired],
+  [
+    WorkspaceFileBatchIdempotencyConflictError,
+    409,
+    HTTP_ERROR_REASON.dbtYamlDescriptionIdempotencyConflict,
+  ],
+  [DbtYamlDescriptionReceiptInvalidError, 409, HTTP_ERROR_REASON.dbtYamlDescriptionReceiptInvalid],
+  [
+    DbtYamlDescriptionProposalMismatchError,
+    409,
+    HTTP_ERROR_REASON.dbtYamlDescriptionProposalMismatch,
+  ],
+  [
+    DbtYamlDescriptionRevisionConflictError,
+    409,
+    HTTP_ERROR_REASON.dbtYamlDescriptionRevisionConflict,
+  ],
+  [
+    DbtYamlDescriptionResourceNotFoundError,
+    404,
+    HTTP_ERROR_REASON.dbtYamlDescriptionResourceNotFound,
+  ],
+  [WorkspaceFileNotFoundError, 404, HTTP_ERROR_REASON.dbtYamlDescriptionResourceNotFound],
+  [
+    DbtYamlDescriptionResourceAmbiguousError,
+    422,
+    HTTP_ERROR_REASON.dbtYamlDescriptionResourceAmbiguous,
+  ],
+  [
+    DbtYamlDescriptionResourceUnsupportedError,
+    422,
+    HTTP_ERROR_REASON.dbtYamlDescriptionResourceUnsupported,
+  ],
+  [
+    DbtYamlDescriptionDocumentInvalidError,
+    422,
+    HTTP_ERROR_REASON.dbtYamlDescriptionDocumentInvalid,
+  ],
+] as const;
+const errorType = { 404: 'not_found', 409: 'conflict', 422: 'unprocessable_entity' } as const;
+
 function respondDomainError(reply: FastifyReply, error: unknown): boolean {
-  if (
-    error instanceof DbtYamlDescriptionRevisionConflictError ||
-    error instanceof DbtYamlDescriptionProposalMismatchError ||
-    error instanceof DbtYamlDescriptionReceiptInvalidError ||
-    error instanceof WorkspaceFileBatchIdempotencyConflictError ||
-    error instanceof DbtProjectFileAuthorityRequiredError
-  ) {
-    reply.code(409).send({
-      error: { type: 'conflict', reason: resolveConflictReason(error) },
-    });
-    return true;
-  }
-  if (
-    error instanceof DbtYamlDescriptionResourceNotFoundError ||
-    error instanceof WorkspaceFileNotFoundError
-  ) {
-    reply.code(404).send({
-      error: { type: 'not_found', reason: HTTP_ERROR_REASON.dbtYamlDescriptionResourceNotFound },
-    });
-    return true;
-  }
-  if (
-    error instanceof DbtYamlDescriptionResourceAmbiguousError ||
-    error instanceof DbtYamlDescriptionResourceUnsupportedError ||
-    error instanceof DbtYamlDescriptionDocumentInvalidError
-  ) {
-    reply.code(422).send({
-      error: { type: 'unprocessable_entity', reason: resolveUnprocessableReason(error) },
-    });
-    return true;
-  }
   if (error instanceof InvalidWorkspacePathError) {
     respondInvalidRequest(reply);
     return true;
   }
-  return false;
-}
-
-function resolveConflictReason(error: unknown): string {
-  if (error instanceof DbtProjectFileAuthorityRequiredError) {
-    return HTTP_ERROR_REASON.dbtProjectFileAuthorityRequired;
-  }
-  if (error instanceof WorkspaceFileBatchIdempotencyConflictError) {
-    return HTTP_ERROR_REASON.dbtYamlDescriptionIdempotencyConflict;
-  }
-  if (error instanceof DbtYamlDescriptionReceiptInvalidError) {
-    return HTTP_ERROR_REASON.dbtYamlDescriptionReceiptInvalid;
-  }
-  if (error instanceof DbtYamlDescriptionProposalMismatchError) {
-    return HTTP_ERROR_REASON.dbtYamlDescriptionProposalMismatch;
-  }
-  return HTTP_ERROR_REASON.dbtYamlDescriptionRevisionConflict;
-}
-
-function resolveUnprocessableReason(error: unknown): string {
-  if (error instanceof DbtYamlDescriptionResourceAmbiguousError) {
-    return HTTP_ERROR_REASON.dbtYamlDescriptionResourceAmbiguous;
-  }
-  if (error instanceof DbtYamlDescriptionResourceUnsupportedError) {
-    return HTTP_ERROR_REASON.dbtYamlDescriptionResourceUnsupported;
-  }
-  return HTTP_ERROR_REASON.dbtYamlDescriptionDocumentInvalid;
+  const mapped = descriptions.find(([kind]) => error instanceof kind);
+  if (!mapped) return false;
+  const [, status, reason] = mapped;
+  reply.code(status).send({ error: { type: errorType[status], reason } });
+  return true;
 }

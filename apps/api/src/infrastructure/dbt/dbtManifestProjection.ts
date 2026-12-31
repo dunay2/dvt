@@ -4,12 +4,14 @@
  * @consequence Unsupported resources retain diagnostics; malformed supported resources still fail closed.
  */
 import type {
+  DbtNativeAnalysisFile,
   DbtProjectAnalysis,
   DbtProjectAnalysisDependency,
   DbtProjectAnalysisIdentity,
   DbtProjectAnalysisResource,
 } from '../../application/ports/dbtProjectAnalysis.js';
 
+import { projectDbtAnalysisFile } from './dbtManifestAnalysisFiles.js';
 import {
   projectIdentity,
   SUPPORTED_ANALYSIS_IDENTITY_TYPES,
@@ -27,6 +29,7 @@ export type ManifestProjection = Readonly<{
   dbtVersion?: string;
   adapterType?: string;
   projectName: string;
+  analysisFiles?: readonly DbtNativeAnalysisFile[];
   resources: readonly DbtProjectAnalysisResource[];
   identities: readonly DbtProjectAnalysisIdentity[];
   dependencies: readonly DbtProjectAnalysisDependency[];
@@ -48,23 +51,34 @@ export function projectDbtManifest(
   ) {
     throw new Error('dbt parse did not produce a supported manifest shape.');
   }
-  const candidates = [
+  const nativeNodes = [
     ...collectionValues(manifest.nodes),
+    ...collectionValues(manifest.unit_tests),
+  ];
+  const candidates = [
+    ...nativeNodes,
     ...collectionValues(manifest.sources),
     ...collectionValues(manifest.exposures),
     ...collectionValues(manifest.metrics),
   ];
   const identityCandidates = [
-    ...collectionValues(manifest.nodes),
+    ...nativeNodes,
     ...collectionValues(manifest.sources),
     ...collectionValues(manifest.macros),
   ];
   const diagnostics: DbtProjectAnalysis['diagnostics'][number][] = [];
+  const analysisFiles: DbtNativeAnalysisFile[] = [];
   const resources: DbtProjectAnalysisResource[] = [];
   for (const candidate of candidates) {
     const resource = projectResource(candidate, projectName, operation);
     if (resource !== null) {
       resources.push(resource);
+      continue;
+    }
+
+    const file = projectDbtAnalysisFile(candidate, projectName, operation);
+    if (file) {
+      analysisFiles.push(file);
       continue;
     }
 
@@ -128,6 +142,9 @@ export function projectDbtManifest(
     projectName,
     ...(dbtVersion === undefined ? {} : { dbtVersion }),
     ...(adapterType === undefined ? {} : { adapterType }),
+    ...(analysisFiles.length
+      ? { analysisFiles: analysisFiles.sort((a, b) => a.uniqueId.localeCompare(b.uniqueId)) }
+      : {}),
     resources,
     identities,
     dependencies: deduplicateDependencies(dependencies),
@@ -138,7 +155,7 @@ export function projectDbtManifest(
 function dependencyRelation(
   targetType: DbtProjectAnalysisResource['resourceType']
 ): DbtProjectAnalysisDependency['relation'] {
-  if (targetType === 'test') return 'test_target';
+  if (targetType === 'test' || targetType === 'unit_test') return 'test_target';
   if (targetType === 'exposure') return 'exposure';
   if (targetType === 'metric') return 'metric';
   return 'dependency';

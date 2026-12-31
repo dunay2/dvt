@@ -67,7 +67,16 @@ export function useCanvasModelSql(
   const latest = useRef(state);
   latest.current = state;
   const request = useModelSqlAnalysis(args.revision);
-  const command = useModelSqlApplyCommand(args.onApplyingChange);
+  // A synchronous graph notification can arrive before React ever paints the pending state.
+  const deferredRead = useRef(false);
+  const [resume, resumeRead] = useReducer((version: number) => version + 1, 0);
+  const command = useModelSqlApplyCommand((applying) => {
+    args.onApplyingChange?.(applying);
+    if (!applying && deferredRead.current) {
+      deferredRead.current = false;
+      resumeRead();
+    }
+  });
   request.observeBuffer(state.sql);
   const target = { canvasId: args.canvasId, transformNodeId: args.node.id };
   const lastRevision = useRef(args.revision);
@@ -98,8 +107,9 @@ export function useCanvasModelSql(
     );
   };
   useEffect(() => {
-    if (args.open) void loadContext();
-  }, [args.open, args.revision, command.applying]);
+    deferredRead.current = args.open && command.isApplying();
+    if (args.open && !deferredRead.current) void loadContext();
+  }, [args.open, args.revision, resume]);
 
   const perform = async (
     action: 'validate' | 'execute' | 'generate'

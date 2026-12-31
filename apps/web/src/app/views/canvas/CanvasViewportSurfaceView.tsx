@@ -5,15 +5,12 @@
  * @version 1.2.0
  */
 import {
-  Controls,
-  ReactFlow,
   MiniMap,
   type Edge,
   type MiniMapProps,
   type Node,
   type NodeTypes,
   type ReactFlowProps,
-  type AriaLabelConfig,
 } from '@xyflow/react';
 import { spaceFlowInputCards } from './canvasFlowSourceGroups';
 import { CanvasDocumentLayout } from './CanvasDocumentLayout';
@@ -27,7 +24,6 @@ import {
   activateFocusedCanvasNodeFromKeyboard,
   canvasViewportScopeProps,
   useCanvasBackgroundAddMenuGesture,
-  resolveCanvasViewportInteraction,
 } from './canvasViewportInteraction';
 import { GraphNodeHealthPopoverView } from '../../plugins/graph/GraphNodeHealthPopoverView';
 import type { GraphNodeOperationalDetail } from '../../plugins/graph/graphNodeCardStrategyContracts';
@@ -47,11 +43,10 @@ import type { CanvasGraphFilterControlBinding } from './canvasGraphFilterControl
 import { CanvasColumnLineageEdge } from './CanvasColumnLineageEdge';
 import { CanvasDependencyEdge } from './CanvasDependencyEdge';
 import { useCanvasViewportDragFrames } from './useCanvasViewportDragFrames';
-import { MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM } from './canvasViewportBounds';
-import { CANVAS_FIT_VIEW_OPTIONS, useCanvasDocumentFraming } from './useCanvasViewportLifecycle';
+import { CanvasGraphSurface } from './CanvasGraphSurface';
+import { useCanvasDocumentFraming } from './useCanvasViewportLifecycle';
 import { useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import styles from './CanvasViewportSurfaceView.module.css';
-import interactionStyles from './canvasViewportInteraction.module.css';
 
 const CANVAS_EDGE_TYPES = {
   dependency: CanvasDependencyEdge,
@@ -99,28 +94,6 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   graphFilterController: CanvasGraphFilterControlBinding;
   copy: CanvasViewCopy;
 }>;
-
-export function buildCanvasReactFlowAriaLabelConfig(
-  copy: CanvasViewCopy
-): Partial<AriaLabelConfig> {
-  return {
-    'node.a11yDescription.default': copy.reactFlowNodeDescription,
-    'node.a11yDescription.keyboardDisabled': copy.reactFlowNodeKeyboardDisabledDescription,
-    'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) =>
-      copy.reactFlowNodeMovedTemplate
-        .replace('{direction}', direction)
-        .replace('{x}', String(x))
-        .replace('{y}', String(y)),
-    'edge.a11yDescription.default': copy.reactFlowEdgeDescription,
-    'controls.ariaLabel': copy.reactFlowControlsLabel,
-    'controls.zoomIn.ariaLabel': copy.reactFlowZoomInLabel,
-    'controls.zoomOut.ariaLabel': copy.reactFlowZoomOutLabel,
-    'controls.fitView.ariaLabel': copy.reactFlowFitViewLabel,
-    'controls.interactive.ariaLabel': copy.reactFlowInteractiveLabel,
-    'minimap.ariaLabel': copy.reactFlowMinimapLabel,
-    'handle.ariaLabel': copy.reactFlowHandleLabel,
-  };
-}
 
 function resolveCanvasImpactFocus(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
@@ -188,7 +161,6 @@ function CanvasViewportReactFlowSurface({
   const columnPorts = useMeasuredColumnEdges(edges, density.compact);
   const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges, canvasId);
   const dragFrames = useCanvasViewportDragFrames(canvasId, algebraicDrop.nodes, onNodesChange);
-  const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
   const backgroundAdd = useCanvasBackgroundAddMenuGesture();
   const handlePaneClick: NonNullable<ReactFlowProps<Node, Edge>['onPaneClick']> =
     function handlePaneClickHandler(event) {
@@ -247,8 +219,13 @@ function CanvasViewportReactFlowSurface({
       }}
     >
       <CanvasMeasuredColumnPorts.Provider value={columnPorts.onColumnLayout}>
-        <ReactFlow
-          {...interaction.flow}
+        <CanvasGraphSurface
+          copy={copy}
+          canEditEdges={canEditEdges}
+          canMoveNodes={canMoveNodes}
+          canSelectNodes={canSelectNodes}
+          canDeleteWithKeyboard={canDeleteWithKeyboard}
+          onControl={framing.onControl}
           onMoveStart={framing.onMoveStart}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
@@ -262,39 +239,19 @@ function CanvasViewportReactFlowSurface({
           onNodeDragStop={handleNodeDragStop}
           nodeTypes={nodeTypes}
           edgeTypes={CANVAS_EDGE_TYPES}
-          nodesDraggable={canMoveNodes}
-          nodesConnectable={canEditEdges}
           snapToGrid={canvasSnapToGrid}
           snapGrid={[gridSize, gridSize]}
-          nodesFocusable={canSelectNodes}
-          edgesFocusable={canEditEdges}
-          edgesReconnectable={canEditEdges}
-          elementsSelectable={canSelectNodes}
-          disableKeyboardA11y={!canSelectNodes}
-          fitView={viewport == null}
-          fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-          minZoom={MIN_CANVAS_ZOOM}
-          maxZoom={MAX_CANVAS_ZOOM}
           defaultViewport={viewport ?? undefined}
           onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
           onMoveEnd={framing.onMoveEnd}
           onDrop={onDrop}
           onDragOver={onDragOver}
           onEdgeContextMenu={handleEdgeContextMenu}
-          className={`${styles.flow} ${interactionStyles.surface}`}
-          ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
         >
           <CanvasDocumentLayout
             key={canvasId}
             nodes={dragFrames.nodes}
             fitInitial={framing.fitInitial}
-          />
-          <Controls
-            {...interaction.controls}
-            onZoomIn={framing.onControl}
-            onZoomOut={framing.onControl}
-            onFitView={framing.onControl}
-            fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
           />
           <MiniMap
             pannable
@@ -307,7 +264,7 @@ function CanvasViewportReactFlowSurface({
             nodeColor={resolveMiniMapNodeColor}
             nodeBorderRadius={4}
           />
-        </ReactFlow>
+        </CanvasGraphSurface>
       </CanvasMeasuredColumnPorts.Provider>
     </div>
   );

@@ -1,4 +1,6 @@
 /** Owned concern: derive story-shaped host cycle DTOs from canonical Canvas workbench posture. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
+import { draftSaveFailureLabel } from './canvasDraftStatusState';
 import { canvasViewCopy } from './copy';
 import type { CanvasWorkbenchSurfaceArgs } from './canvasCenterSurface.types';
 import type { CanvasKindRegistration } from '../../plugins/nodeTypeContracts';
@@ -35,14 +37,10 @@ function resolveFirstCanvasUnavailableMessage(
     return canvasViewCopy.routeNeedsCanvasReadOnlyMessage;
   }
 
-  switch (args.draftSaveStatus) {
-    case 'saving':
-      return canvasViewCopy.mutationUnavailableMessage;
-    case 'failed':
-      return canvasViewCopy.draftSaveFailedLabel;
-    default:
-      return null;
-  }
+  if (args.draftSaveStatus === 'saving') return canvasViewCopy.mutationUnavailableMessage;
+  return isDraftSaveFailure(args.draftSaveStatus)
+    ? draftSaveFailureLabel(args.draftSaveStatus)
+    : null;
 }
 
 export function deriveCanvasHostCycleState(

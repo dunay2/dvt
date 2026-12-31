@@ -18,7 +18,7 @@ import {
 } from 'react';
 
 import { ComparisonExplorer, DocumentVisible } from '../../components/shell/workbenchContext';
-import { MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
+import { hasCardArea, MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
 type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
@@ -34,7 +34,7 @@ type DocumentFrame = Readonly<{
   viewport: CanvasViewportPosition | null;
   nodes: readonly Node[];
   viewportRef: RefObject<HTMLDivElement>;
-  onViewportChange: (position: CanvasViewportPosition) => void;
+  onViewportChange?: (position: CanvasViewportPosition) => void;
 }>;
 
 type Movement = 'automatic' | 'control' | 'manual';
@@ -83,7 +83,7 @@ function canvasMovementHandlers(
   const onMoveEnd: NonNullable<ReactFlowProps['onMoveEnd']> = (event, next) => {
     if (event == null && movement.current !== 'control') return;
     movement.current = 'manual';
-    onViewportChange(next);
+    onViewportChange?.(next);
   };
   return { onMoveStart, onMoveEnd, onControl };
 }
@@ -105,7 +105,7 @@ function useRestoreVisibleCards({
   const comparison = useContext(ComparisonExplorer);
   const visible = useRef(nodes);
   const showing = useContext(DocumentVisible);
-  const enabled = showing && viewport == null && cardsMeasured(nodes);
+  const enabled = showing && viewport == null && nodes.length > 0 && nodes.every(hasCardArea);
   const grouped = nodes.some((node) => node.data.groupedSources != null);
   const lastFrame = useRef<{ size: string; grouped: boolean }>();
   useLayoutEffect(() => {

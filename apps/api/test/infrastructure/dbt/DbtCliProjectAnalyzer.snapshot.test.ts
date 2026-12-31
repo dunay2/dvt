@@ -15,6 +15,32 @@ import {
   manifest,
 } from './DbtCliProjectAnalyzer.fixtures.js';
 
+async function prepareVendorProject(projectDirectory: string): Promise<void> {
+  await writeFile(
+    path.join(projectDirectory, 'dbt_project.yml'),
+    [
+      'name: analytics',
+      'version: 1.0.0',
+      'profile: analytics',
+      'model-paths: [models]',
+      'target-path: generated/target',
+      'log-path: generated/logs',
+      'packages-install-path: vendor/dbt',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+  await rm(path.join(projectDirectory, 'target'), { recursive: true, force: true });
+  await mkdir(path.join(projectDirectory, 'generated', 'target'), { recursive: true });
+  await mkdir(path.join(projectDirectory, 'generated', 'logs'), { recursive: true });
+  await mkdir(path.join(projectDirectory, 'vendor', 'dbt', 'macros'), { recursive: true });
+  await writeFile(path.join(projectDirectory, 'generated', 'target', 'manifest.json'), '{}');
+  await writeFile(
+    path.join(projectDirectory, 'vendor', 'dbt', 'macros', 'package_macro.sql'),
+    '{% macro package_macro() %}1{% endmacro %}\n'
+  );
+}
+
 describe('DbtCliProjectAnalyzer bounded snapshot contents and live drift', () => {
   let workspaceFilesRoot: string;
   let profilesDirectory: string;
@@ -28,6 +54,23 @@ describe('DbtCliProjectAnalyzer bounded snapshot contents and live drift', () =>
     await fixture.dispose();
   });
 
+  it('refuses to invoke dbt when the saved content changed before compilation', async () => {
+    const run = vi.fn();
+    const analyzer = new DbtCliProjectAnalyzer({
+      workspaceFilesRoot,
+      profilesDirectory,
+      processRunner: { run },
+    });
+    const result = await analyzer.analyze({
+      scope: SCOPE,
+      projectRoot: 'analytics',
+      expectedContentSetSha256: '0'.repeat(64),
+      operation: { kind: 'compile', selectors: ['analysis:orders'] },
+    });
+    expect(result.status).toBe('unavailable');
+    expect(result.diagnostics[0]?.code).toBe('dbt_project_changed_during_analysis');
+    expect(run).not.toHaveBeenCalled();
+  });
   it.each(['.', 'managed-profiles', '..profiles'])(
     'keeps workspace-controlled profiles outside the managed boundary: %s',
     async (name) => {
@@ -43,21 +86,7 @@ describe('DbtCliProjectAnalyzer bounded snapshot contents and live drift', () =>
   );
 
   it('excludes generated artifacts while preserving installed dependencies for parsing', async () => {
-    await writeFile(
-      path.join(projectDirectory, 'dbt_project.yml'),
-      [
-        'name: analytics',
-        'version: 1.0.0',
-        'profile: analytics',
-        'model-paths: [models]',
-        'target-path: generated/target',
-        'log-path: generated/logs',
-        'packages-install-path: vendor/dbt',
-        '',
-      ].join('\n'),
-      'utf8'
-    );
-    await rm(path.join(projectDirectory, 'target'), { recursive: true, force: true });
+    await prepareVendorProject(projectDirectory);
     const processRunner = {
       run: vi.fn().mockImplementation(async (input: { args: readonly string[] }) => {
         const projectPath = readFlag(input.args, '--project-dir');
@@ -79,14 +108,6 @@ describe('DbtCliProjectAnalyzer bounded snapshot contents and live drift', () =>
       maxProjectBytes: 512,
       now: () => new Date('2026-07-13T10:00:00.000Z'),
     });
-    await mkdir(path.join(projectDirectory, 'generated', 'target'), { recursive: true });
-    await mkdir(path.join(projectDirectory, 'generated', 'logs'), { recursive: true });
-    await mkdir(path.join(projectDirectory, 'vendor', 'dbt', 'macros'), { recursive: true });
-    await writeFile(path.join(projectDirectory, 'generated', 'target', 'manifest.json'), '{}');
-    await writeFile(
-      path.join(projectDirectory, 'vendor', 'dbt', 'macros', 'package_macro.sql'),
-      '{% macro package_macro() %}1{% endmacro %}\n'
-    );
 
     const first = await analyzer.analyze({ scope: SCOPE, projectRoot: 'analytics' });
     await writeFile(

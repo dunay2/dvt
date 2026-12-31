@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/dom';
 
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { installDbtGraphReader } from '../../../testing/dbtGraphReader';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import type { CanonicalNode } from '../../types/canonical';
@@ -24,6 +25,7 @@ vi.mock('../code/WorkspaceFileCodeEditor', async () => {
 });
 
 let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | undefined;
+installDbtGraphReader();
 afterEach(async () => {
   await mounted?.cleanup();
   mounted = undefined;
@@ -117,12 +119,11 @@ describe('buildDbtWorkspaceFileCodeContributions', () => {
       );
       await waitForReactQuery(() => screen.queryByText(current.file.content) != null);
       revalidating = true;
-      const queryKind =
-        dependency === 'configuration'
-          ? 'file-content'
-          : dependency === 'project-graph'
-            ? 'dbt-project-graph'
-            : 'file-tree';
+      const queryKind = {
+        configuration: 'file-content',
+        'project-graph': 'dbt-project-graph',
+        'file-tree': 'file-tree',
+      }[dependency];
       await act(async () => {
         void mounted?.queryClient.invalidateQueries({
           predicate: (query) =>
@@ -196,19 +197,22 @@ describe('buildDbtWorkspaceFileCodeContributions', () => {
       await mounted.cleanup();
       mounted = undefined;
     }
-    expect(getProjectGraph).toHaveBeenCalledWith(current.project.authorityBinding);
+    expect(getProjectGraph).toHaveBeenCalledWith(current.project.authorityBinding, {
+      scope: expect.objectContaining({ projectId: 'project-1' }),
+      signal: expect.any(AbortSignal),
+    });
     expect(getFileContent).not.toHaveBeenCalledWith(old.file.path);
     expect(saveFileContent).not.toHaveBeenCalled();
     expect(node.path).toBe(old.file.path);
   });
 
   it.each([
-    'different-canvas',
-    'stale-projection',
-    'missing-model',
-    'ambiguous-project',
-    'unavailable-authority',
-  ] as const)('never falls back to a historic path for %s', async (reason) => {
+    ['different-canvas', false],
+    ['stale-projection', true],
+    ['missing-model', true],
+    ['ambiguous-project', false],
+    ['unavailable-authority', false],
+  ] as const)('never falls back to a historic path for %s', async (reason, reachesGraph) => {
     const current = contextFixture('select 1', 'current');
     const config = {
       ...current.file,
@@ -221,21 +225,17 @@ describe('buildDbtWorkspaceFileCodeContributions', () => {
       'old/models/ventas.sql',
       reason === 'different-canvas' ? 'other-canvas' : current.project.authorityBinding.canvasId
     );
-    const listFiles = vi
-      .fn()
-      .mockResolvedValue([
-        { name: config.name, path: config.path, kind: 'file' },
-        ...(reason === 'ambiguous-project'
-          ? [{ name: config.name, path: 'other/dbt_project.yml', kind: 'file' }]
-          : []),
-      ]);
+    const files = [{ name: config.name, path: config.path, kind: 'file' }];
+    if (reason === 'ambiguous-project')
+      files.push({ name: config.name, path: 'other/dbt_project.yml', kind: 'file' });
+    const listFiles = vi.fn().mockResolvedValue(files);
+    const unavailable = {
+      ...config,
+      authoringAuthority: { kind: 'unresolved', reason: 'missing_authority' },
+    };
     const getFileContent = vi
       .fn()
-      .mockResolvedValue(
-        reason === 'unavailable-authority'
-          ? { ...config, authoringAuthority: { kind: 'unresolved', reason: 'missing_authority' } }
-          : config
-      );
+      .mockResolvedValue(reason === 'unavailable-authority' ? unavailable : config);
     const getProjectGraph = vi.fn().mockResolvedValue({
       ...current.project,
       freshness: reason === 'stale-projection' ? 'stale' : 'fresh',
@@ -258,12 +258,7 @@ describe('buildDbtWorkspaceFileCodeContributions', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(getFileContent.mock.calls.every(([path]) => path === config.path)).toBe(true);
     expect(saveFileContent).not.toHaveBeenCalled();
-    if (
-      reason === 'different-canvas' ||
-      reason === 'ambiguous-project' ||
-      reason === 'unavailable-authority'
-    )
-      expect(getProjectGraph).not.toHaveBeenCalled();
+    expect(getProjectGraph).toHaveBeenCalledTimes(reachesGraph ? 1 : 0);
   });
 
   it('keeps reference identity independent of a captured path', () => {

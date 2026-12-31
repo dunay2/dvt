@@ -64,6 +64,30 @@ matrix discovers its actual transitive spec consumers and checks each against
 the single catalog and its real runtime. Unknown helpers still fail admission.
 Local readiness and hosted acceptance keep their existing policy and receipts.
 
+### Controlled Chrome process isolation on Windows
+
+The [GH-4579-CONTROLLED-BROWSER-WORKERS decision](https://github.com/dunay2/dvt/issues/4579)
+extends `RunWebCypressNative`. Previously one process ran the admitted batches
+in series. The complete promotion selected 67 controlled files and 285 cases.
+The controlled batch times alone added up to about 40 minutes.
+
+```mermaid
+flowchart LR
+  Plan[Validate literal batches] --> Preview[One build and preview]
+  Preview --> First[Chrome process with private evidence]
+  Preview --> Second[Chrome process with private evidence]
+  First --> Join[Verify every result in plan order]
+  Second --> Join
+  Join --> Cleanup[Retire preview before acceptance]
+```
+
+Only the local three-partition Chrome command can use both processes. Each
+child validates up to eight specs and returns only the exact filenames and
+counts. The parent owns admission, the deadline and cleanup. An incomplete
+receipt, failed test, cancellation or lost preview stops admission and
+requires both children to retire. Direct requests and LIVE proofs retain
+their established execution order. Shared provider state stays inside one lease.
+
 ```mermaid
 flowchart LR
   Before[Combined 340-line browser admission owner] --> Failure[Unknown Code bootstrap]
@@ -1825,6 +1849,14 @@ Acceptance:
 > Acceptance scope status: Active. Owner: Frontend / CI.
 
 ## Local Push Readiness
+
+For [#4585](https://github.com/dunay2/dvt/issues/4585), local promotion
+revalidates the full selection and prerequisites before resuming the ordered
+prefix of completed commands. A Vitest command or a whole browser capability
+is one unit. All LIVE batches sharing a disposable provider stay together.
+An interrupted capability must start with a new provider and run all its specs.
+The Web router delegates progress identity to the local gate. The original
+commands, filters, ordering and strict browser evidence remain authoritative.
 
 The existing router additionally admits `--phase=push-readiness`. It validates
 the complete catalog, consumer paths and retired paths before choosing execution,

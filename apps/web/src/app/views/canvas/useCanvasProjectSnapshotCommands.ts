@@ -1,4 +1,5 @@
 /** Owned concern: expose guarded project snapshot download/upload through the existing snapshot ports. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 import type {
@@ -34,7 +35,7 @@ function resolveSnapshotAvailability({
       !graphDraftQuery.isPending &&
       !graphDraftQuery.isError &&
       draftSaveStatus !== 'saving' &&
-      draftSaveStatus !== 'failed',
+      !isDraftSaveFailure(draftSaveStatus),
     canImportProjectSnapshot:
       canPersistGraphDraft && !graphDraftQuery.isPending && !graphDraftQuery.isError,
   };

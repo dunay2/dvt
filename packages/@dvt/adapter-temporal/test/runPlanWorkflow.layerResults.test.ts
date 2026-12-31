@@ -68,6 +68,25 @@ function layerArgs(layerResults: LayerStepExecution[]): LayerArgs {
 describe('confirmed layer outcome recording', () => {
   beforeEach(() => emitEvent.mockReset().mockResolvedValue(undefined));
 
+  it('records diagnostic availability on the exact step without attaching it to RunFailed', async () => {
+    const args = layerArgs(
+      [outcome('a'), outcome('b', true)].map((row) => ({
+        ...row,
+        result: { ...row.result, diagnostic: { status: 'unavailable' as const } },
+      }))
+    );
+    await applyLayerResults(args);
+    for (const eventType of ['StepCompleted', 'StepFailed']) {
+      expect(emitEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType,
+          payload: expect.objectContaining({ diagnostic: { status: 'unavailable' } }),
+        })
+      );
+    }
+    expect(emitEvent.mock.calls.at(-1)?.[0].payload).not.toHaveProperty('diagnostic');
+  });
+
   it.each([0, 1, 2])(
     'records every outcome before RunFailed when failure is at index %i',
     async (failedIndex) => {

@@ -9,6 +9,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { within } from '@testing-library/dom';
 import { act, createRef, type ReactNode } from 'react';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
+import { installDbtGraphReader } from '../../../testing/dbtGraphReader';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import type { SessionContextPort } from '../../ports/sessionContext';
 import CodeView, { type CodeViewHandle } from '../CodeView';
@@ -16,6 +17,8 @@ import { WorkspaceFileCodeEditor } from './WorkspaceFileCodeEditor';
 import type { CodeWorkspaceFileAccess } from './codeWorkspaceFileEditPosture';
 import { resolveCodeInlineReferenceCopy } from './codeViewCopy';
 import { createCodeContextWorkspaceFixture } from './codeContextWorkspace.test-fixture';
+
+installDbtGraphReader();
 
 export function createCodeContextHarness(sessionContext?: SessionContextPort) {
   const { scenario, services, graph, analysis, save } = createCodeContextWorkspaceFixture();

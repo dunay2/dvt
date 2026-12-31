@@ -23,6 +23,8 @@ import { LocalDbtProjectImportInspector } from '../infrastructure/dbt/LocalDbtPr
 import { PostgresDbtProjectImportProcessStore } from '../infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
 import { validateDuckDbLocalDataRoots } from '../infrastructure/duckdb/duckDbLocalDataPaths.js';
 import { DuckDbLocalDataRuntime } from '../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
+import { PostgresCanvasExperimentStore } from '../infrastructure/postgres/experiment/PostgresCanvasExperimentStore.js';
+import { PostgresCanvasPlanStore } from '../infrastructure/postgres/PostgresCanvasPlanStore.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { PostgresDbtModelOutputTypes } from '../infrastructure/postgres/PostgresDbtModelOutputTypes.js';
 import { PostgresEntityModelStore } from '../infrastructure/postgres/PostgresEntityModelStore.js';
@@ -33,6 +35,7 @@ import { PostgresStartRunRequestIdentityStore } from '../infrastructure/startRun
 import type { Env } from '../plugins/env.js';
 
 import { buildCanvasAuthoringAuthorityRuntime } from './canvasAuthoringAuthority/buildCanvasAuthoringAuthorityRuntime.js';
+import { buildDbtPackageInstaller } from './dbtProjectImport/buildDbtPackageInstaller.js';
 import { buildDbtProjectImportRuntime } from './dbtProjectImport/buildDbtProjectImportRuntime.js';
 import { buildDbtProjectRootRelocationRuntime } from './dbtProjectRootRelocation/buildDbtProjectRootRelocationRuntime.js';
 import { buildLocalDataCaptureRuntime } from './localData/buildLocalDataCaptureRuntime.js';
@@ -115,6 +118,8 @@ export async function buildProtectedRuntimeModule(
     securityRuntime.listProjectsUseCase,
     securityRuntime.accessDecisionService
   );
+  const canvasPostgresExperiments = new PostgresCanvasExperimentStore(pool, env.DVT_PG_SCHEMA);
+  const canvasPostgresPlans = new PostgresCanvasPlanStore(pool, env.DVT_PG_SCHEMA);
   const entities = new PostgresEntityModelStore(pool, env.DVT_PG_SCHEMA);
   const workspaceGraphDraftRuntime = buildWorkspaceGraphDraftRuntime({
     appLogger,
@@ -181,6 +186,7 @@ export async function buildProtectedRuntimeModule(
     }
   );
   const dbtProjectImport = buildDbtProjectImportRuntime({
+    installPackages: buildDbtPackageInstaller(env, storageRuntime.workspaceFilesRoot),
     dataSampleProbe: new PostgresCanvasTransformDataSampleProbe({
       credentialResolver: storageRuntime.postgresCredentialResolver,
       now: () => new Date(),
@@ -303,6 +309,8 @@ export async function buildProtectedRuntimeModule(
     postgresCredentialResolver: storageRuntime.postgresCredentialResolver,
     workspaceGraphDraftCapabilityService:
       workspaceGraphDraftRuntime.workspaceGraphDraftCapabilityService,
+    canvasPostgresPlans,
+    canvasPostgresExperiments,
     entityModel: new EntityModelService(
       entities,
       workspaceGraphDraftRuntime.getWorkspaceGraphDraftUseCase
@@ -323,6 +331,8 @@ export async function buildProtectedRuntimeModule(
       await startRunRequestStore.migrate();
       await workspaceGraphDraftRuntime.workspaceGraphDraftStore.migrate();
       await entities.migrate();
+      await canvasPostgresPlans.migrate();
+      await canvasPostgresExperiments.migrate();
       await canvasAuthoringAuthorityRuntime.canvasAuthoringAuthorityStore.migrate();
       await dbtProjectImportProcessStore.migrate();
     },

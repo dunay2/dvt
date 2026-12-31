@@ -919,7 +919,7 @@ describe('Flow explorer', () => {
       />
     );
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Orders Second instance' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Orders · #b Second instance' }));
     });
     expect(selected).toEqual(['b']);
     act(() => {

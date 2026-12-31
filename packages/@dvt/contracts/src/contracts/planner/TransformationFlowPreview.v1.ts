@@ -8,6 +8,11 @@
  * - ADR-0018 shared-kernel ownership governance
  */
 import type { PlanRef, RunContext } from '../../types/contracts.js';
+import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
+} from '../dbt-project/DbtModelPreviewSql.v1.js';
+import type { RunParameterOverride } from '../dbt-project/RunParameters.v1.js';
 
 import type { ExecutionPlan, GenericGraphSourceV1 } from './ExecutionPlan.v1.js';
 import type { ExecutionSelection } from './ExecutionSelection.v1.js';
@@ -47,6 +52,8 @@ export type PlanPreviewRequest =
   | (PlanPreviewRequestCommon & {
       graphSource: GenericGraphSourceV1;
       provenance?: NonDvtPlanPreviewProvenance;
+      parameterOverrides?: readonly RunParameterOverride[];
+      inspectDbtModel?: DbtModelSqlSelection;
     });
 
 export interface PlanPreviewSummary {
@@ -75,6 +82,7 @@ export interface PlanPreviewPersistResponse {
   persisted: PlanPreviewPersistedRecord;
   validation: PlanPreviewValidation;
   provenance?: PlanPreviewProvenance;
+  dbtModelSql?: DbtModelPreviewSql;
 }
 
 export interface PlanPreviewSelectionRejection {
@@ -91,7 +99,7 @@ export interface PlanPreviewSelectionRejectedOutcome {
 
 export interface PlanPreviewPlanInvalidOutcome extends Omit<
   PlanPreviewPersistResponse,
-  'validation'
+  'validation' | 'dbtModelSql'
 > {
   readonly contractVersion: typeof PLAN_PREVIEW_REJECTED_OUTCOME_CONTRACT_VERSION;
   readonly kind: typeof PLAN_PREVIEW_REJECTED_OUTCOME_KIND.planInvalid;

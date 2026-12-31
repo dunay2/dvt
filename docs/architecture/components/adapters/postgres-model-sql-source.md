@@ -62,13 +62,43 @@ to the canonical i64 literal when their integer values fit its signed range.
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.
-If the parsed buffer is exactly the editable projection of the current authorized
-saved Model, compilation returns the full saved document before proposing new
-operations or bindings. Reapplying that projection preserves the relation and
-field identities and the existing draft revision. A different buffer or newly
-resolved input type goes through source compilation. This check proves the
-origin of the editable SQL for this revision and does not compare the meaning of
-arbitrary SQL statements.
+
+### Retain a proven Model SQL projection
+
+[Reapplying Model SQL](https://github.com/dunay2/dvt/issues/4047#issuecomment-7894600608)
+uses two bounded proofs inside the existing compile query.
+
+```mermaid
+flowchart LR
+  Buffer[Editable SELECT] --> Context[Authorize revision and inputs]
+  Context --> Parser[PostgreSQL parser]
+  Parser --> Origin{Current editable projection}
+  Origin -->|Same parsed structure| Retain[Reuse the complete document]
+  Origin -->|Other SQL| Compile[Compile against the pinned profile]
+  Compile --> Prove{Same plan, bindings and ordered direct outputs}
+  Prove -->|Proven| Retain
+  Prove -->|Different or uncertain| Propose[Existing proposal or diagnostics]
+  Propose --> Apply[Explicit Apply and draft save]
+  Retain --> Stable[Keep identities and card positions]
+```
+
+- A valid buffer may reproduce the authorized editable projection exactly or
+  have the same PostgreSQL statement tree after dropping numeric source
+  locations. Formatting, comments and redundant SQL parentheses alone need
+  no graph mutations. All other syntax, including literals and casts, matters.
+- For a different statement structure, compile against the same source
+  occurrences. Retaining the document requires the pinned plan to match,
+  including the predicate and order, with the same input bindings and
+  unambiguous direct origins, names, types and ordinals for every output.
+  Alias changes local to a query may pass this test. Projected names alone
+  never establish output identity.
+
+Both proofs require current read types and admitted bindings. Neither a sample
+of matching rows nor a similar PostgreSQL plan proves model identity. A changed
+input or an uncertain mapping takes the existing compilation path with its
+usual diagnostics and input additions. A rejected compilation cannot restore
+an outdated document. Only the explicit Apply path can change the graph.
+The current layout owner continues to hold manual card positions.
 
 `PreviewCanvasTransformRows` retains its strict saved-Model GET contract. Its
 explicit SQL-draft POST variant recompiles the proposal against the protected
@@ -132,6 +162,25 @@ validates the resulting plan and sidecar. See [#4046](https://github.com/dunay2/
 An empty or incomplete Model has an honest empty source state. Unknown published
 types are not silently converted to strings. File producers remain external
 publications with their existing file permission and compilation checks.
+
+### Preview-only JOIN variant
+
+[GH-4045](https://github.com/dunay2/dvt/issues/4045#issuecomment-7886829365)
+needs two immutable plans for a measured Preview. The compiler has already
+consumed any adjacent target projections. Recompiling the source cannot
+recover a second plan. For a saved direct projection above a two-read
+equijoin, the experiment composes the projected ordinals with the JOIN
+emission on a private decoded copy. The predicate, read occurrences and
+input fields stay fixed. A final sort may still wrap the same output. The
+retained output relation keeps its anchor, field identities, names, order,
+types and nullability, with direct lineage to the JOIN inputs. The pinned
+codec and shared schema analysis independently validate the result.
+
+Reject computed targets, other operators, unsupported metadata, external
+producers, changed schemas and indistinguishable artifacts. The rule is
+versioned separately from SQL presentation. It neither edits the applied
+model nor changes compiler admission. The [Preview experiment contract](../../../contracts/data-access-modes.md#explicit-postgresql-preview-experiments)
+owns authorization, comparison, measurement and recovery.
 
 ### Editing inspector SQL and diagnosing a failed preview
 
@@ -494,6 +543,13 @@ does not release that exclusion until the command settles. Namespace currentness
 includes names, plugin/kind/role, placement references, path and metadata, so
 renaming or rebinding an input invalidates visible receipts without rewriting
 the user's SQL.
+
+A graph revision can be published synchronously while the Apply command
+still owns the editor. Defer the context read until the command settles,
+including when React batches both pending-state updates. Read the current
+revision once while the panel is open. Leave a closed or retired panel
+inactive and retain the existing request cancellation rules. Applying an
+unchanged proposal to an unchanged graph needs no new context.
 
 The extracted SQL browser fixture remains a controlled-runtime support module in
 the existing browser ownership registry. Its admission is checked against the

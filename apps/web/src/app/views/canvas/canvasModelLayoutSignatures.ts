@@ -34,7 +34,8 @@ export function canvasModelLayoutSignatures(
           source: entry.binding.sourceRef ?? null,
           producer: entry.binding.producerRef ?? null,
           fields: entry.fields.map((field, ordinal) => ({
-            name: field.displayName ?? null,
+            // A projection alias can change while its exact expression and ordered inputs stay intact.
+            name: entry.relation.relType.case === 'project' ? null : (field.displayName ?? null),
             type: toJson(TypeSchema, schemas.get(id)![ordinal]!.type),
           })),
           inputs: entry.inputs.map((inputId) => signatures.get(inputId)!),

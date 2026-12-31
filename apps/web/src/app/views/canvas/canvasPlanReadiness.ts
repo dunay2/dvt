@@ -8,6 +8,7 @@ import type { CanvasPreviewOutcomeDiagnostic } from './canvasPreviewOutcomeProje
 export type PlanRunReadinessBlocker = 'plan_integrity' | CanvasRunBlocker;
 
 export type CanvasExecutableGraphFailure =
+  | Readonly<{ cause: 'dbt_python_unsupported'; resourceId: string }>
   | Readonly<{
       cause: 'execution_selection_unavailable' | 'graph_authority_unavailable';
     }>

@@ -1,5 +1,11 @@
 /** Owned concern: render the React Flow node shell around a precomputed Canvas node body. */
-import type { DragEventHandler, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import {
+  useRef,
+  type MutableRefObject,
+  type DragEventHandler,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { ContextMenu, ContextMenuTrigger } from '../ui/context-menu';
 import { cn } from '../ui/utils';
@@ -40,6 +46,25 @@ type CanvasNodeShellProps = Readonly<{
   onDrop?: DragEventHandler<HTMLDivElement>;
 }>;
 
+function handleContextMenu(
+  event: ReactMouseEvent<HTMLDivElement>,
+  opener: MutableRefObject<HTMLElement | null>
+): void {
+  if (!isCanvasElement(event.target)) return;
+  if (event.target.closest('[data-canvas-context-menu-owner="column"]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  const shell = event.currentTarget;
+  const target = event.target.closest<HTMLElement>('[tabindex="0"]');
+  opener.current = target && shell.contains(target) ? target : shell;
+  const { activeElement, body } = shell.ownerDocument;
+  if (activeElement !== body && activeElement !== shell) return;
+  // The menu restores its opener. A source title is a distinct keyboard target.
+  opener.current.focus({ preventScroll: true });
+}
+
 export function CanvasNodeShell({
   children,
   dataAction,
@@ -61,21 +86,14 @@ export function CanvasNodeShell({
   onDrop,
 }: CanvasNodeShellProps): JSX.Element {
   const { activation, onClick, onDoubleClick } = useCanvasNodeActivation(onSelectNode, onOpenNode);
-
-  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    if (
-      !isCanvasElement(event.target) ||
-      event.target.closest('[data-canvas-context-menu-owner="column"]') == null
-    )
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
+  const shell = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
+          ref={shell}
           data-slot="canvas-node-shell"
           data-selected={selected}
           data-canvas-node-activation={activation}
@@ -86,7 +104,7 @@ export function CanvasNodeShell({
           className={cn(styles.root, 'relative group/canvas-node')}
           onClick={onClick}
           onDoubleClick={onDoubleClick}
-          onContextMenu={handleContextMenu}
+          onContextMenu={(event) => handleContextMenu(event, opener)}
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
@@ -125,7 +143,12 @@ export function CanvasNodeShell({
         </div>
       </ContextMenuTrigger>
 
-      <CanvasNodeContextMenuView model={contextMenuModel} onAction={onContextMenuAction} />
+      <CanvasNodeContextMenuView
+        model={contextMenuModel}
+        onAction={onContextMenuAction}
+        shell={shell}
+        opener={opener}
+      />
     </ContextMenu>
   );
 }

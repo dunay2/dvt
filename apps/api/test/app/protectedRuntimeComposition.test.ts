@@ -34,6 +34,8 @@ describe('buildApp protected runtime composition', () => {
           requestIdentity: 1,
           entityModels: 1,
           workspaceGraphDraftStore: 1,
+          canvasPostgresPlans: 1,
+          canvasPostgresExperiments: 1,
           canvasAuthoringAuthorityStore: 1,
           dbtProjectImportProcessStore: 1,
         });

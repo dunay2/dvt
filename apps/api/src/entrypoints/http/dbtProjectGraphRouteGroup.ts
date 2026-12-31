@@ -9,6 +9,7 @@ import { LocalWorkspaceFileRepository } from '../../infrastructure/workspaceFile
 import type { ProtectedRuntimeModule } from '../../modules/types.js';
 import type { Env } from '../../plugins/env.js';
 
+import { registerDbtAnalysisCompilationRoutes } from './dbtAnalysisCompilationRoutes.js';
 import { registerDbtProjectGraphRoutes } from './dbtProjectGraphRoutes.js';
 import { registerWorksheetDbtModelRoutes } from './worksheetDbtModelRoutes.js';
 
@@ -45,6 +46,11 @@ export function registerProtectedDbtProjectGraphRouteGroup(
       modelDirectory: resolveWorksheetDbtModelDirectory,
       projectGraph: (input) => runtime.dbtProjectImport.projectGraphUseCase.execute(input),
     }),
+  });
+  registerDbtAnalysisCompilationRoutes(app, {
+    ...options.runtimeAuth,
+    query: runtime.dbtProjectImport.compileDbtAnalysis,
+    rateLimit,
   });
   registerDbtProjectGraphRoutes(app, {
     ...options.runtimeAuth,

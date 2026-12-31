@@ -3,6 +3,8 @@
  * @decision Resolve descriptions, source declarations and test metadata at the adapter boundary.
  * @consequence Cross-package declaration paths and incomplete physical identities stay absent.
  */
+import { z } from 'zod';
+
 import type {
   DbtProjectAnalysisResource,
   DbtProjectSourceIdentityRef,
@@ -14,6 +16,23 @@ import {
   stringArray,
   normalizeManifestPath,
 } from './dbtManifestValueReaders.js';
+
+const nativeThreshold = z.object({
+  count: z.number().int().safe().nonnegative(),
+  period: z.enum(['minute', 'hour', 'day']),
+});
+const checkableSource = z.object({
+  resource_type: z.literal('source'),
+  loaded_at_field: z.string().trim().min(1),
+  freshness: z.union([
+    z.object({ warn_after: nativeThreshold }),
+    z.object({ error_after: nativeThreshold }),
+  ]),
+});
+
+export function admitsFreshnessCheck(resource: Record<string, unknown>): boolean {
+  return checkableSource.safeParse(resource).success;
+}
 
 export function projectSourceTableDeclaration(
   input: Readonly<{
@@ -72,7 +91,27 @@ export function projectSourceIdentityRef(
   return { database, connectionId, schema, databaseUser };
 }
 
+function unitTestMetadata(
+  resource: Record<string, unknown>
+): DbtProjectAnalysisResource['testMetadata'] {
+  const targets = stringArray(record(resource.depends_on).nodes);
+  const target = targets[0];
+  if (targets.length !== 1 || !target?.startsWith('model.')) return undefined;
+  const rows = record(resource.expect).rows;
+  return {
+    targetUniqueId: target,
+    ...(Array.isArray(resource.given) ? { inputCount: resource.given.length } : {}),
+    ...(Array.isArray(rows) ? { expectedRowCount: rows.length } : {}),
+  };
+}
+
 export function projectTestMetadata(resource: Record<string, unknown>) {
+  if (resource.resource_type === 'unit_test') return unitTestMetadata(resource);
+  if (resource.resource_type !== 'test') return undefined;
+  return dataTestMetadata(resource);
+}
+
+function dataTestMetadata(resource: Record<string, unknown>) {
   const metadata = record(resource.test_metadata);
   const kwargs = record(metadata.kwargs);
   const targetUniqueId =
@@ -80,14 +119,8 @@ export function projectTestMetadata(resource: Record<string, unknown>) {
   const name = stringValue(metadata.name);
   const columnName = stringValue(kwargs.column_name);
   const severity = stringValue(record(resource.config).severity);
-  if (
-    targetUniqueId === undefined &&
-    name === undefined &&
-    columnName === undefined &&
-    severity === undefined
-  ) {
+  if ([targetUniqueId, name, columnName, severity].every((value) => value === undefined))
     return undefined;
-  }
   return {
     ...(name === undefined ? {} : { name }),
     ...(targetUniqueId === undefined ? {} : { targetUniqueId }),

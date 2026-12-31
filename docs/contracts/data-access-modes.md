@@ -192,7 +192,7 @@ an upstream file as the selected Model's own source.
 
 The request contains the selected Canvas and Transform identities, the expected
 canonical semantic-plan digest, an optional saved-plan `relationId` and optional
-`presentation: readable`. The response names the protected draft
+`presentation: readable` or `presentation: compare`. The response names the protected draft
 revision, semantic digest, projected SQL and exact physical/model provenance.
 It contains no credentials, rows or publication command. The shared preparation
 owner resolves the protected draft and the existing producer/AST pipeline for
@@ -201,6 +201,54 @@ no warehouse I/O. Readable inspection additionally requires the existing
 `workspaceSourceImportView` permission before scoped catalog/credential access;
 it reads bounded metadata and preflights the original without executing rows.
 Row Preview alone continues to its bounded row probe.
+
+An explicit `compare` request repeats the same authorization and admission.
+Only a complete rewrite qualifies. The server validates both SELECT statements
+and asks PostgreSQL for `EXPLAIN (FORMAT JSON)` on their exact bytes in one
+read-only repeatable-read transaction with a statement timeout and rollback.
+The caller supplies neither SQL nor plan options. A changed connection binding,
+unavailable provider, unsupported plan or incomplete pair yields no comparison.
+The original and readable modes keep their existing I/O budgets.
+
+The rewritten projection may carry a comparison bound to the same draft,
+semantic digest, selected relation, producer provenance, scope and connection.
+It includes the server version, observation time, cost settings, SQL and plan
+digests and at most 128 ordered operators per plan. Only known operator names,
+depths and estimated costs and rows leave the adapter. Exclude plan text,
+filters, literals and relation names. Discard a stale pair before display.
+Estimates cannot establish equivalent results or elapsed time. GET compare
+remains transient for compatibility.
+
+### Target plan receipts
+
+[GH-3116](https://github.com/dunay2/dvt/issues/3116#issuecomment-7886389138)
+governs the Canvas model inspection boundary. Its application ports
+`RecordCanvasPostgresPlan` (command) and `ListCanvasPostgresPlans` (query)
+share the protected Transform resolution and the `CanvasPostgresPlanEvidence`
+read model. POST and GET on the existing Transform SQL path plus `/plans`
+require workspace graph and source metadata access in the same tenant, project
+and environment. The producer resolver also requires file access for dbt.
+The SQL projection and data sample queries retain their own responsibilities.
+
+The caller supplies the target, expected draft and semantic identity, optional
+relation and fingerprints for the displayed provenance and SQL. The command
+also requires a UUID request key. It derives the original and any requested
+simplification server-side. Inspecting the original alone remains available
+when the simplifier retains the complete candidate. The same SELECT-only
+policy, timeout and native read-only observation apply in both cases.
+Only a complete, validated observation is admitted. No rows are executed.
+
+The application PostgreSQL repository appends an immutable receipt, keyed
+by scope and request. The binding covers the exact projection, source
+provenance and current connection binding. Replaying a request for the same
+subject returns its recorded facts. Reuse for another target is rejected.
+GET returns recent receipts newest first for that binding without repeating
+EXPLAIN. A changed revision, changed authority, missing permission or storage
+failure must not disclose a previous receipt. Missing history and unavailable
+history are distinct. Receipt fields include fingerprints, version, settings,
+timestamp and allowed operator estimates. Exclude raw statements, parameters,
+credentials, provider messages and rows. The inspector separates PostgreSQL
+estimates from data samples and the DVT execution plan.
 
 When refreshing producer references removes every previously published field of
 a result, PostgreSQL projection must stop before generating SQL. Keep the saved
@@ -375,6 +423,66 @@ transitions. Neither arbitrary sleeps nor relaxed assertions establish readiness
 | --------------------------- | ----------------------- | --------------------------------------------- | ---------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------- |
 | Actual Transform provenance | Hidden authority        | Service Layer / CanvasTransformDataSample     | `PreviewCanvasTransformRows` | Existing contract, projection, use case and probe | Strict LIVE shape, actual fan-in/subrelation sources, empty results and denials | Existing read-only query boundary and DTO rejection   | Real PostgreSQL Transform preview and changed rows in the existing disposable lease | LOCAL and deep paging                           |
 | Current Transform refresh   | Responsibility overload | Presentation Model / current Canvas authority | Same query                   | Sample lifecycle hooks and shared facts view      | Current revision, deleted model, late response and no automatic query           | Rendering never queries or determines source identity | Pointer/keyboard Refresh in existing terminal runner                                | Background polling and new proof infrastructure |
+
+### Explicit PostgreSQL Preview experiments
+
+[GH-4045](https://github.com/dunay2/dvt/issues/4045#issuecomment-7886829365)
+owns `CanvasPostgresExperiment`. The current Preview returns a page for one
+revision. It has no attempt identity. The protected Transform SQL inspector
+adds an explicit measurement command and a read-only history query using
+the same scoped projection and page builder. Worksheet executions and Runs
+retain their own receipts.
+
+```mermaid
+flowchart LR
+    Subject[Scope and displayed revision] --> Resolve[Rebind authorized PostgreSQL target]
+    Resolve --> Pair[Original and direct JOIN emission]
+    Pair --> CAS[Immutable documents and exact SQL]
+    CAS --> Reserve[Reserve experiment ID]
+    Reserve --> Snapshot[Read only repeatable read]
+    Snapshot --> Compare[Columns, EXCEPT ALL both ways and promised order]
+    Compare --> Attempts[Instrumented Preview pairs AB and BA]
+    Attempts --> Receipts[(Protected experiment history)]
+    Resolve --> History[List and verify artifacts]
+    Receipts --> History
+```
+
+- `MeasureCanvasPostgresVariants` accepts a saved whole-model subject,
+  idempotency UUID, Preview limit (1–50) and optional positive target input
+  volume. It requires graph read, connection metadata and SQL execution
+  authority in the same tenant, project and environment. The server derives
+  both documents, source identities, statements and parameters. The request
+  cannot supply SQL, an artifact URI or a connection. Binding changes, missing
+  authority, unavailable evidence storage or unsupported variants fail closed.
+  Reusing a UUID never starts another campaign.
+- The [semantic rule](../architecture/components/adapters/postgres-model-sql-source.md#preview-only-join-variant)
+  preserves the applied document. Content-addressed storage owns the immutable
+  documents and SQL. Receipts record identities, hashes, sizes and metadata.
+  Only a bound, verified inspection may expose the corresponding SQL.
+- One read-only PostgreSQL snapshot supplies the input volume (left plus
+  right), key distributions, output cardinality and equivalence proof. The
+  proof compares the full multiset in the database, checks column metadata
+  and checks order for ordered output. It does not time the comparison as
+  a Preview. Each measured statement uses Preview's extra truncation row.
+  One warm-up pair precedes four alternating pairs. Instrumentation uses
+  `EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF, SUMMARY ON)` only by explicit
+  command. Each statement is capped at three seconds and the campaign has
+  a finite budget. A timeout or failure stops the sequence and records a
+  safe outcome. An unconfirmed write never becomes a reported success.
+- `ListCanvasPostgresExperiments` rechecks the same authority, scope,
+  document, SQL and connection binding. Reading the latest twenty receipts
+  cannot run a measurement. It verifies artifact references before display.
+  No rows, key values, credentials, raw parameters or provider diagnostics
+  enter the history. Provider version, settings and snapshot describe the
+  observation. The inspector separates PostgreSQL planning and instrumented
+  execution from Raven elapsed time. It does not infer unavailable queue time.
+- Summaries only use complete, successful pairs with proved equivalence in
+  the same measurement context. They exclude warm-up and retain failures.
+  A volume forecast needs at least four pairs per supporting volume. Linear
+  interpolation between observed input volumes uses empirical quartiles and
+  medians, with no extrapolation. This descriptive range is neither a
+  confidence guarantee nor a Planner cost. Later observations can be checked
+  against a frozen earlier forecast. A zero difference is valid.
 
 ## Explicit Model SQL draft preview
 

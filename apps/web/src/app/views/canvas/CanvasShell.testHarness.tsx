@@ -149,8 +149,7 @@ export type CanvasShellPropsOverrides = {
   canvasTransformDataSampleQuery?: ICanvasTransformDataSampleQueryPort;
   prepareModelPreview?: CanvasShellProps['prepareModelPreview'];
   runSnapshot?: CanvasShellProps['runSnapshot'];
-  sourceImportInitialSelection?: CanvasShellProps['sourceImportInitialSelection'];
-  onSourceImportInitialSelectionConsumed?: CanvasShellProps['onSourceImportInitialSelectionConsumed'];
+  sourceImportContinuation?: CanvasShellProps['sourceImportContinuation'];
   onDbtProjectImported?: CanvasShellProps['onDbtProjectImported'];
 };
 
@@ -244,8 +243,7 @@ export function buildCanvasShellProps(overrides: CanvasShellPropsOverrides = {})
     canvasTransformDataSampleQuery: overrides.canvasTransformDataSampleQuery,
     prepareModelPreview: overrides.prepareModelPreview,
     runSnapshot: overrides.runSnapshot,
-    sourceImportInitialSelection: overrides.sourceImportInitialSelection,
-    onSourceImportInitialSelectionConsumed: overrides.onSourceImportInitialSelectionConsumed,
+    sourceImportContinuation: overrides.sourceImportContinuation,
     onDbtProjectImported: overrides.onDbtProjectImported,
   };
 }

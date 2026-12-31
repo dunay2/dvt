@@ -6,6 +6,7 @@
  * from a single location.
  */
 
+import { runQueryKeys } from './runQueryKeys';
 import type { WorkspaceScope } from '../ports/sessionContext';
 
 type ProjectScope = Pick<WorkspaceScope, 'tenantId' | 'projectId'>;
@@ -105,17 +106,29 @@ export const queryKeys = {
     graphDraftRoot: () => ['workspace', 'graph-draft'] as const,
     forLayout: bindWorkspaceQueryKeys,
 
-    dbtProjectGraph: (context: DbtProjectQueryContext) =>
-      [
-        'workspace',
-        'dbt-project-graph',
-        context.tenantId,
-        context.projectId,
-        context.environmentId,
-        context.canvasId,
-        context.projectRoot,
-        context.revisionToken,
-      ] as const,
+    dbtProjectGraph: (
+      context: DbtProjectQueryContext &
+        Readonly<{
+          targetAdapter: WorkspaceScope['targetAdapter'] | undefined;
+          reader: DbtGraphReader;
+        }>
+    ) =>
+      principalQueryKey(
+        [
+          'workspace',
+          'dbt-project-graph',
+          context.tenantId,
+          context.projectId,
+          context.environmentId,
+          context.canvasId,
+          context.projectRoot,
+          context.revisionToken,
+          context.targetAdapter,
+          context.reader.principalType,
+          context.reader.canBrowseFiles,
+        ],
+        context.reader.principalId
+      ),
     dbtProjectGraphRoot: () => ['workspace', 'dbt-project-graph'] as const,
     dbtSelectedModelAnalysis: (
       context: DbtProjectQueryContext & Readonly<{ selectedUniqueId: string | undefined }>
@@ -149,14 +162,7 @@ export const queryKeys = {
   // -------------------------------------------------------------------------
   // Runs
   // -------------------------------------------------------------------------
-  runs: {
-    root: () => ['runs'] as const,
-    summaries: (workspaceLayoutKey: string) => ['runs', 'summaries', workspaceLayoutKey] as const,
-    snapshot: (workspaceLayoutKey: string, runId: string | undefined) =>
-      ['runs', 'snapshot', workspaceLayoutKey, runId] as const,
-    eventFeed: (workspaceLayoutKey: string, runId: string | undefined) =>
-      ['runs', 'event-feed', workspaceLayoutKey, runId] as const,
-  },
+  runs: runQueryKeys,
 
   // -------------------------------------------------------------------------
   // Cost attribution
@@ -180,6 +186,12 @@ export const queryKeys = {
       ] as const,
   },
 } as const;
+
+export type DbtGraphReader = Readonly<{
+  principalId: string | null;
+  principalType: 'user' | 'service' | null;
+  canBrowseFiles: boolean;
+}>;
 
 export type DbtProjectQueryContext = Readonly<{
   tenantId: string;

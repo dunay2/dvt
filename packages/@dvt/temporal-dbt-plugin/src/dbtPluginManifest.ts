@@ -15,6 +15,9 @@ const DBT_CLI_SUBCOMMAND_BY_STEP_KIND = {
   DBT_TEST: 'test',
   DBT_SNAPSHOT: 'snapshot',
   DBT_SEED: 'seed',
+  DBT_BUILD: 'build',
+  DBT_SOURCE_FRESHNESS: 'source freshness',
+  DBT_DOCS: 'docs generate',
 } as const satisfies Record<DbtFileStepKind, string>;
 
 export type TemporalDbtPluginExecutableStepKind = keyof typeof DBT_CLI_SUBCOMMAND_BY_STEP_KIND;

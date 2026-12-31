@@ -1,9 +1,11 @@
 /**
- * Owned concern: bind the exact public dbt variables admitted by Preview to the stored plan.
+ * Owned concern: bind the exact dbt invocation admitted by Preview to the stored plan.
  * The planner hashes only opaque digests. Run verifies the artifact against the same scope,
  * revision, selection and destination before reusing the native compiler's arguments.
  */
 import {
+  DBT_FILE_OPERATION_STEP_KINDS,
+  isDbtFileOperationStepKind,
   DbtVariablesJsonSchema,
   mergeRunParameterDefinitions,
   projectDbtRunVariables,
@@ -20,9 +22,10 @@ import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 function invocationDigests(
   scope: PlanOwnership,
   provenance: DbtProjectFilesProvenance,
-  dbtVariablesJson: string
+  dbtVariablesJson?: string
 ): { parameterSetSha256: string; dbtInvocationSha256: string } {
-  const parameterSetSha256 = sha256HexUtf8(dbtVariablesJson);
+  // Absence is distinct from an explicitly empty JSON object of CLI variables.
+  const parameterSetSha256 = sha256HexUtf8(dbtVariablesJson ?? 'null');
   return {
     parameterSetSha256,
     dbtInvocationSha256: sha256HexUtf8(jcsCanonicalize({ scope, provenance, parameterSetSha256 })),
@@ -47,7 +50,7 @@ export function bindDbtInvocationGraph(
   graph: GenericGraphSourceV1,
   scope: PlanOwnership,
   provenance: DbtProjectFilesProvenance,
-  dbtVariablesJson: string
+  dbtVariablesJson?: string
 ): GenericGraphSourceV1 {
   const digests = invocationDigests(scope, provenance, dbtVariablesJson);
   return {
@@ -62,7 +65,7 @@ export function bindDbtInvocationGraph(
 export function bindDbtInvocationPlan(
   plan: ExecutionPlan,
   provenance: DbtProjectFilesProvenance,
-  dbtVariablesJson: string
+  dbtVariablesJson?: string
 ): ExecutionPlan {
   return {
     ...plan,
@@ -70,7 +73,10 @@ export function bindDbtInvocationPlan(
       ...plan.observability,
       extra: {
         ...plan.observability?.extra,
-        planPreviewProvenance: { ...provenance, dbtVariablesJson },
+        planPreviewProvenance: {
+          ...provenance,
+          ...(dbtVariablesJson === undefined ? {} : { dbtVariablesJson }),
+        },
       },
     },
   };
@@ -93,32 +99,54 @@ export function hasSubmittedDbtInvocation(input: {
   );
 }
 
+function matchesFileCommand(
+  steps: ExecutionPlan['steps'],
+  provenance?: DbtProjectFilesProvenance
+): boolean {
+  if (!provenance?.operation) return !steps.some((step) => isDbtFileOperationStepKind(step.kind));
+  const kind = DBT_FILE_OPERATION_STEP_KINDS[provenance.operation.command];
+  const ids = new Set(provenance.selectedUniqueIds);
+  if (steps.length !== ids.size) return false;
+  return steps.every(
+    (step) =>
+      step.kind === kind && ids.delete(step.stepId) && hasInvocationDigests(step.stepTypeConfig)
+  );
+}
+
 export function readDbtInvocationVariables(
   plan: ExecutionPlan,
   provenance?: DbtProjectFilesProvenance,
   dbtVariablesJson?: string
 ): { ok: true; dbtVariablesJson?: string } | { ok: false } {
+  if (!matchesFileCommand(plan.steps, provenance)) return { ok: false };
   if (
     dbtVariablesJson === undefined &&
     !plan.steps.some((step) => hasInvocationDigests(step.stepTypeConfig))
   ) {
     return { ok: true };
   }
+  if (!matchesDbtInvocation(plan, provenance, dbtVariablesJson)) return { ok: false };
+  return dbtVariablesJson === undefined ? { ok: true } : { ok: true, dbtVariablesJson };
+}
+
+function matchesDbtInvocation(
+  plan: ExecutionPlan,
+  provenance?: DbtProjectFilesProvenance,
+  dbtVariablesJson?: string
+): boolean {
   const scope = plan.metadata.ownership;
-  if (dbtVariablesJson === undefined || !scope || !provenance || plan.steps.length === 0)
-    return { ok: false };
+  if (!scope || !provenance) return false;
   const { parameterSetSha256, dbtInvocationSha256 } = invocationDigests(
     scope,
     provenance,
     dbtVariablesJson
   );
-  if (
-    !plan.steps.every(
+  return (
+    plan.steps.length > 0 &&
+    plan.steps.every(
       ({ stepTypeConfig }) =>
         stepTypeConfig?.parameterSetSha256 === parameterSetSha256 &&
         stepTypeConfig.dbtInvocationSha256 === dbtInvocationSha256
     )
-  )
-    return { ok: false };
-  return { ok: true, dbtVariablesJson };
+  );
 }

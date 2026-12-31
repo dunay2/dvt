@@ -562,46 +562,49 @@ test('live proof selects Docker by default and native Cypress only when explicit
   );
 });
 
-test('Windows live proof keeps one lease across bounded children and stops on failure or interruption', async () => {
-  const specPaths = Array.from(
-    { length: 17 },
-    (_, index) => '/repo/apps/web/cypress/e2e/proof-' + index + '.cy.ts'
-  );
-  const args = {
-    apiPort: 3300,
-    webPort: 4174,
-    apiBearerToken: 'proof-token',
-    workspaceScope: { tenantId: 'tenant', projectId: 'project', environmentId: 'proof' },
-    postgresDatabaseName: 'one_database',
-    specPaths,
-  };
-  for (const outcome of ['complete', 'failed', 'interrupted']) {
-    const batches = [];
-    const handles = [];
-    const proof = runCypress(args, 'native', handles, {
-      platform: 'win32',
-      isStopping: () => outcome === 'interrupted' && batches.length === 2,
-      spawnLiveProofProcess: (_name, _command, argv, { env }) => {
-        assert.equal(env.CYPRESS_postgresDatabaseName, args.postgresDatabaseName);
-        assert.equal(handles.length, batches.length);
-        batches.push(argv[argv.indexOf('--spec') + 1].split(','));
-        const code = outcome === 'failed' && batches.length === 2 ? 1 : 0;
-        return { completion: Promise.resolve({ code, signal: null }) };
-      },
-    });
-    if (outcome === 'complete') await proof;
-    else await assert.rejects(proof, new RegExp(`Cypress live selected-closure proof ${outcome}`));
-    const count = outcome === 'complete' ? 17 : 16;
-    assert.deepEqual(
-      batches.map((batch) => batch.length),
-      count === 17 ? [8, 8, 1] : [8, 8]
+for (const platform of ['win32', 'linux']) {
+  test(`Native LIVE on ${platform} keeps one lease and stops on failure or interruption`, async () => {
+    const specPaths = Array.from(
+      { length: 17 },
+      (_, index) => '/repo/apps/web/cypress/e2e/proof-' + index + '.cy.ts'
     );
-    assert.deepEqual(
-      batches.flat(),
-      specPaths.slice(0, count).map((spec) => spec.slice('/repo/apps/web/'.length))
-    );
-  }
-});
+    const args = {
+      apiPort: 3300,
+      webPort: 4174,
+      apiBearerToken: 'proof-token',
+      workspaceScope: { tenantId: 'tenant', projectId: 'project', environmentId: 'proof' },
+      postgresDatabaseName: 'one_database',
+      specPaths,
+    };
+    for (const outcome of ['complete', 'failed', 'interrupted']) {
+      const batches = [];
+      const handles = [];
+      const proof = runCypress(args, 'native', handles, {
+        platform,
+        isStopping: () => outcome === 'interrupted' && batches.length === 2,
+        spawnLiveProofProcess: (_name, _command, argv, { env }) => {
+          assert.equal(env.CYPRESS_postgresDatabaseName, args.postgresDatabaseName);
+          assert.equal(handles.length, batches.length);
+          batches.push(argv[argv.indexOf('--spec') + 1].split(','));
+          const code = outcome === 'failed' && batches.length === 2 ? 1 : 0;
+          return { completion: Promise.resolve({ code, signal: null }) };
+        },
+      });
+      if (outcome === 'complete') await proof;
+      else
+        await assert.rejects(proof, new RegExp(`Cypress live selected-closure proof ${outcome}`));
+      const count = outcome === 'complete' ? 17 : 16;
+      assert.deepEqual(
+        batches.map((batch) => batch.length),
+        count === 17 ? [8, 8, 1] : [8, 8]
+      );
+      assert.deepEqual(
+        batches.flat(),
+        specPaths.slice(0, count).map((spec) => spec.slice('/repo/apps/web/'.length))
+      );
+    }
+  });
+}
 
 test('live proof keeps Chrome headless unless headed mode is explicit', () => {
   assert.equal(resolveLiveProofCypressHeaded({}), false);
@@ -737,6 +740,30 @@ test('resolveLiveProofDbtExecutable discovers dbt or fails before stack startup'
     () => resolveLiveProofDbtExecutable({}, () => undefined),
     /requires a real dbt executable/
   );
+});
+
+test('the isolated API limits local dbt approvals to the explicitly selected package exercise', () => {
+  const spec = 'apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts';
+  const other = 'apps/web/cypress/e2e/dbt/dbt-analysis-live.cy.ts';
+  const approvals = (selected) => {
+    const env = buildLiveProofApiEnv({
+      databaseUrl: defaultPgUrl,
+      liveProofSchema: 'dvt_live_selected_closure_packages',
+      temporalAddress: '127.0.0.1:7233',
+      temporalNamespace: 'default',
+      specPaths: resolveLiveProofSpecPaths(['--spec', selected]),
+      sourceEnv: { DVT_DBT_APPROVED_LOCAL_PACKAGES: '["unrelated approval"]' },
+    });
+    return JSON.parse(env.DVT_DBT_APPROVED_LOCAL_PACKAGES);
+  };
+  assert.deepEqual(approvals(other), []);
+  assert.deepEqual(approvals(spec.replace('dbt-packages', 'dbt-packages-other')), []);
+  const approved = approvals(spec);
+  assert.equal(approved.length, 1);
+  assert.equal(approved[0].name, 'raven_metrics');
+  assert.equal(approved[0].version, '1.0.0');
+  assert.match(approved[0].sha256, /^[a-f0-9]{64}$/u);
+  assert.deepEqual(approvals(other + ',' + spec), approved);
 });
 
 test('buildLiveProofApiEnv exposes workspace file roots for live warehouse catalog discovery', () => {

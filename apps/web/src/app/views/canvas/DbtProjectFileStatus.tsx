@@ -1,4 +1,7 @@
 /** Render the central status and the optional dbt diagnostics banner in the shared Canvas. */
+import type { CanvasViewCopy } from './canvasCopy.types';
+import { DbtFileCommandBar } from './DbtFileCommandBar';
+import type { DbtCommandBarModel } from './useDbtFileCommand';
 import { cn } from '../../components/ui/utils';
 import { CanvasErrorStateView, CanvasLoadingStateView } from './CanvasStateViews';
 import type { DbtProjectFileNotice, DbtProjectFileState } from './dbtProjectFileSurfaceState';
@@ -44,12 +47,20 @@ function renderCenter(center: DbtProjectFileState['center']): JSX.Element | unde
   return <View title={center.title} message={center.message} />;
 }
 
-export function renderDbtProjectFileStatus({
-  center,
-  notice,
-}: Pick<DbtProjectFileState, 'center' | 'notice'>) {
+export function renderDbtProjectFileStatus(
+  { center, notice }: Pick<DbtProjectFileState, 'center' | 'notice'>,
+  commands?: Readonly<{ bar: DbtCommandBarModel; copy: CanvasViewCopy }>
+) {
+  const message = notice ? <DbtProjectAuthorityNotice notice={notice} /> : undefined;
   return {
     centerSurface: renderCenter(center),
-    readOnlyBanner: notice ? <DbtProjectAuthorityNotice notice={notice} /> : undefined,
+    readOnlyBanner: commands ? (
+      <>
+        <DbtFileCommandBar {...commands} />
+        {message}
+      </>
+    ) : (
+      message
+    ),
   };
 }

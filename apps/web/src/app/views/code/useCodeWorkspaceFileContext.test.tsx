@@ -23,7 +23,10 @@ describe('Code accepted file context through normal Code entry', () => {
     expect(h.analysis).not.toHaveBeenCalled();
     await h.analyzeReferences();
     await h.waitFor(() => h.container.querySelectorAll('[data-reference]').length === 2);
-    expect(h.graph).toHaveBeenCalledWith(h.scenario.fixture.project.authorityBinding);
+    expect(h.graph).toHaveBeenCalledWith(h.scenario.fixture.project.authorityBinding, {
+      scope: expect.objectContaining({ projectId: 'project-1' }),
+      signal: expect.any(AbortSignal),
+    });
     expect(h.analysis).toHaveBeenCalledWith(
       h.scenario.fixture.project.authorityBinding,
       'model.demo.ventas'

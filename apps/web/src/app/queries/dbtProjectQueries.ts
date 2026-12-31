@@ -1,39 +1,55 @@
-/** Owned concern: bind the dbt project graph query to workspace-scoped React Query state. */
+/** Bind a dbt graph read to one admitted reader, workspace and file authority. */
 import { useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
 
 import type { DbtProjectFilesAuthorityBinding } from '../ports/dbtProjectGraph';
-import { useDbtProjectGraphQueryPort, useSessionContext } from '../services/AppServicesContext';
+import type { WorkspaceScope } from '../ports/sessionContext';
+import { useDbtProjectGraphQueryPort } from '../services/AppServicesContext';
+import { useDbtGraphAccess } from './dbtGraphAccess';
 import { hasDbtProjectQueryContext, queryKeys } from './queryKeys';
+
+type GraphIdentity = Readonly<{
+  key: ReturnType<typeof queryKeys.workspace.dbtProjectGraph>;
+  read?: Readonly<{ scope: WorkspaceScope; binding: DbtProjectFilesAuthorityBinding }>;
+}>;
+
+function graphIdentity(
+  { scope, reader }: ReturnType<typeof useDbtGraphAccess>,
+  binding: DbtProjectFilesAuthorityBinding | undefined,
+  revisionToken?: string
+): GraphIdentity {
+  const identity = {
+    ...(scope ?? { tenantId: '', projectId: '', environmentId: '', targetAdapter: undefined }),
+    reader,
+    canvasId: binding?.canvasId,
+    projectRoot: binding?.authority.projectRoot,
+    revisionToken,
+  };
+  const key = queryKeys.workspace.dbtProjectGraph(identity);
+  if (!scope || !binding) return { key };
+  return hasDbtProjectQueryContext(identity) ? { key, read: { scope, binding } } : { key };
+}
 
 export function useDbtProjectGraphQuery(
   authorityBinding: DbtProjectFilesAuthorityBinding | undefined,
   options: Readonly<{ enabled?: boolean; revisionToken?: string }> = {}
 ) {
   const port = useDbtProjectGraphQueryPort();
-  const sessionContext = useSessionContext();
-  const scope = useSyncExternalStore(
-    sessionContext.subscribeWorkspaceScope,
-    sessionContext.getWorkspaceScopeSnapshot,
-    sessionContext.getWorkspaceScopeSnapshot
-  );
-  const context = {
-    ...scope,
-    canvasId: authorityBinding?.canvasId,
-    projectRoot: authorityBinding?.authority.projectRoot,
-    revisionToken: options.revisionToken,
-  };
-  const hasContext = hasDbtProjectQueryContext(context);
-
+  const access = useDbtGraphAccess();
+  const { key, read } = graphIdentity(access, authorityBinding, options.revisionToken);
   return useQuery({
-    enabled: hasContext && (options.enabled ?? true),
+    enabled: read !== undefined && options.enabled !== false,
     retry: false,
-    queryKey: queryKeys.workspace.dbtProjectGraph(context),
-    queryFn: function loadAcceptedProjectGraph() {
-      if (!hasContext || authorityBinding === undefined) {
+    queryKey: key,
+    queryFn: async function loadAcceptedProjectGraph({ signal }) {
+      if (!read) {
         throw new Error('ProjectDbtGraphFromFiles requires an accepted file authority binding.');
       }
-      return port.getProjectGraph(authorityBinding);
+      access.assertCurrent(signal);
+      try {
+        return await port.getProjectGraph(read.binding, { scope: read.scope, signal });
+      } finally {
+        access.assertCurrent(signal);
+      }
     },
     staleTime: options.revisionToken === undefined ? 15_000 : 0,
   });

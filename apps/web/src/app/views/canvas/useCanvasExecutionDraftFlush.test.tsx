@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ApiError } from '../../services/api/createApiClient';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -353,6 +354,34 @@ describe('useCanvasExecutionDraftFlush', () => {
       stop?.();
       scenario.release();
       await flush;
+      harness.cleanup();
+    }
+  });
+
+  it('explains a denied concurrent save without publishing its technical details', async () => {
+    const scenario = buildAutosaveReceiptScenario();
+    const harness = renderFlushHook(scenario.args);
+    await harness.render();
+    try {
+      const autosave = harness.save();
+      const flush = harness.latest()!();
+      scenario.reject(
+        new ApiError({
+          message: 'private',
+          endpoint: '/private',
+          category: 'forbidden',
+          statusCode: 403,
+        })
+      );
+      await expect(autosave).resolves.toEqual({ outcome: 'failed', reason: 'forbidden' });
+      await expect(flush).resolves.toEqual({
+        ok: false,
+        message: expect.stringMatching(/permission|permis/i),
+      });
+      expect(scenario.port.saveGraphDraft).toHaveBeenCalledTimes(1);
+      expect(harness.refs().confirmedSaveReceiptRef.current).toBeNull();
+    } finally {
+      scenario.release();
       harness.cleanup();
     }
   });

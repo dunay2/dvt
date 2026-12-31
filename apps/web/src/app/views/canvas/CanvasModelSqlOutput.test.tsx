@@ -70,6 +70,44 @@ describe('Model Output SQL inspection', () => {
     expect(output?.querySelector('[data-slot="canvas-model-prepared-source"]')).not.toBeNull();
   });
 
+  it('only requests plans on demand and keeps a stale result out of the inspector', async () => {
+    const presentation = {
+      status: 'rewritten',
+      sql: 'SELECT id FROM places',
+      steps: [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }],
+    };
+    const projectTransformSql = vi
+      .fn()
+      .mockResolvedValue({ ...response, relationId: 'join-1', presentation });
+    const plans = { list: vi.fn().mockRejectedValue(new Error('stale-data')), record: vi.fn() };
+    const binding = { canvasId: response.canvasId, query: { projectTransformSql, plans } };
+    render(binding, { relationId: 'join-1' });
+    selectSqlTab();
+    await generate();
+    expect(plans.list).not.toHaveBeenCalled();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="canvas-sql-compare"]')!.click()
+    );
+    expect(projectTransformSql).toHaveBeenCalledOnce();
+    expect(plans.record).not.toHaveBeenCalled();
+    expect(plans.list).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        canvasId: response.canvasId,
+        transformNodeId: graph.targetNode.id,
+        semanticPlanSha256: digest,
+        relationId: 'join-1',
+        draftRevision: response.draftRevision,
+        readableSqlSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      })
+    );
+    const panel = document.querySelector('[data-slot="canvas-sql-plans"]');
+    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(panel?.textContent).not.toContain('stale-data');
+    expect(container.querySelector('pre')?.textContent).toBe(presentation.sql);
+    render(binding, { editing: true });
+    expect(document.querySelector('[data-slot="canvas-sql-plans"]')).toBeNull();
+  });
+
   it('opens logical authoring even when the protected SQL projection fails', async () => {
     const query = { projectTransformSql: vi.fn().mockRejectedValue(new Error('Denied')) };
     const edit = vi.fn();

@@ -1,3 +1,5 @@
+import { asSha256HexString, parsePlanPreviewProvenance } from '@dvt/contracts';
+import type { PlanPreviewInput } from '../../ports/plans';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from '../api/createApiClient';
@@ -11,6 +13,74 @@ import {
   createPlanRejectedApiError,
   previewAccepted,
 } from './plansService.test.support';
+
+describe('Inspecting an accepted model preview', () => {
+  const uniqueId = 'model.analytics.customers';
+  const inspectDbtModel = { uniqueId, fileSha256: asSha256HexString('c'.repeat(64)) };
+  const provenance = {
+    kind: 'dbt-project-files' as const,
+    canvasId: 'analytics-canvas',
+    projectRoot: 'analytics',
+    contentSetSha256: 'a'.repeat(64),
+    analysisSha256: 'b'.repeat(64),
+    dbtVersion: '1.10.0',
+    selectedUniqueIds: [uniqueId],
+    executionTarget: {
+      provider: 'temporal' as const,
+      adapter: 'postgres' as const,
+      targetName: 'dev',
+      resolutionSource: 'environment-default' as const,
+      credentialRef: 'env:DBT_PROFILES_DIR',
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1' as const,
+        connectionId: 'warehouse',
+        provider: 'postgres' as const,
+      },
+    },
+  };
+  const dbtModelSql = {
+    ...inspectDbtModel,
+    originalFilePath: 'models/customers.sql',
+    dependencyUniqueIds: [],
+    compiledSql: 'select 42 as authorized_only',
+  };
+  function input(): PlanPreviewInput {
+    const request = buildPreviewInput();
+    if (!request.graphSource) throw new Error('Expected external graph');
+    const bound = parsePlanPreviewProvenance(provenance);
+    if (bound.kind !== 'dbt-project-files') throw new Error('Expected file identity');
+    return { ...request, provenance: bound, inspectDbtModel };
+  }
+  function service(overrides: Record<string, unknown>): ReturnType<typeof createPlansService> {
+    const postJson = vi
+      .fn()
+      .mockResolvedValue({ ...buildPreviewPayload(), provenance, dbtModelSql, ...overrides });
+    return createPlansService(buildApiClientStub(postJson));
+  }
+  it('exposes SQL only alongside the requested preview', async () => {
+    const result = await service({}).previewPlan(input());
+    expect(result).toMatchObject({ kind: 'accepted', dbtModelSql });
+    if (result.kind === 'accepted')
+      expect(JSON.stringify(result.plan)).not.toContain('authorized_only');
+  });
+  it.each([
+    { dbtModelSql: undefined },
+    { dbtModelSql: { ...dbtModelSql, fileSha256: 'e'.repeat(64) } },
+    { provenance: { ...provenance, canvasId: 'other' } },
+    { provenance: { ...provenance, analysisSha256: 'e'.repeat(64) } },
+    {
+      provenance: {
+        ...provenance,
+        executionTarget: { ...provenance.executionTarget, targetName: 'other' },
+      },
+    },
+  ])('rejects a missing or crossed response %#', async (patch) => {
+    await expect(service(patch).previewPlan(input())).rejects.toThrow();
+  });
+  it('rejects unsolicited SQL', async () => {
+    await expect(service({}).previewPlan(buildPreviewInput())).rejects.toThrow();
+  });
+});
 
 describe('createPlansService preview behavior', () => {
   it('maps a canonical generic preview and its retry policy', async () => {

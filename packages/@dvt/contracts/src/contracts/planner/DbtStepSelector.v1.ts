@@ -64,3 +64,27 @@ export function isExactDbtSeedSelector(target: DbtStepSelector): boolean {
   const path = target.selector.slice(prefix.length).split('.');
   return path.at(-1) === name && path.every((segment) => /^[\w-]+$/u.test(segment));
 }
+
+export function isDbtUnitTestId(id: string): boolean {
+  return id.startsWith('unit_test.');
+}
+
+function unitTestFqn(selector: string, pkg: string): string[] | undefined {
+  const prefix = `package:${pkg},resource_type:unit_test,file:`;
+  if (!selector.startsWith(prefix)) return;
+  const [file, fqn, extra] = selector.slice(prefix.length).split(',fqn:');
+  if (extra !== undefined || !fqn) return;
+  if (!/^[\w.-]+\.ya?ml$/u.test(file ?? '')) return;
+  const path = fqn.split('.');
+  if (path.length < 3 || !path.every((segment) => /^[\w-]+$/u.test(segment))) return;
+  return path;
+}
+
+export function isExactDbtUnitTestSelector({ uniqueId, selector }: DbtStepSelector): boolean {
+  const match = /^unit_test\.([\w-]+)\.([\w-]+)\.([\w-]+)$/u.exec(uniqueId ?? '');
+  if (!match) return false;
+  const [, pkg, model, name] = match;
+  const path = unitTestFqn(selector, pkg!);
+  if (!path || path[0] !== pkg) return false;
+  return path.at(-2) === model && path.at(-1) === name;
+}

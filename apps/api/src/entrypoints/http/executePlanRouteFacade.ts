@@ -15,6 +15,7 @@ export type PlanRouteFacadeAccepted<TPayload> = {
   readonly kind: 'accepted';
   readonly payload: TPayload;
   readonly statusCode?: HttpStatusCode;
+  readonly noStore?: boolean;
 };
 
 export type PlanRouteFacadeRejected = {
@@ -23,8 +24,7 @@ export type PlanRouteFacadeRejected = {
 };
 
 export type PlanRouteFacadeResponse<TPayload> =
-  | PlanRouteFacadeAccepted<TPayload>
-  | PlanRouteFacadeRejected;
+  PlanRouteFacadeAccepted<TPayload> | PlanRouteFacadeRejected;
 
 export type ResolvedPlanRouteRequestOk<TParsedRequest> = Extract<
   ResolvedAuthorizedPlanRouteRequest<TParsedRequest>,
@@ -97,9 +97,8 @@ export async function executePlanRouteFacade<TParsedRequest, TResult, TPayload>(
       return;
     }
 
-    reply
-      .code(mappedResult.statusCode ?? HTTP_STATUS_CODE.ok)
-      .send(mappedResult.payload);
+    if (mappedResult.noStore) reply.header('Cache-Control', 'no-store');
+    reply.code(mappedResult.statusCode ?? HTTP_STATUS_CODE.ok).send(mappedResult.payload);
   } catch (error) {
     request.log.error({ err: error }, options.logMessage);
     httpErrorTranslation.respond(reply, options.mapInternalError());

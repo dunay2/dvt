@@ -2,6 +2,7 @@
  * Owned concern: derive dense run event table rows from shared timeline
  * presentation semantics without owning event fetching or snapshot truth.
  */
+import { dbtEventDiagnostic } from '@dvt/contracts';
 import {
   buildRunEventPresentationModel,
   type RunEventLevel,
@@ -11,6 +12,7 @@ import type { ApplicationLanguage } from '../../stores/applicationLanguageStore'
 import type { RunEvent } from '../../types/engine';
 
 export type RunEventTableRow = {
+  readonly diagnostic?: Readonly<{ event: RunEvent; digest: string | null }>;
   readonly eventId: string;
   readonly eventType: string;
   readonly runSeq: number;
@@ -29,7 +31,16 @@ export function buildRunEventTableRows(
   return events.map((event) => {
     const presentation = buildRunEventPresentationModel(event);
 
+    const diagnostic = dbtEventDiagnostic(event);
     return {
+      ...(diagnostic
+        ? {
+            diagnostic: {
+              event,
+              digest: diagnostic.status === 'available' ? diagnostic.artifactRef.sha256 : null,
+            },
+          }
+        : {}),
       eventId: event.eventId,
       eventType: event.eventType,
       runSeq: event.runSeq,

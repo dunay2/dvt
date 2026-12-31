@@ -100,6 +100,7 @@ function buildPreviewPlanCommand(
   return {
     ...common,
     graphSource: toPlanRouteGraphSource(request.graphSource),
+    ...(request.inspectDbtModel && { inspectDbtModel: request.inspectDbtModel }),
     ...(request.parameterOverrides === undefined
       ? {}
       : { parameterOverrides: request.parameterOverrides }),

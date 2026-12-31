@@ -3,9 +3,17 @@ import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
   TransformSqlProjectionRequestSchema,
   type TransformSqlProjectionResponse,
+  type TransformSqlProjectionRequest,
+  canvasPostgresPlanSubject,
+  type CanvasPostgresPlanEvidence,
 } from '@dvt/contracts';
-import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
+import type {
+  CanvasTransformSqlQueryBinding,
+  ICanvasPostgresPlanPort,
+} from '../../ports/canvasTransformSql';
 import { CanvasTransformSqlQueryError } from '../../ports/canvasTransformSql';
+import type { ICanvasExperimentPort } from '../../ports/canvasPostgresExperiment';
+import { bindExperiments, type ExperimentActions } from './experiment/bindExperiments';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
 
 export type DvtSubstraitTransformOutputProjectionArgs = Readonly<{
@@ -14,12 +22,12 @@ export type DvtSubstraitTransformOutputProjectionArgs = Readonly<{
   edges: readonly CanonicalEdge[];
   codeProjection?: CanvasTransformSqlQueryBinding;
   relationId?: string;
-  presentation?: 'readable';
+  presentation?: TransformSqlProjectionRequest['presentation'];
 }>;
 
 export async function projectDvtSubstraitTransformOutputToPostgresSql(
   args: DvtSubstraitTransformOutputProjectionArgs
-): Promise<Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>> {
+): Promise<TransformSqlProjectionResponse> {
   const binding = args.codeProjection;
   const authority = readDvtTransformAuthoringAuthority(args.transformNode);
   if (binding == null || authority == null) throw new CanvasTransformSqlQueryError();
@@ -30,6 +38,35 @@ export async function projectDvtSubstraitTransformOutputToPostgresSql(
     ...(args.relationId === undefined ? {} : { relationId: args.relationId }),
     ...(args.presentation === undefined ? {} : { presentation: args.presentation }),
   });
-  const projection = await binding.query.projectTransformSql(request);
-  return projection;
+  return binding.query.projectTransformSql(request);
+}
+
+export type CanvasPlanActions = Readonly<{
+  experiments?: ExperimentActions | undefined;
+  list(): Promise<readonly CanvasPostgresPlanEvidence[]>;
+  record(requestId: string): Promise<CanvasPostgresPlanEvidence>;
+}>;
+
+export function bindCanvasPlans(
+  port: ICanvasPostgresPlanPort | undefined,
+  projection: TransformSqlProjectionResponse,
+  experiments?: ICanvasExperimentPort
+): CanvasPlanActions | undefined {
+  if (!port) return undefined;
+  const subject = canvasPostgresPlanSubject(projection);
+  const expected =
+    projection.provenance.literalModel?.connectionRef ??
+    projection.provenance.sourceRefs[0]?.connectionRef;
+  function verify(value: CanvasPostgresPlanEvidence) {
+    if (expected && value.connectionRef.connectionId !== expected.connectionId)
+      throw new CanvasTransformSqlQueryError();
+    return value;
+  }
+  return {
+    ...(experiments
+      ? { experiments: bindExperiments(experiments, subject, projection.provenance) }
+      : {}),
+    list: async () => (await port.list(subject)).map(verify),
+    record: async (requestId) => verify(await port.record({ ...subject, requestId })),
+  };
 }

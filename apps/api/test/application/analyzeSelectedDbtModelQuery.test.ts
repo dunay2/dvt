@@ -44,6 +44,41 @@ describe('AnalyzeSelectedDbtModelQuery', () => {
     expect(second.capabilitySet.capabilitySetSha256).toBe(first.capabilitySet.capabilitySetSha256);
   });
 
+  it('keeps unit tests distinct from materialized downstream models', async () => {
+    const analysis = validSelectedModelProjectAnalysis();
+    const id = 'unit_test.analytics.orders.cents';
+    const target = 'model.analytics.orders';
+    const fixture = {
+      uniqueId: id,
+      resourceType: 'unit_test' as const,
+      name: 'cents',
+      packageName: 'analytics',
+      originalFilePath: 'models/schema.yml',
+      dependencyUniqueIds: [target],
+      macroUniqueIds: [],
+    };
+    const edge = { sourceUniqueId: target, targetUniqueId: id, relation: 'test_target' as const };
+    const result = await buildQuery({
+      ...analysis,
+      dependencies: [...analysis.dependencies, edge],
+      semanticEvidence: {
+        ...analysis.semanticEvidence,
+        identities: [...analysis.semanticEvidence.identities, fixture],
+      },
+    }).execute({
+      scope: SELECTED_MODEL_ANALYSIS_SCOPE,
+      canvasId: SELECTED_MODEL_FILE_AUTHORITY.canvasId,
+      selectedUniqueId: target,
+    });
+    expect(result.identities).toContainEqual(
+      expect.objectContaining({
+        uniqueId: id,
+        resourceType: 'unit_test',
+        relationToSelection: 'test',
+      })
+    );
+    expect(result.dependencies).toContainEqual(edge);
+  });
   it('refuses a missing or non-model selection with a typed diagnostic', async () => {
     const result = await buildQuery(validSelectedModelProjectAnalysis()).execute({
       scope: SELECTED_MODEL_ANALYSIS_SCOPE,

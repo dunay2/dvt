@@ -1,3 +1,4 @@
+import { WorkspaceRejection } from '../../ports/workspaceFailure';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
 import type {
@@ -52,12 +53,12 @@ async function resolveCanvasDraftConflictResult(
   try {
     currentState = await readGraphDraftState();
   } catch {
-    throw new Error(CONFLICT_RELOAD_ERROR);
+    throw new WorkspaceRejection('conflict', CONFLICT_RELOAD_ERROR);
   }
 
   const currentRecord = currentState.record;
   if (currentRecord == null) {
-    throw new Error(CONFLICT_RELOAD_ERROR);
+    throw new WorkspaceRejection('conflict', CONFLICT_RELOAD_ERROR);
   }
 
   return {
@@ -74,7 +75,10 @@ async function resolveSavedCanvasDraftResult(
   const remoteDraftState = await readGraphDraftState();
   const record = remoteDraftState.record;
   if (record === null || record.revision !== revision) {
-    throw new Error(SAVED_RELOAD_ERROR);
+    throw new WorkspaceRejection(
+      remoteDraftState.accessMode === 'forbidden' ? 'forbidden' : 'response',
+      SAVED_RELOAD_ERROR
+    );
   }
 
   return {
@@ -86,16 +90,24 @@ async function resolveSavedCanvasDraftResult(
 
 function throwCanvasDraftSaveFailure(result: NonRecoverableCanvasDraftSaveResult): never {
   if (result.kind === 'denied') {
-    throw new Error('Workspace graph draft authoring is not writable for the current scope.');
+    throw new WorkspaceRejection(
+      'forbidden',
+      'Workspace graph draft authoring is not writable for the current scope.'
+    );
   }
 
   if (result.kind === 'unsupported_schema_version') {
-    throw new Error(
+    throw new WorkspaceRejection(
+      'response',
       `Workspace graph draft authoring rejected schema version; expected ${result.expectedSchemaVersion}.`
     );
   }
 
-  throw new Error(
+  if (result.kind === 'authoring_authority_conflict') {
+    throw new WorkspaceRejection('conflict', 'Workspace graph draft authority has changed.');
+  }
+  throw new WorkspaceRejection(
+    'conflict',
     'Workspace graph draft authoring rejected the idempotency key for a different payload.'
   );
 }

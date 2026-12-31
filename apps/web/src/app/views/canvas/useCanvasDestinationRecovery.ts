@@ -1,4 +1,5 @@
 /** Reconcile the current card and the inspector with the last acknowledged Canvas revision. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -60,7 +61,7 @@ export function useCanvasDestinationRecovery(controller: Controller) {
     controller.inspectorGraphNodes.filter((node) => pending.has(node.id)).map((node) => node.id)
   );
   const open = (id: string) => openMaterializationProperties(controller, id);
-  const label = controller.draftSaveStatus === 'failed' ? copy.failed : copy.pending;
+  const label = isDraftSaveFailure(controller.draftSaveStatus) ? copy.failed : copy.pending;
   const [first] = ids;
   return {
     journal,

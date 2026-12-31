@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.1 (2026-12-18)
+
+### Fixes
+
+* Keep the Explorer and graph in place when opening SQL History or Metrics alongside Flow. Hide the minimap in narrow panes so it cannot cover cards.
+* Keep the initial zoom usable when opening a wide model. Use **Fit graph to view** to see all its operations.
+* Open the Model editor directly from Runs. Raven starts loading the editor when you hover over or focus the Model action.
+* Show the relation type in the Source inspector, including views and materialized views. Sources without a recorded type display **Unknown**.
+
+[Changes since 0.25.0](https://github.com/dunay2/dvt/compare/v0.25.0...31e396a8271ae8ce29dab9a7f08c298a9f488d8c)
+
 ## 0.25.0 (2026-12-16)
 
 ### Raven highlights

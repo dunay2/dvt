@@ -3,6 +3,8 @@
  * @decision Exercise compiler outcomes through the existing analyzer port.
  * @consequence A successful parse or missing compiled SQL cannot admit a file plan.
  */
+import type { DbtStepSelector } from '@dvt/contracts';
+import { asSha256HexString } from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import type {
@@ -50,7 +52,103 @@ function setup(): {
   return { analysis, analyze, gate: new DbtPreviewCompilationGate({ analyze }) };
 }
 
+describe('Authorized SQL readback', () => {
+  const inspectDbtModel = {
+    uniqueId: model.uniqueId,
+    fileSha256: asSha256HexString('a'.repeat(64)),
+  };
+  it('returns the original SQL and immediate dependencies from the single compilation', async () => {
+    const { gate, analyze } = setup();
+    const result = await gate.execute({ ...input, inspectDbtModel });
+    expect(analyze).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      ok: true,
+      dbtModelSql: {
+        ...inspectDbtModel,
+        originalFilePath: model.originalFilePath,
+        compiledSql: 'select 1 as order_id',
+        dependencyUniqueIds: ['source.analytics.raw.orders'],
+      },
+    });
+  });
+  it('keeps native text out of ordinary decisions', async () => {
+    const { gate } = setup();
+    expect(await gate.execute(input)).not.toHaveProperty('dbtModelSql');
+  });
+  it.each([
+    { fileSha256: asSha256HexString('b'.repeat(64)) },
+    { uniqueId: 'model.analytics.other' },
+  ])('rejects a stale or unselected file before returning evidence %#', async (patch) => {
+    const { gate } = setup();
+    expect(
+      await gate.execute({ ...input, inspectDbtModel: { ...inspectDbtModel, ...patch } })
+    ).toMatchObject({ ok: false });
+  });
+  it.each(['duplicate', 'oversize', 'relocated'] as const)('rejects %s output', async (reason) => {
+    const { gate, analyze, analysis } = setup();
+    const [item] = analysis.resources;
+    const alternatives = {
+      duplicate: [item!, item!],
+      oversize: [{ ...item!, compiledSql: 'a'.repeat(1024 * 1024 + 1) }],
+      relocated: [{ ...item!, originalFilePath: 'models/renamed.sql' }],
+    };
+    analyze.mockResolvedValue({ ...analysis, resources: alternatives[reason] });
+    expect(await gate.execute({ ...input, inspectDbtModel })).toMatchObject({ ok: false });
+  });
+});
+
 describe('DbtPreviewCompilationGate', () => {
+  const unit = {
+    ...model,
+    resourceType: 'unit_test' as const,
+    uniqueId: 'unit_test.analytics.orders.cents',
+    originalFilePath: 'models/checks.yml',
+    fqn: ['analytics', 'orders', 'cents'],
+    name: 'cents',
+    testMetadata: { targetUniqueId: model.uniqueId },
+  };
+  const unitInput = { ...input, resources: [unit], unitTargets: [model] };
+  it('compiles the model and binds just the unit selector to the Run', async () => {
+    const { gate, analyze, analysis } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [...analysis.resources, unit] });
+    expect(await gate.execute(unitInput)).toEqual({
+      ok: true,
+      selectors: new Map([
+        [
+          unit.uniqueId,
+          {
+            version: 'v1',
+            uniqueId: unit.uniqueId,
+            selector:
+              'package:analytics,resource_type:unit_test,file:checks.yml,fqn:analytics.orders.cents',
+          },
+        ],
+      ]),
+    });
+    expect(analyze.mock.calls[0]?.[0].operation).toMatchObject({
+      selectors: ['path:models/checks.yml', 'path:models/orders.sql'],
+    });
+  });
+  it.each([
+    { ...unit, testMetadata: { targetUniqueId: 'model.analytics.other' } },
+    { ...unit, originalFilePath: 'models/changed.yml' },
+    { ...unit, fqn: ['analytics', 'orders', '*'] },
+  ])('refuses another unit identity or file', async (other) => {
+    const { gate, analyze, analysis } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [...analysis.resources, other] });
+    await expect(gate.execute(unitInput)).resolves.toMatchObject({ ok: false });
+  });
+  it('never accepts a unit test with an uncompiled, moved or ambiguous model', async () => {
+    const { gate, analyze, analysis } = setup();
+    for (const resources of [
+      [model, unit],
+      [{ ...model, compiledSql: 'select 1', originalFilePath: 'models/moved.sql' }, unit],
+      [...analysis.resources, unit, { ...unit, uniqueId: 'unit_test.analytics.orders.other' }],
+    ]) {
+      analyze.mockResolvedValue({ ...analysis, resources });
+      await expect(gate.execute(unitInput)).resolves.toMatchObject({ ok: false });
+    }
+  });
   // Parse success is not compilation evidence, even for SQL without Jinja.
   it('requires native compilation against the accepted execution target', async () => {
     const { gate, analyze } = setup();
@@ -200,6 +298,64 @@ describe('DbtPreviewCompilationGate', () => {
   });
 });
 
+async function expectNativeSelector(
+  resource: DbtProjectAnalysis['resources'][number],
+  compiled: DbtProjectAnalysis['resources'][number],
+  selector: string
+): Promise<void> {
+  const { gate, analysis, analyze } = setup();
+  analyze.mockResolvedValue({ ...analysis, resources: [compiled] });
+  const expected: DbtStepSelector = { version: 'v1', uniqueId: resource.uniqueId, selector };
+  expect(await gate.execute({ ...input, resources: [resource] })).toMatchObject({
+    ok: true,
+    selectors: new Map([[resource.uniqueId, expected]]),
+  });
+}
+
+describe('native source freshness admission', () => {
+  const source = {
+    ...model,
+    uniqueId: 'source.analytics.raw.orders',
+    resourceType: 'source' as const,
+    originalFilePath: 'models/checks.yml',
+    fqn: ['analytics', 'raw', 'orders'],
+    sourceName: 'raw',
+    identifier: 'physical_orders',
+    sourceLocation: { schema: 'raw' },
+    freshnessEnabled: true as const,
+  };
+  const compiledSource = {
+    ...source,
+    sourceTableDeclaration: {
+      uniqueId: source.uniqueId,
+      filePath: source.originalFilePath,
+      sourceName: 'raw',
+      tableName: 'orders',
+      schema: 'raw',
+      identifier: 'physical_orders',
+    },
+  };
+  const request = { ...input, resources: [source] };
+  it('binds the logical source even when it uses a physical alias', async () => {
+    await expectNativeSelector(
+      source,
+      compiledSource,
+      'package:analytics,resource_type:source,file:checks.yml,source:raw.orders'
+    );
+  });
+  it.each([
+    { originalFilePath: 'other/checks.yml' },
+    { freshnessEnabled: undefined },
+    { identifier: 'changed' },
+    { sourceTableDeclaration: { ...compiledSource.sourceTableDeclaration, schema: 'elsewhere' } },
+    { sourceName: 'different' },
+  ])('rejects a changed or ineligible source %j', async (change) => {
+    const { gate, analysis, analyze } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [{ ...compiledSource, ...change }] });
+    expect(await gate.execute(request)).toMatchObject({ ok: false });
+  });
+});
+
 describe('CSV file admission', () => {
   const seed = {
     ...model,
@@ -210,21 +366,11 @@ describe('CSV file admission', () => {
   const request = { ...input, resources: [seed] };
 
   it('binds an exact native CSV selector without inventing compiled SQL', async () => {
-    const { gate, analysis, analyze } = setup();
-    analyze.mockResolvedValue({ ...analysis, resources: [seed] });
-    expect(await gate.execute(request)).toMatchObject({
-      ok: true,
-      selectors: new Map([
-        [
-          seed.uniqueId,
-          {
-            version: 'v1',
-            uniqueId: seed.uniqueId,
-            selector: 'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders',
-          },
-        ],
-      ]),
-    });
+    await expectNativeSelector(
+      seed,
+      seed,
+      'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders'
+    );
   });
   it.each(['other/orders.csv', 'seeds/orders.sql', undefined])(
     'rejects a changed or absent native path %s',

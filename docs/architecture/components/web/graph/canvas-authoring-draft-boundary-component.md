@@ -913,3 +913,27 @@ and mismatched ownership before saving. For a project, review the entire
 graph replacement separately from the captured view files. Restore view
 files explicitly under the workspace file revision check. The project Git
 commit is atomic. Graph and view recovery are distinct user decisions.
+
+## Feedback from a draft save and dbt graph read (#3773)
+
+The shared API client classifies transport and response failures. The
+workspace adapter still decodes the protected graph envelopes, including
+denied, conflict and schema outcomes. A success response has to pass the
+draft parser and the canonical read-back. The dbt adapter reads JSON through
+the same client and checks the projection schema, Canvas identity and project
+root before publishing data.
+
+A failed save can report authentication, permission, conflict, unavailable
+service, lost transport, unreadable response or a generic failure. Only the
+stable reason crosses into the attempt's completion and visible status.
+Render localized recovery guidance from that reason. Never display arbitrary
+exception messages, bodies, SQL, tokens or endpoints. A late failure cannot
+replace a newer draft, receipt or reason. Recovery keeps the working set
+and editor focus. The same failed signature remains held until the user
+changes it. A Preview waiting on the save uses its completion without
+sending a second request.
+
+Once read-back confirms the revision, a failed workspace file refetch
+belongs to the file query in Code. It cannot revoke that receipt or
+schedule a second save. A failed dbt projection remains an error in the
+route and the center panel, with the same localized explanation in both.

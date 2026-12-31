@@ -1,4 +1,5 @@
 /** Owned concern: project authored dbt canvas state into deterministic workspace files. */
+import { validateDbtRelationNames } from './canvasDbtRelationCatalog';
 import { projectDbtSourceYaml } from './dbtSourceYaml';
 
 import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
@@ -121,6 +122,8 @@ export function buildDbtWorkspaceArtifacts(args: WorkspaceScope): DbtWorkspaceAr
     };
   }
 
+  const invalid = validateDbtRelationNames(modelNodes);
+  if (invalid) return { ok: false, message: invalid };
   const models: DbtModelProjection[] = [];
   const projectModel = createDbtModelArtifactProjector({ nodes: args.nodes, edges: args.edges });
   for (const modelNode of modelNodes) {
@@ -174,8 +177,6 @@ function packageArtifacts(
 ): DbtWorkspaceArtifactsResult {
   const schema = buildSchemaYaml(models, tests);
   if (!schema) return { ok: false, message: 'Conflicting or invalid dbt source bindings.' };
-  if (new Set(models.map((model) => model.artifact.name)).size !== models.length)
-    return { ok: false, message: 'Duplicate logical dbt model name.' };
   const firstPackageName = createDbtNodeAuthoringMetadata(models[0]!.node).packageName;
   const artifacts: DbtWorkspaceArtifact[] = [
     {

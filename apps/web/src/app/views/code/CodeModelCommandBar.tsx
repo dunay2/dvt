@@ -1,8 +1,9 @@
 /** Owned concern: present compact, accessible model commands using shared visual tokens. */
 import { Hammer, LoaderCircle, Play, SlidersHorizontal } from 'lucide-react';
-import { useId, type Ref } from 'react';
+import { useId, type Ref, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { resolveCanvasViewCopy } from '../canvas/canvasCopyCatalog';
 import { Button } from '../../components/ui/button';
 import { resolveCodeModelCommandCopy } from './codeViewCopy';
 import styles from './CodeModelCommandBar.module.css';
@@ -14,6 +15,8 @@ export type CodeModelCommandBarProps = Readonly<{
   synchronized: boolean;
   compiled: boolean;
   parameterized?: boolean;
+  recovering?: boolean;
+  children?: ReactNode;
   compileRef?: Ref<HTMLButtonElement>;
   executeRef?: Ref<HTMLButtonElement>;
   parametersRef?: Ref<HTMLButtonElement>;
@@ -28,8 +31,19 @@ export type CodeModelCommandBarProps = Readonly<{
   configureParameters: () => void;
 }>;
 
-function commandLabels({ language, csv }: CodeModelCommandBarProps) {
+function commandLabels({ language, csv, recovering }: CodeModelCommandBarProps) {
   const copy = resolveCodeModelCommandCopy(language);
+  if (recovering) {
+    const shared = resolveCanvasViewCopy(language);
+    return {
+      ...copy,
+      commands: csv ? copy.csvCommands : copy.commands,
+      execute: shared.planPreviewRecoverRunAction,
+      running: copy.recovering,
+      ready: shared.runReceiptUnavailableMessage,
+      scope: shared.runReceiptUnavailableMessage,
+    };
+  }
   if (!csv) return copy;
   return {
     ...copy,
@@ -73,6 +87,7 @@ export function CodeModelCommandBar(props: CodeModelCommandBarProps) {
           )}
           {copy.compile}
         </Button>
+        {props.children}
         <Button
           ref={props.executeRef}
           type="button"

@@ -8,6 +8,10 @@
 import { z } from 'zod';
 
 import {
+  isExactDbtModelSelector,
+  isExactDbtSourceSelector,
+} from '../contracts/planner/DbtFileResourceSelector.v1.js';
+import {
   isExactDbtSeedSelector,
   resolveDbtStepSelector,
 } from '../contracts/planner/DbtStepSelector.v1.js';
@@ -34,6 +38,16 @@ export const DbtStepTypeConfigSchema = CommonStepTypeConfigSchema.extend({
   (step) => (step.parameterSetSha256 === undefined) === (step.dbtInvocationSha256 === undefined),
   'Parameterized dbt execution requires both parameter and invocation digests.'
 );
+
+export const DbtSelectedModelConfigSchema = DbtStepTypeConfigSchema.refine((config) => {
+  const selector = resolveDbtStepSelector(config);
+  return selector.status === 'valid' && isExactDbtModelSelector(selector.target);
+}, 'A model command requires a single manifest-bound dbt model selector.');
+
+export const DbtFreshnessConfigSchema = DbtStepTypeConfigSchema.refine((config) => {
+  const selector = resolveDbtStepSelector(config);
+  return selector.status === 'valid' && isExactDbtSourceSelector(selector.target);
+}, 'A freshness check requires a single manifest-bound dbt source selector.');
 
 export const DbtSeedStepTypeConfigSchema = DbtStepTypeConfigSchema.refine((config) => {
   const selector = resolveDbtStepSelector(config);

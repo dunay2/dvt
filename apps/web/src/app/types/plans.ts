@@ -1,4 +1,4 @@
-import type { DbtExecutionTargetIdentity } from '@dvt/contracts';
+import type { DbtFileOperation, DbtExecutionTargetIdentity } from '@dvt/contracts';
 
 import type { PlanRef } from './engine';
 
@@ -69,6 +69,7 @@ export type PlanPreviewProvenanceViewModel =
       analysisSha256: string;
       dbtVersion: string;
       selectedUniqueIds: string[];
+      operation?: DbtFileOperation | undefined;
       executionTarget: DbtExecutionTargetIdentity;
     };
 

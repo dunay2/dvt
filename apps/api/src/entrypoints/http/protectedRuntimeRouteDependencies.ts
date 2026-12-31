@@ -7,6 +7,8 @@ import { IdempotencyKeyBuilder } from '@dvt/engine/runtime';
 import type { IObservability } from '@dvt/observability';
 
 import { CancelRunUseCase } from '../../application/services/cancelRunUseCase.js';
+import { CanvasPostgresExperimentService } from '../../application/services/canvasPostgresExperiment.js';
+import { CanvasPostgresPlanEvidenceService } from '../../application/services/canvasPostgresPlanEvidence.js';
 import { CompileCanvasModelSqlQuery } from '../../application/services/compileCanvasModelSqlQuery.js';
 import { CompilePlanUseCase } from '../../application/services/CompilePlanUseCase.js';
 import { DvtOperationalWorkloadProjector } from '../../application/services/dvtOperationalWorkloadProjector.js';
@@ -25,6 +27,8 @@ import { ProjectCanvasModelSqlContextQuery } from '../../application/services/pr
 import { ProjectCanvasSqlPresentation } from '../../application/services/projectCanvasSqlPresentation.js';
 import { ProjectCanvasTransformSqlQuery } from '../../application/services/projectCanvasTransformSqlQuery.js';
 import { ProposeWorksheetCanvasModel } from '../../application/services/proposeWorksheetCanvasModel.js';
+import { ReadDbtStepEvidence } from '../../application/services/readDbtStepEvidence.js';
+import { ReadDbtTestFailureSample } from '../../application/services/readDbtTestFailureSample.js';
 import { RecoverRunUseCase } from '../../application/services/recoverRunUseCase.js';
 import { ResolveAuthorizedDvtPreviewSelectionService } from '../../application/services/resolveAuthorizedDvtPreviewSelection.js';
 import { ResolveAuthorizedExecutableSubgraphService } from '../../application/services/resolveAuthorizedExecutableSubgraph.js';
@@ -37,6 +41,9 @@ import { SignalRunUseCase } from '../../application/services/signalRunUseCase.js
 import { StoredPlanRunExecutionContextRequirementResolver } from '../../application/services/StoredPlanRunExecutionContextRequirementResolver.js';
 import { ValidatePostgresTransformSqlUseCase } from '../../application/services/validatePostgresTransformSqlUseCase.js';
 import { WarehouseConnectionSourceObjectReader } from '../../application/services/WarehouseConnectionSourceObjectReader.js';
+import { DbtStepEvidenceReader } from '../../infrastructure/dbt/DbtStepEvidenceReader.js';
+import { PostgresExperimentProbe } from '../../infrastructure/postgres/experiment/PostgresExperimentProbe.js';
+import { PreviewArtifactRepository } from '../../infrastructure/postgres/experiment/PreviewArtifactRepository.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { RunEventCancellationReceiptStore } from '../../infrastructure/runControl/RunEventCancellationReceiptStore.js';
 import { ObservabilityRunStatusStalenessTelemetry } from '../../infrastructure/telemetry/ObservabilityRunStatusStalenessTelemetry.js';
@@ -109,9 +116,19 @@ function buildRunQueries(
     cancellationReceipts,
     protectedModule.planValidator
   );
+  const getRunEventsUseCase = new GetRunEventsUseCase(protectedModule.stateStore.read);
+  const cas = protectedModule.contentAddressedArtifactRuntime;
+  const artifacts = cas ? new DbtStepEvidenceReader(cas) : undefined;
+  const readDbtStepEvidence = new ReadDbtStepEvidence(getRunEventsUseCase, artifacts);
   return {
     getRunStatusUseCase,
-    getRunEventsUseCase: new GetRunEventsUseCase(protectedModule.stateStore.read),
+    getRunEventsUseCase,
+    readDbtStepEvidence,
+    readDbtTestFailureSample: new ReadDbtTestFailureSample(
+      readDbtStepEvidence,
+      artifacts,
+      protectedModule.warehouseConnectionCatalog
+    ),
     listRunsUseCase: new ListRunsUseCase(protectedModule.stateStore.read, protectedModule.engine),
   };
 }
@@ -220,17 +237,35 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
     graphDraftResolver: previewGraphDraftResolver,
     modelProducers: protectedModule.dbtProjectImport.modelProducerResolver,
   });
-  const projectCanvasTransformSqlQuery = new ProjectCanvasTransformSqlQuery({
-    projection: canvasTransformProjection,
-    presentation: new ProjectCanvasSqlPresentation({
-      authorizer: protectedModule.authorizer,
-      catalog: protectedModule.warehouseConnectionCatalog,
-      reader: new PostgresSqlPresentationEvidenceReader({
-        credentialResolver: protectedModule.postgresCredentialResolver,
-      }),
-      validator: validatePostgresTransformSqlUseCase,
+  const presentation = new ProjectCanvasSqlPresentation({
+    authorizer: protectedModule.authorizer,
+    catalog: protectedModule.warehouseConnectionCatalog,
+    reader: new PostgresSqlPresentationEvidenceReader({
+      credentialResolver: protectedModule.postgresCredentialResolver,
     }),
+    validator: validatePostgresTransformSqlUseCase,
   });
+  const shared = {
+    projection: canvasTransformProjection,
+    presentation,
+    catalog: protectedModule.warehouseConnectionCatalog,
+  };
+  const projectCanvasTransformSqlQuery = new ProjectCanvasTransformSqlQuery(shared);
+  const canvasPostgresPlanEvidence = new CanvasPostgresPlanEvidenceService({
+    ...shared,
+    validator: validatePostgresTransformSqlUseCase,
+    store: protectedModule.canvasPostgresPlans,
+  });
+  const cas = protectedModule.contentAddressedArtifactRuntime;
+  const canvasPostgresExperiments =
+    cas &&
+    new CanvasPostgresExperimentService({
+      ...shared,
+      authorizer: protectedModule.authorizer,
+      store: protectedModule.canvasPostgresExperiments,
+      artifacts: new PreviewArtifactRepository(cas),
+      probe: new PostgresExperimentProbe(protectedModule.postgresCredentialResolver),
+    });
   const model = buildCanvasModelQueries(protectedModule, warehouse, canvasTransformProjection);
   const { modelSqlCompilation } = model;
   const previewCanvasTransformRowsUseCase = new PreviewCanvasTransformRowsUseCase({
@@ -244,7 +279,13 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
   });
   return {
     previewGraphDraftResolver,
-    queries: { ...model, previewCanvasTransformRowsUseCase, projectCanvasTransformSqlQuery },
+    queries: {
+      ...model,
+      previewCanvasTransformRowsUseCase,
+      projectCanvasTransformSqlQuery,
+      canvasPostgresPlanEvidence,
+      canvasPostgresExperiments,
+    },
   };
 }
 

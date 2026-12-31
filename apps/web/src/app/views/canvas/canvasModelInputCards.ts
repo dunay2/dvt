@@ -1,4 +1,5 @@
 /** Project resolved lineage into Model input cards and compactable Source placements. */
+import { distinguishRelationLabels } from './canvasRelationLabels';
 import { indexFlowSourceMembership } from './canvasFlowSourceMembership';
 import {
   projectWorkspaceNodeInstanceEdges,
@@ -105,7 +106,13 @@ export function indexCanvasModelInputCards(
   }
   return {
     inputsByModelId: new Map(
-      [...filesById.keys()].map((id) => [id, [...(inputsByModelId.get(id)?.values() ?? [])]])
+      [...filesById.keys()].map((id) => [
+        id,
+        distinguishRelationLabels(
+          [...(inputsByModelId.get(id)?.values() ?? [])],
+          (item) => item.id
+        ),
+      ])
     ),
     ...indexFlowSourceMembership(nodesById, effectiveInputs(nodesById, edges), filesById),
   };

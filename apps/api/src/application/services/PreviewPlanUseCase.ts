@@ -9,6 +9,8 @@ import type {
   IStoredPlanArtifactWriter,
 } from '@dvt/artifacts';
 import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
   DvtProtectedWorkspaceGraphProvenance,
   ExecutionPlan,
   ExecutionSelection,
@@ -47,8 +49,24 @@ export type PreviewPlanCommand =
   | (PreviewPlanCommandCommon & {
       readonly graphSource: GenericGraphSourceV1;
       readonly provenance?: NonDvtPlanPreviewProvenance;
+      readonly inspectDbtModel?: DbtModelSqlSelection;
       readonly parameterOverrides?: readonly RunParameterOverride[];
     });
+
+function previewSelectionInput(command: PreviewPlanCommand) {
+  if (command.graphSource === undefined) {
+    return { selection: command.selection, provenance: command.provenance };
+  }
+  return {
+    selection: command.selection,
+    graphSource: command.graphSource,
+    ...(command.provenance === undefined ? {} : { provenance: command.provenance }),
+    ...(command.inspectDbtModel && { inspectDbtModel: command.inspectDbtModel }),
+    ...(command.parameterOverrides === undefined
+      ? {}
+      : { parameterOverrides: command.parameterOverrides }),
+  };
+}
 
 export const PREVIEW_PLAN_RESULT_KIND = {
   accepted: 'accepted',
@@ -59,6 +77,7 @@ export const PREVIEW_PLAN_RESULT_KIND = {
 export type PreviewPlanUseCaseResult =
   | {
       readonly kind: typeof PREVIEW_PLAN_RESULT_KIND.accepted;
+      readonly dbtModelSql?: DbtModelPreviewSql;
       readonly plan: ExecutionPlan;
       readonly planRef: PlanRef;
       readonly planRecord: PlanRecord;
@@ -77,6 +96,15 @@ export type PreviewPlanUseCaseResult =
         { readonly status: 'ERROR' }
       >;
     };
+
+function planForAdmission(
+  build: Awaited<ReturnType<IPlanner['buildPlan']>>,
+  provenance: PreviewPlanCommand['provenance'],
+  variables: string | undefined
+): Awaited<ReturnType<IPlanner['buildPlan']>> {
+  if (provenance?.kind !== 'dbt-project-files') return build;
+  return { ...build, plan: bindDbtInvocationPlan(build.plan, provenance, variables) };
+}
 
 export class PreviewPlanUseCase {
   private readonly planAdmission: StoredPlanAdmissionCoordinator;
@@ -111,19 +139,8 @@ export class PreviewPlanUseCase {
         },
       };
     }
-    const selectionInput =
-      command.graphSource === undefined
-        ? { selection: command.selection, provenance: command.provenance }
-        : {
-            selection: command.selection,
-            graphSource: command.graphSource,
-            ...(command.provenance === undefined ? {} : { provenance: command.provenance }),
-            ...(command.parameterOverrides === undefined
-              ? {}
-              : { parameterOverrides: command.parameterOverrides }),
-          };
     const previewSelection = await this.deps.previewSelectionResolver.execute(
-      selectionInput,
+      previewSelectionInput(command),
       context
     );
     if (!previewSelection.ok) {
@@ -148,14 +165,11 @@ export class PreviewPlanUseCase {
     const plannerInput = resolveAuthorizedPlannerInputEnvelope(plannerInputSeed, context);
 
     const buildResult = await this.deps.planner.buildPlan(plannerInput);
-    const variables = previewSelection.value.dbtVariablesJson;
-    const compiled =
-      variables !== undefined && command.provenance?.kind === 'dbt-project-files'
-        ? {
-            ...buildResult,
-            plan: bindDbtInvocationPlan(buildResult.plan, command.provenance, variables),
-          }
-        : buildResult;
+    const compiled = planForAdmission(
+      buildResult,
+      command.provenance,
+      previewSelection.value.dbtVariablesJson
+    );
     const admission = await this.planAdmission.admit(compiled, command.targetAdapter);
 
     if (!admission.accepted) {
@@ -170,6 +184,9 @@ export class PreviewPlanUseCase {
 
     return {
       kind: PREVIEW_PLAN_RESULT_KIND.accepted,
+      ...(previewSelection.value.dbtModelSql && {
+        dbtModelSql: previewSelection.value.dbtModelSql,
+      }),
       plan: admission.materialized.plan,
       planRef: admission.planRef,
       planRecord: admission.planRecord,

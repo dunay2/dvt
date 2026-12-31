@@ -16,10 +16,14 @@ export const RUNTIME_ROUTE_PATH = {
   canvasTransformDataSample:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/data-sample',
   canvasTransformSql: '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql',
+  canvasPostgresExperiments:
+    '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql/experiments',
+  canvasPostgresPlans: '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql/plans',
   canvasModelSqlContext:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql-context',
   canvasModelSqlCompilation:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql-compilation',
+  dbtCompileAnalysis: '/workspace/dbt/analysis/compile',
   dbtProjectGraph: '/workspace/dbt/graph',
   worksheetDbtModel: '/workspace/dbt/worksheet-model',
   dbtSelectedModelAnalysis: '/workspace/dbt/analysis/selected-model',
@@ -29,6 +33,7 @@ export const RUNTIME_ROUTE_PATH = {
   dbtYamlDescriptionEditProposals: '/workspace/dbt/description-edits/proposals',
   dbtYamlDescriptionEditApplications: '/workspace/dbt/description-edits/applications',
   dbtYamlDescriptionEditReverts: '/workspace/dbt/description-edits/reverts',
+  dbtProjectPackages: '/workspace/dbt/import/packages',
   dbtProjectImportValidate: '/workspace/dbt/import/validate',
   dbtProjectImport: '/workspace/dbt/import',
   dbtProjectRootRelocationPreview: '/workspace/dbt/root-relocation/preview',
@@ -58,6 +63,8 @@ export const RUNTIME_ROUTE_PATH = {
   list: '/runs',
   get: '/runs/:runId',
   events: '/runs/:runId/events',
+  dbtFailureSample: '/runs/:runId/events/:runSeq/dbt-failure-sample',
+  dbtEvidence: '/runs/:runId/events/:runSeq/dbt-evidence',
   signal: '/runs/:runId/signal',
   cancel: '/runs/:runId/cancel',
   recover: '/runs/:runId/recover',

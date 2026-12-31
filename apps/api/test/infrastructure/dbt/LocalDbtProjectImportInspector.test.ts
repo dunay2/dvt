@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -117,6 +117,56 @@ describe('LocalDbtProjectImportInspector', () => {
         }),
       ])
     );
+  });
+
+  it('refuses symlinks before recursion and charges rejected source entries against the budget', async () => {
+    const linked = path.join(projectRoot, 'models', 'external');
+    await symlink(workspaceRoot, linked, process.platform === 'win32' ? 'junction' : 'dir');
+    const inspector = new LocalDbtProjectImportInspector({
+      workspaceFilesRoot: workspaceRoot,
+      maxProjectFiles: 2,
+    });
+    const result = await inspector.inspect({ scope: SCOPE, projectRoot: 'analytics' });
+    expect(result.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'dbt_project_symlink_unsupported',
+          path: 'analytics/models/external',
+        }),
+        expect.objectContaining({ code: 'dbt_project_limits_exceeded' }),
+      ])
+    );
+    expect(result.inventory.files.map((file) => file.path)).toEqual([
+      'analytics/dbt_project.yml',
+      'analytics/models/external',
+    ]);
+  });
+
+  it.each([{ maxProjectDirectories: 1 }, { maxProjectDepth: 0 }, { maxProjectBytes: 1 }])(
+    'reports a budget error for %j without accepting the remaining project',
+    async (options) => {
+      const inspector = new LocalDbtProjectImportInspector({
+        workspaceFilesRoot: workspaceRoot,
+        ...options,
+      });
+      const result = await inspector.inspect({ scope: SCOPE, projectRoot: 'analytics' });
+      expect(result.diagnostics).toMatchObject([{ code: 'dbt_project_limits_exceeded' }]);
+      expect(result.inventory.files.some((file) => file.path.endsWith('orders.sql'))).toBe(false);
+    }
+  );
+
+  it('rejects Python imports with the path and a remedy without exposing file contents', async () => {
+    await writeFile(path.join(projectRoot, 'models', 'score.py'), 'private_value = 42');
+    const inspector = new LocalDbtProjectImportInspector({ workspaceFilesRoot: workspaceRoot });
+    const result = await inspector.inspect({ scope: SCOPE, projectRoot: 'analytics' });
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'dbt_project_file_unsupported',
+        path: 'analytics/models/score.py',
+        message: expect.stringMatching(/Python.*SQL/),
+      })
+    );
+    expect(JSON.stringify(result)).not.toContain('private_value');
   });
 
   it('rejects secret material and binary project files with path-specific diagnostics', async () => {

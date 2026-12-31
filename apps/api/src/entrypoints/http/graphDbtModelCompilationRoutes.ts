@@ -44,13 +44,10 @@ export function registerGraphDbtModelCompilationRoutes(
         return;
       }
 
-      const authorized = await authorizeDbtProjectFileRequest(
-        request,
-        reply,
-        deps,
-        parsedScope.value,
-        AUTHORIZATION_ACTION.workspaceFilesView
-      );
+      const authorized = await authorizeDbtProjectFileRequest(request, reply, deps, {
+        accessScope: parsedScope.value,
+        fileAction: AUTHORIZATION_ACTION.workspaceFilesView,
+      });
       if (!authorized) return;
 
       reply.code(200).send(

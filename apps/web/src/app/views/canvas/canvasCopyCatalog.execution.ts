@@ -19,6 +19,8 @@ export const canvasViewExecutionCopyByKey = {
   runFailedMessage: 'Failed to start run',
   canvasExecutionUnavailableMessage:
     'Execution Preview and run start are not available for this Flow kind.',
+  dbtPythonUnsupportedMessageTemplate:
+    'PostgreSQL cannot run the Python model “{model}”. Choose a branch that does not depend on it or convert the model to SQL.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
     'Execution selection contains unavailable or non-executable resources. Open Problems to update the selection before previewing.',
   planCreatedMessage: 'Execution Preview created',
@@ -33,6 +35,16 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewRefLabel: 'Preview Ref',
   planPreviewGeneratedLabel: 'Generated',
   planPreviewEstimatedCostLabel: 'Estimated cost',
+  dbtExecutionConnectionMissing:
+    'No connection in this workspace matches dbt target {target}. Register the PostgreSQL connection for this profile in Connections.',
+  dbtExecutionConnectionAmbiguous:
+    'Several connections match dbt target {target}. Ask the environment administrator to select the connection for this profile.',
+  dbtExecutionConnectionInvalid:
+    'Connection {connection} cannot be verified for dbt target {target}. Check the profile and connection in this environment.',
+  dbtUnitTestTitle: 'Unit test',
+  dbtUnitInputs: 'Inputs',
+  dbtUnitExpectedRows: 'Expected rows',
+  dbtUnitPreview: 'Run this test alone to check the model with example data without publishing it.',
   planPreviewExecutionTargetTitle: 'Execution target',
   planPreviewExecutionTargetCaption: 'Runtime posture that will be used when the run starts.',
   planPreviewExecutorLabel: 'Executor',

@@ -1,13 +1,14 @@
 /**
  * Owned concern: project supported native dbt resources and their compilation evidence.
- * @decision Preserve compiled_code for every existing executable resource kind.
+ * @decision Keep native language and file boundaries when reading compiled SQL.
  * @consequence Parse-only, blank or absent SQL is never synthesized into compilation evidence.
  */
-import { RunParameterDefinitionsSchema } from '@dvt/contracts';
+import { isDbtPythonFile, RunParameterDefinitionsSchema } from '@dvt/contracts';
 
 import type { DbtProjectAnalysisResource } from '../../application/ports/dbtProjectAnalysis.js';
 
 import {
+  admitsFreshnessCheck,
   projectTestMetadata,
   projectSourceIdentityRef,
   projectSourceTableDeclaration,
@@ -27,9 +28,45 @@ export const SUPPORTED_RESOURCE_TYPES = new Set([
   'seed',
   'snapshot',
   'test',
+  'unit_test',
   'exposure',
   'metric',
 ]);
+
+function readCompiledSql(
+  resource: Record<string, unknown>,
+  type: string,
+  filePath: string | undefined
+) {
+  if (!['model', 'test', 'snapshot'].includes(type)) return;
+  if (isDbtPythonFile(filePath)) return;
+  const language = stringValue(resource.language);
+  if ((language ?? 'sql').toLowerCase() !== 'sql') return;
+  return stringValue(resource.compiled_code);
+}
+
+function projectColumns(value: unknown, resourceType: DbtProjectAnalysisResource['resourceType']) {
+  const columns = collectionValues(value)
+    .map((columnValue) => {
+      const column = record(columnValue);
+      const columnName = stringValue(column.name);
+      if (columnName === undefined) return null;
+      return {
+        name: columnName,
+        ...(stringValue(column.data_type) === undefined
+          ? {}
+          : { dataType: stringValue(column.data_type) }),
+        ...(stringValue(column.description) === undefined
+          ? {}
+          : { description: stringValue(column.description) }),
+      };
+    })
+    .filter((column): column is NonNullable<typeof column> => column !== null);
+  // Model declarations bind by ordinal. Keep the existing canonical order for other resources.
+  return resourceType === 'model'
+    ? columns
+    : columns.sort((left, right) => left.name.localeCompare(right.name));
+}
 
 export function projectResource(
   value: unknown,
@@ -67,28 +104,9 @@ export function projectResource(
     rootProjectName,
   });
   const description = typeof resource.description === 'string' ? resource.description : undefined;
-  const columns = collectionValues(resource.columns)
-    .map((columnValue) => {
-      const column = record(columnValue);
-      const columnName = stringValue(column.name);
-      if (columnName === undefined) return null;
-      return {
-        name: columnName,
-        ...(stringValue(column.data_type) === undefined
-          ? {}
-          : { dataType: stringValue(column.data_type) }),
-        ...(stringValue(column.description) === undefined
-          ? {}
-          : { description: stringValue(column.description) }),
-      };
-    })
-    .filter((column): column is NonNullable<typeof column> => column !== null)
-    .sort((left, right) => left.name.localeCompare(right.name));
-  const testMetadata = projectedType === 'test' ? projectTestMetadata(resource) : undefined;
-  const compiledSql =
-    projectedType === 'model' || projectedType === 'test' || projectedType === 'snapshot'
-      ? stringValue(resource.compiled_code)
-      : undefined;
+  const columns = projectColumns(resource.columns, projectedType);
+  const testMetadata = projectTestMetadata(resource);
+  const compiledSql = readCompiledSql(resource, projectedType, normalizedOriginalFilePath);
   const fqn = operation === 'compile' ? resource.fqn : undefined;
   const modelAlias = projectedType === 'model' ? stringValue(resource.alias) : undefined;
   const sourceIdentityRef = projectSourceIdentityRef(resource, projectedType);
@@ -111,6 +129,7 @@ export function projectResource(
     ...(parameters?.success === false ? { runParameterError: 'invalid_declaration' as const } : {}),
     name,
     ...(modelAlias === undefined || modelAlias === name ? {} : { modelAlias }),
+    ...(admitsFreshnessCheck(resource) ? { freshnessEnabled: true as const } : {}),
     ...(identifier === undefined ? {} : { identifier }),
     packageName,
     ...(normalizedOriginalFilePath === undefined

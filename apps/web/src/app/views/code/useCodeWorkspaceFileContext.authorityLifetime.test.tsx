@@ -3,12 +3,14 @@
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { installDbtGraphReader } from '../../../testing/dbtGraphReader';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import { useCodeWorkspaceFileContext } from './useCodeWorkspaceFileContext';
 import type { FileContent } from '../../ports/workspace';
 import { contextFixture } from './codeWorkspaceFileContext.test-support';
 
+installDbtGraphReader();
 beforeEach(() => localStorage.clear());
 
 describe('Code authoritative metadata lifetime', () => {

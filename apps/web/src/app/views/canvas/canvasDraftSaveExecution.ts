@@ -1,3 +1,5 @@
+import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
+import { workspaceFailureReason } from '../../services/workspace/workspaceFailure';
 import type { Dispatch, SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
@@ -22,23 +24,7 @@ import {
 type SetDraftSession = Dispatch<SetStateAction<CanvasDraftSession>>;
 type SetDraftSaveStatus = Dispatch<SetStateAction<DraftSaveStatus>>;
 
-type SaveResolutionContext = {
-  refs: DraftAttemptRefs;
-  saveAttempt: DraftSaveAttempt;
-  draftQueryCache: CanvasDraftQueryCache;
-  setDraftSession: SetDraftSession;
-  setDraftSaveStatus: SetDraftSaveStatus;
-  currentDraftPayloadSignature: string;
-  refreshWorkspaceFilesAfterSave: boolean;
-};
-
-type SaveFailureContext = {
-  refs: DraftAttemptRefs;
-  saveAttempt: DraftSaveAttempt;
-  setDraftSession: SetDraftSession;
-  setDraftSaveStatus: SetDraftSaveStatus;
-  currentDraftPayloadSignature: string;
-};
+type SaveResolutionContext = PerformCanvasDraftSaveArgs & { saveAttempt: DraftSaveAttempt };
 
 export type PerformCanvasDraftSaveArgs = {
   refs: DraftAttemptRefs;
@@ -100,88 +86,93 @@ function resolveDraftSaveSuccess(
   }
 }
 
-function resolveDraftSaveFailure({
-  refs,
-  saveAttempt,
-  setDraftSession,
-  setDraftSaveStatus,
-  currentDraftPayloadSignature,
-}: SaveFailureContext) {
+function resolveDraftSaveFailure(
+  reason: WorkspaceFailureReason | undefined,
+  {
+    refs,
+    saveAttempt,
+    setDraftSession,
+    setDraftSaveStatus,
+    currentDraftPayloadSignature,
+  }: SaveResolutionContext
+) {
   if (isStaleSaveResolution(refs, saveAttempt)) {
     return;
   }
 
   refs.activeSaveAttemptRef.current = null;
   refs.confirmedSaveReceiptRef.current = null;
-  restoreEditingAfterSaveFailure(refs, currentDraftPayloadSignature, setDraftSession, (status) =>
-    setDraftSaveStatus(status)
+  restoreEditingAfterSaveFailure(refs, currentDraftPayloadSignature, setDraftSession, (fallback) =>
+    setDraftSaveStatus(reason ?? fallback)
   );
 }
 
-export function performCanvasDraftSave({
+async function writeDraft(
+  context: SaveResolutionContext,
+  expectedRevision: string | null
+): Promise<void> {
+  const { draftRepository, currentDraftPayload, createDraftIdempotencyKey, saveAttempt } = context;
+  let result: CanvasDraftSaveResult;
+  try {
+    result = await draftRepository.saveGraphDraft({
+      draft: currentDraftPayload,
+      expectedRevision,
+      idempotencyKey: createDraftIdempotencyKey(),
+    });
+  } catch (error) {
+    const reason = workspaceFailureReason(error);
+    resolveDraftSaveFailure(reason, context);
+    saveAttempt.settle(reason ? { outcome: 'failed', reason } : { outcome: 'failed' });
+    return;
+  }
+  try {
+    resolveDraftSaveSuccess(result, context);
+  } finally {
+    saveAttempt.settle(result);
+  }
+}
+
+type SaveDecision =
+  | { action: 'reuse'; result: CanvasDraftSaveResult }
+  | { action: 'write'; session: CanvasDraftSession };
+
+function decideNextSave({
   refs,
-  draftRepository,
-  currentDraftPayload,
   draftSession,
-  createDraftIdempotencyKey,
-  setDraftSession,
-  setDraftSaveStatus,
-  draftQueryCache,
   currentDraftPayloadSignature,
-  refreshWorkspaceFilesAfterSave,
-}: PerformCanvasDraftSaveArgs): Promise<DraftSaveCompletion> {
+}: PerformCanvasDraftSaveArgs): SaveDecision {
+  const receipt = refs.confirmedSaveReceiptRef.current;
+  if (receipt?.generation !== refs.saveAttemptGenerationRef.current) {
+    return { action: 'write', session: draftSession };
+  }
+  if (receipt.result.outcome === 'conflict' || receipt.signature === currentDraftPayloadSignature) {
+    return { action: 'reuse', result: receipt.result };
+  }
+  return {
+    action: 'write',
+    session: {
+      ...draftSession,
+      syncState: 'editing',
+      draftRevision: receipt.result.record.revision,
+    },
+  };
+}
+
+export function performCanvasDraftSave(
+  args: PerformCanvasDraftSaveArgs
+): Promise<DraftSaveCompletion> {
+  const { refs, currentDraftPayloadSignature, setDraftSaveStatus, setDraftSession } = args;
   const activeSaveAttempt = refs.activeSaveAttemptRef.current;
   if (activeSaveAttempt != null) return activeSaveAttempt.completion;
 
-  const receipt = refs.confirmedSaveReceiptRef.current;
-  const confirmed = receipt?.generation === refs.saveAttemptGenerationRef.current ? receipt : null;
-  if (confirmed?.result.outcome === 'conflict') {
-    setDraftSaveStatus('idle');
-    return Promise.resolve(confirmed.result);
+  const decision = decideNextSave(args);
+  if (decision.action === 'reuse') {
+    setDraftSaveStatus(decision.result.outcome === 'saved' ? 'saved' : 'idle');
+    return Promise.resolve(decision.result);
   }
-  if (confirmed?.signature === currentDraftPayloadSignature) {
-    setDraftSaveStatus('saved');
-    return Promise.resolve(confirmed.result);
-  }
-  const confirmedRevision =
-    confirmed?.result.outcome === 'saved' ? confirmed.result.record.revision : null;
   const saveAttempt = startNextSaveAttempt(refs, currentDraftPayloadSignature);
-  markDraftSaving(
-    setDraftSession,
-    confirmedRevision == null
-      ? draftSession
-      : { ...draftSession, syncState: 'editing', draftRevision: confirmedRevision }
-  );
+  markDraftSaving(setDraftSession, decision.session);
   setDraftSaveStatus('saving');
-
-  void (async () => {
-    try {
-      const result = await draftRepository.saveGraphDraft({
-        draft: currentDraftPayload,
-        expectedRevision: confirmedRevision ?? draftSession.draftRevision,
-        idempotencyKey: createDraftIdempotencyKey(),
-      });
-      resolveDraftSaveSuccess(result, {
-        refs,
-        saveAttempt,
-        draftQueryCache,
-        setDraftSession,
-        setDraftSaveStatus,
-        currentDraftPayloadSignature,
-        refreshWorkspaceFilesAfterSave,
-      });
-      saveAttempt.settle(result);
-    } catch {
-      resolveDraftSaveFailure({
-        refs,
-        saveAttempt,
-        setDraftSession,
-        setDraftSaveStatus,
-        currentDraftPayloadSignature,
-      });
-      saveAttempt.settle({ outcome: 'failed' });
-    }
-  })();
-
+  void writeDraft({ ...args, saveAttempt }, decision.session.draftRevision);
   return saveAttempt.completion;
 }

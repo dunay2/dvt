@@ -144,6 +144,43 @@ another suite catalog, runner or command/query rail.
   longer consumes the browser lifecycle's deadline. The CI worker cap still
   trades parallelism for memory and process-exit stability; ordinary PRs remain
   on changed-suite routing. This is not a timeout increase or evidence waiver.
+- [Post-import Python revisions](https://github.com/dunay2/dvt/issues/4314#issuecomment-7899795502)
+  use the available protected runtime. A Node fixture writes one fixed Python
+  example to an existing model folder in the runner's disposable workspace.
+  It accepts neither file names nor content from the browser, refuses links,
+  ambiguous projects and overwrites, and grants no additional product file
+  access. The runner owns disposal. The proof checks a new import and an
+  adopted project against the same physical files before running independent
+  SQL on PostgreSQL.
+- Each Cypress Flow and dbt exercise is owned by its real runtime. The
+  protected graph, source, save and file exercises need the available
+  worker. The shared frame sampler also has a controlled consumer. Validate
+  the physical helper closure and the independent keyboard and graph
+  consumer lists when admitting a new proof.
+- The typed PostgreSQL JOIN proof creates two source tables only in the
+  selected closure's disposable database. Use native Chrome with
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.
+  Import both inputs through the authenticated dialog, connect the Reads,
+  reload, preview and publish the same model. Match the exact result bag
+  and the destination column types against the scoped publication token.
+  A controlled editor response cannot establish database fidelity.
+- The [Airflow exercise](graph/dbt-project-import-and-source-authority-component.md#orchestrate-an-admitted-run-with-apache-airflow)
+  uses the available Temporal worker and native Chrome. Run
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts`
+  with `DVT_SELECTED_CLOSURE_CYPRESS_RUNTIME=native` and a Linux Docker
+  engine. Only that selected spec can request the fixed Airflow proof.
+  The launcher owns the disposable identity and the API address.
+  The Docker client uses a pinned official image with a read-only root
+  filesystem, a read-only DAG file and memory-backed state. Pass the
+  temporary proof credentials over standard input. Never forward a user
+  profile or Docker socket. Reject an unknown origin, invalid lease or
+  unexpected result before reporting acceptance. Keep the public receipt
+  decoder independent of the process that handles the disposable token.
+- The ephemeral API started by the selected-closure proof has an empty
+  local dbt package approval list unless the selected specs include the
+  exact package exercise. That exercise pins the reviewed name, version and
+  digest independently of the files submitted by the browser. The proof
+  never inherits operator approvals or changes the application default.
 - Test support under `apps/web/src/testing/**` remains test-only and must not
   become a production adapter surface.
 - `vitest*.config.ts` files are adapters over the suite catalog. They do not own

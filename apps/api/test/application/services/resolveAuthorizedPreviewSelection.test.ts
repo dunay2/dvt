@@ -115,7 +115,11 @@ describe('ResolveAuthorizedPreviewSelectionService authority routing', () => {
           nodes: [
             {
               ...GRAPH_SOURCE.nodes[0]!,
-              stepTypeConfig: { custom: { dbtStepSelector: COMPILED_MODEL_SELECTOR } },
+              stepTypeConfig: {
+                custom: { dbtStepSelector: COMPILED_MODEL_SELECTOR },
+                parameterSetSha256: expect.stringMatching(/^[a-f0-9]{64}$/u),
+                dbtInvocationSha256: expect.stringMatching(/^[a-f0-9]{64}$/u),
+              },
             },
           ],
         },

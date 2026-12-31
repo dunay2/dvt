@@ -170,9 +170,11 @@ flowchart LR
   Context[Actual scope snapshot or root changes] --> Retire[Retire prior session and late replies]
 ```
 
-The selected directory supplies the relative draft path. A resolved dbt root is
-prepended once; without one, the destination is the displayed authorized workspace
-root. Successful empty queries permit an explicit creation attempt. Pending or
+The selected directory supplies the relative draft path. Both an empty root
+and `.` keep every segment of the workspace path. For a nested root, strip
+only the exact parent prefix on selection and prepend it once on submission.
+New and Import share this path policy, independent of the receipt state
+machine that enforces a single publication. Successful empty queries permit an explicit creation attempt. Pending or
 failed queries disable the two file actions; the independent **Import dbt
 project** action keeps its existing availability. Query success grants no write
 permission: the server still authorizes `workspaceFilesSave` and enforces its
@@ -466,6 +468,52 @@ defines the negative paths and full reload proof.
 Preview remains its existing explicit protected sampling query, sharing native
 compilation evidence. See the [prospective rationale and negative test matrix](https://github.com/dunay2/dvt/issues/3747#issuecomment-6657808041).
 
+### Inspect a dbt model in Flow
+
+[Issue 3789](https://github.com/dunay2/dvt/issues/3789#issuecomment-7893964781)
+uses the accepted Code file as its origin. Before this change, the placement
+projection and the inline detail could both describe an input, but switching
+tabs could only reveal the entire editable layout. A placement may be absent
+or there may be several instances of one definition. Reusing an instance as
+the selected resource would give the wrong answer in either case.
+
+```mermaid
+flowchart LR
+  Code[Accepted project SQL file] --> Origin[Scoped model identity]
+  Analysis[AnalyzeSelectedDbtModel on request] --> Reference[Verified inline reference]
+  Reference --> Focus[Optional focus ID]
+  Manifest[ProjectDbtGraphFromFiles] --> Origin
+  Origin --> Dependencies[Direct dependency edges and their endpoints]
+  Focus --> Dependencies
+  Dependencies --> Flow[Read-only Flow]
+  Flow --> Admission[Current project file tree and existing file guard]
+  Admission --> Code
+```
+
+- **Read.** The current file, project root and fresh dbt projection must
+  agree. Resolve the file to exactly one model. Filter the native dependency
+  edges by that target before projecting the source IDs and the model through
+  the canonical Canvas adapter. Zero edges means a single model with an empty
+  inputs message. Missing or contradictory identities block the inspection.
+  Inspecting an inline reference additionally requires current region evidence.
+  A stale analysis or broken reference cannot reveal a guessed node.
+- **Navigate.** `SelectCanvasWorkbenchTab` activates Flow for inspection.
+  `RenderCanvasGraphBase` and the existing layout algorithm display the
+  dependency projection. `FocusCanvasGraphNode` reveals the requested resource
+  in that frame. Keyboard and pointer share the file opener. The retained Code
+  surface owns the buffer, tree and pending navigation guard throughout.
+- **Return.** Only a current project file admitted by `ListWorkspaceFiles`
+  and `GetWorkspaceFileContent` can be a destination. An external package,
+  missing definition or inaccessible file cannot turn into a workspace path.
+  Preserve the session's read-only posture and restore focus on return.
+  Revision or workspace changes invalidate the inspection. The normal Flow
+  camera, placement, draft and execution selection remain independent.
+- **Verify.** The native project exercise uses the relocated
+  `models/ventas_por_cliente.sql` and the two inputs `clientes` and `pedidos`.
+  It checks the three identities, two edges, keyboard focus, a return to the
+  original file and a model without inputs. Navigation sends no file or
+  graph write, preview or Run. Editing inline components belongs to #3750.
+
 ### Current-file compilation and materialization
 
 The [typed run parameter proposal](../../../adr/ADR-0071-typed-parameters-for-model-execution.md)
@@ -474,6 +522,38 @@ its accepted plan. Compile and Run open the same parameter dialog. Confirming
 Compile forwards the overrides for server-side validation. Confirming Run
 compiles and proceeds only on the resulting accepted plan. The existing
 unparameterized command flow remains available for other models.
+
+The [file Run recovery exercise](https://github.com/dunay2/dvt/issues/4314#issuecomment-7900272601)
+follows [ADR-0072](../../../adr/ADR-0072-start-run-request-replay.md). A lost
+receipt was previously followed by another parameterized Preview. This could
+select a different PlanRef and therefore create a second Run.
+
+```mermaid
+flowchart LR
+  A[Run an accepted file plan] --> B{Receipt}
+  B -->|Accepted| C[Open the returned Run]
+  B -->|Uncertain| D[Retain the plan and the pending attempt]
+  D --> E[Explicit recovery with fresh admission]
+  E --> F{Same actor, request and stored attempt}
+  F -->|Yes| G[StartRun with the original key]
+  G --> B
+  F -->|No| H[Stop without sending a command]
+  B -->|Expired| I[Require a new intentional Run]
+```
+
+Only a new intentional parameterized Run requires a fresh Preview. Within
+the current accepted file session, receipt recovery keeps the plan fixed,
+rechecks the file revision and uses the existing Run action. The button and
+status describe recovery until it settles. A different principal, workspace,
+file, revision, target or grant retires that session. The adapter checks an
+opaque reference against the pending key for this actor and exact request.
+A missing or replaced key cannot turn recovery into a new submission.
+An HTTP timeout or unclassified server failure does not establish that the
+command was rejected. Keep its original error as the cause and offer the
+same recovery as for an unreadable receipt. Recognized domain rejections
+and explicit expiration retain their own messages.
+The request body and stored tab data remain unchanged. No automatic retry
+or parameter persistence is introduced.
 
 The model command bar has a different intent from reference inspection.
 **Compile** prepares the selected SQL model through existing `PreviewPlan`

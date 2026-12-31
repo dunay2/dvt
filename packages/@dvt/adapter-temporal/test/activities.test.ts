@@ -753,6 +753,9 @@ describe('stepActivities', () => {
         'DBT_TEST',
         'DBT_SNAPSHOT',
         'DBT_SEED',
+        'DBT_BUILD',
+        'DBT_SOURCE_FRESHNESS',
+        'DBT_DOCS',
       ]);
       expect([...registry.keys()]).toEqual([...TEMPORAL_DBT_PLUGIN_EXECUTABLE_STEP_KINDS]);
       expect(registry.has('DBT_RUN')).toBe(false);

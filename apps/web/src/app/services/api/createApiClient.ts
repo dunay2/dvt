@@ -1,6 +1,8 @@
 /** Owned concern: create typed frontend API clients with normalized auth, session headers, and transport errors. */
 
-import { readGrantedWorkspaceScope } from '../session/workspaceScopeSelectionPort';
+import type { WorkspaceScope } from '../../ports/sessionContext';
+import { captureApiRequestContext, type ApiRequestContext } from './apiRequestContext';
+import { SessionContextDiscardedError } from '../session/sessionContextPublication';
 import { canRefreshApiBearerToken, resolveApiBearerTokenForRequest } from './apiAuthConfig';
 
 export type ApiErrorCategory =
@@ -33,6 +35,7 @@ export type ApiRequestInit = Omit<RequestInit, 'body' | 'headers'> & {
   body?: BodyInit | null;
   headers?: HeadersInit;
   includeSessionHeaders?: boolean;
+  workspaceScope?: Readonly<WorkspaceScope>;
   jsonBody?: unknown;
 };
 
@@ -123,7 +126,7 @@ async function parseBody(response: Response): Promise<unknown> {
   return textBody.length > 0 ? textBody : null;
 }
 
-function toApiError(params: {
+export function toApiError(params: {
   endpoint: string;
   statusCode: number | null;
   responseBody?: unknown;
@@ -142,24 +145,66 @@ function toApiError(params: {
   });
 }
 
+export function unreadableApiResponse(
+  endpoint: string,
+  statusCode: number,
+  cause?: unknown
+): ApiError {
+  return new ApiError({
+    message: `Response from ${endpoint} could not be read (${statusCode})`,
+    endpoint,
+    statusCode,
+    category: 'response',
+    cause,
+  });
+}
+
+export async function readApiJsonResponse(endpoint: string, response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return undefined;
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = await parseBody(response);
+  } catch (cause) {
+    if (!response.ok) {
+      throw toApiError({ endpoint, statusCode: response.status, cause });
+    }
+    throw unreadableApiResponse(endpoint, response.status, cause);
+  }
+
+  if (!response.ok) {
+    throw toApiError({
+      endpoint,
+      statusCode: response.status,
+      responseBody: parsedBody,
+    });
+  }
+
+  return parsedBody;
+}
+
 async function buildHeaders(
   customHeaders: HeadersInit | undefined,
-  includeSessionHeaders: boolean,
-  options: { forceRefreshBearerToken?: boolean } = {}
+  { scope, signal, assertCurrent }: ApiRequestContext,
+  forceRefresh: boolean
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
   const bearerToken = await resolveApiBearerTokenForRequest(import.meta.env, {
-    forceRefresh: options.forceRefreshBearerToken,
+    forceRefresh,
+    signal,
+    assertCurrent,
   });
 
   if (bearerToken) {
     headers.Authorization = `Bearer ${bearerToken}`;
   }
 
-  if (includeSessionHeaders) {
-    const { tenantId, projectId, environmentId, targetAdapter } = readGrantedWorkspaceScope();
+  if (scope) {
+    const { tenantId, projectId, environmentId, targetAdapter } = scope;
     headers['X-Tenant-Id'] = tenantId;
     headers['X-Project-Id'] = projectId;
     headers['X-Environment-Id'] = environmentId;
@@ -194,46 +239,56 @@ function canRetryRequestBody(body: BodyInit | null | undefined): boolean {
   return body == null || typeof body === 'string';
 }
 
+function shouldRefreshBearer(response: Response, body: BodyInit | null | undefined): boolean {
+  return response.status === 401 && canRefreshApiBearerToken() && canRetryRequestBody(body);
+}
+
+function requestFailure({
+  cause,
+  endpoint,
+  signal,
+}: Readonly<{ cause: unknown; endpoint: string; signal?: AbortSignal | null }>): Error {
+  signal?.throwIfAborted();
+  if (cause instanceof SessionContextDiscardedError) return cause;
+  return toApiError({ endpoint, statusCode: null, cause });
+}
+
 export function createApiClient(baseUrl = resolveApiBaseUrl()): ApiClient {
   const normalizedBaseUrl = apiBaseUrlRuntime.normalize(baseUrl);
 
   async function requestRaw(endpoint: string, init: ApiRequestInit = {}): Promise<Response> {
-    const { includeSessionHeaders = true, jsonBody, headers: customHeaders, ...requestInit } = init;
+    const {
+      includeSessionHeaders,
+      workspaceScope,
+      jsonBody,
+      headers: customHeaders,
+      ...requestInit
+    } = init;
 
-    let body: BodyInit | null | undefined = requestInit.body;
-    if (jsonBody !== undefined) {
-      body = JSON.stringify(jsonBody);
-    }
-
-    async function dispatchRequest(forceRefreshBearerToken = false): Promise<Response> {
-      const headers = await buildHeaders(customHeaders, includeSessionHeaders, {
-        forceRefreshBearerToken,
-      });
-
-      if (jsonBody !== undefined) {
-        headers['Content-Type'] = 'application/json';
-      }
-
-      return await fetch(apiBaseUrlRuntime.buildRequestUrl(endpoint, normalizedBaseUrl), {
-        ...requestInit,
-        headers,
-        body,
-      });
-    }
+    const body = jsonBody === undefined ? requestInit.body : JSON.stringify(jsonBody);
 
     try {
-      const response = await dispatchRequest();
-      if (response.status !== 401 || !canRefreshApiBearerToken() || !canRetryRequestBody(body)) {
+      const context = captureApiRequestContext({
+        includeSessionHeaders,
+        workspaceScope,
+        signal: requestInit.signal,
+      });
+      const dispatchRequest = async (forceRefresh = false): Promise<Response> => {
+        const headers = await buildHeaders(customHeaders, context, forceRefresh);
+        context.assertCurrent();
+        if (jsonBody !== undefined) headers['Content-Type'] = 'application/json';
+        const response = await fetch(
+          apiBaseUrlRuntime.buildRequestUrl(endpoint, normalizedBaseUrl),
+          { ...requestInit, headers, body }
+        );
+        context.assertCurrent();
         return response;
-      }
-
+      };
+      const response = await dispatchRequest();
+      if (!shouldRefreshBearer(response, body)) return response;
       return await dispatchRequest(true);
     } catch (error) {
-      throw toApiError({
-        endpoint,
-        statusCode: null,
-        cause: error,
-      });
+      throw requestFailure({ cause: error, endpoint, signal: requestInit.signal });
     }
   }
 
@@ -243,35 +298,7 @@ export function createApiClient(baseUrl = resolveApiBaseUrl()): ApiClient {
   ): Promise<TResponse> {
     const response = await requestRaw(endpoint, init);
 
-    if (response.status === 204) {
-      return undefined as TResponse;
-    }
-
-    let parsedBody: unknown;
-    try {
-      parsedBody = await parseBody(response);
-    } catch (cause) {
-      if (!response.ok) {
-        throw toApiError({ endpoint, statusCode: response.status, cause });
-      }
-      throw new ApiError({
-        message: `Response from ${endpoint} could not be read (${response.status})`,
-        endpoint,
-        statusCode: response.status,
-        category: 'response',
-        cause,
-      });
-    }
-
-    if (!response.ok) {
-      throw toApiError({
-        endpoint,
-        statusCode: response.status,
-        responseBody: parsedBody,
-      });
-    }
-
-    return parsedBody as TResponse;
+    return (await readApiJsonResponse(endpoint, response)) as TResponse;
   }
 
   return {

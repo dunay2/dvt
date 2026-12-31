@@ -1,4 +1,5 @@
 /** Owned concern: import validated Canvas project snapshots through the authoritative draft save rail. */
+import { failedDraftStatus } from './canvasDraftSaveFailure';
 import { toast } from 'sonner';
 
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
@@ -62,8 +63,8 @@ export async function executeImportProjectSnapshotCommand({
       setDraftSession,
       setDraftSaveStatus,
     });
-  } catch {
-    setDraftSaveStatus('failed');
+  } catch (error) {
+    setDraftSaveStatus(failedDraftStatus(error));
     toast.error(canvasViewCopy.projectSnapshotImportFailedMessage);
   }
 }

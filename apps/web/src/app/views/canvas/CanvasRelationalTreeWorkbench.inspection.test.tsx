@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Owned concern: relational workbench inspection behavior. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { assert, beforeEach, describe, expect, it } from 'vitest';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';

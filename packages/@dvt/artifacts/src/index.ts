@@ -74,6 +74,11 @@ export {
   type ReadArtifactBytesOptions,
   type ReadArtifactResult,
 } from './runtime/readArtifactBytes.js';
+export {
+  resolveContentAddressedArtifactRuntime,
+  type ArtifactStorageSettings,
+  type ContentAddressedArtifactRuntime,
+} from './contentAddressed/resolveContentAddressedArtifactRuntime.js';
 export { readVerifiedArtifactBytes } from './runtime/readVerifiedArtifactBytes.js';
 export {
   resolveRunExecutionContextArtifactStore,

@@ -31,6 +31,40 @@ describe('dbt Model input cards', () => {
     node('sales', 'transform'),
   ];
 
+  it('distinguishes similar resources even when their short IDs collide', () => {
+    const upstream = ['west-173a', 'east-173a', 'north-726b'].map((id) => ({
+      ...node(id, 'input'),
+      name: 'Sales',
+    }));
+    const { inputsByModelId } = indexCanvasModelInputCards(
+      [...upstream, node('total', 'transform')],
+      upstream.map((item) => edge(item.id, 'total'))
+    );
+    expect(inputsByModelId.get('total')?.map(({ label }) => label)).toEqual([
+      'Sales · #west-173a',
+      'Sales · #east-173a',
+      'Sales · #726b',
+    ]);
+    expect(upstream.map((item) => item.name)).toEqual(['Sales', 'Sales', 'Sales']);
+  });
+
+  it('keeps homonymous sources independently inspectable in a compact model', () => {
+    const inputs = ['west-173a', 'north-726b'].map((id) => ({
+      id,
+      position: { x: 0, y: 0 },
+      data: { name: 'Orders', flowConsumers: new Set(['model']) },
+    }));
+    const target = { id: 'model', position: { x: 10, y: 0 }, data: {} };
+    const result = projectCanvasCompactedSources(
+      { nodes: [...inputs, target], edges: [] },
+      'group'
+    );
+    expect(result.nodes.find((item) => item.id === 'model')?.data.groupedSources).toMatchObject([
+      { sourceId: 'west-173a', label: 'Orders · #173a' },
+      { sourceId: 'north-726b', label: 'Orders · #726b' },
+    ]);
+  });
+
   it('groups resolved resources by stable identity and retains their fields', () => {
     const projection = indexCanvasModelInputCards(nodes, [
       edge('customer', 'sales'),

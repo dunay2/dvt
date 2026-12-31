@@ -6,10 +6,13 @@ import type {
   CancelRunReceipt,
   CanvasAuthoringAuthorityBinding,
   DvtPostgresPublicationEvidence,
+  DbtStepEvidence,
+  DbtTestFailureSample,
   ExecutionSelection,
   RecoverRunReceipt,
   RunControlAvailability,
   RunControlUnavailableReason,
+  RunProvenanceChain,
 } from '@dvt/contracts';
 import type { PlanRef, RunEvent } from '../types/engine';
 import type { WorkspaceScope } from './sessionContext';
@@ -22,6 +25,8 @@ export type StartRunInput = {
   planRef: PlanRef;
   workspaceScope: WorkspaceScope;
   selection: ExecutionSelection;
+  /** Local proof of a pending attempt. It never forms part of the StartRun payload. */
+  readonly retryOf?: string;
 };
 
 export type RunStartReceipt = {
@@ -32,8 +37,14 @@ export type RunStartReceipt = {
 };
 
 export class RunStartReceiptUnavailableError extends Error {
-  constructor(cause: unknown) {
-    super('Run receipt unavailable. Retry the same plan to recover this request.', { cause });
+  constructor(
+    readonly attemptId: string,
+    options: Readonly<ErrorOptions & { message?: string | undefined }> = {}
+  ) {
+    super(
+      options.message ?? 'Run receipt unavailable. Retry the same plan to recover this request.',
+      options
+    );
     this.name = 'RunStartReceiptUnavailableError';
   }
 }
@@ -80,31 +91,6 @@ export type RunPlanExecutionSummary = {
   stepCount: number;
   sourceTables: readonly string[];
   sinkTables: readonly string[];
-};
-
-export type RunGitArtifactRef = {
-  repo: string;
-  path: string;
-  ref?: string;
-  commitSha?: string;
-  contentSha256?: string;
-};
-
-export type RunPersistedPlanProvenance = {
-  planRecordId: string;
-  planVersion: string;
-  sourceRef: string;
-  canonicalPlanSha256: string;
-};
-
-export type RunAuthoringProvenance = {
-  graphArtifact?: RunGitArtifactRef;
-  sqlArtifact?: RunGitArtifactRef;
-};
-
-export type RunProvenanceChain = {
-  persistedPlan: RunPersistedPlanProvenance;
-  authoring?: RunAuthoringProvenance;
 };
 
 export type RunDiagnosticPointer = {
@@ -195,5 +181,10 @@ export interface IRunsPort {
   startRun: (input: StartRunInput) => Promise<RunStartReceipt>;
   cancelRun: (runId: string) => Promise<CancelRunReceipt>;
   recoverRun: (runId: string) => Promise<RecoverRunReceipt>;
+  readDbtTestFailureSample: (
+    event: RunEvent,
+    invocationId: string
+  ) => Promise<DbtTestFailureSample>;
+  readDbtStepEvidence: (event: RunEvent) => Promise<DbtStepEvidence>;
   listRunEvents: (runId: string, afterSeq?: number) => Promise<RunEventTimelinePage>;
 }

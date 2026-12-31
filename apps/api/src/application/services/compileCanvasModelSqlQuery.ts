@@ -32,7 +32,10 @@ import {
 import { parserDiagnostic, sourceDiagnostic } from './canvasModelSqlDiagnostics.js';
 import { admitsSavedSqlBindings, missingSqlInputBindings } from './canvasModelSqlInputSelection.js';
 import { hasUnchangedSqlReadType } from './canvasModelSqlReadSchema.js';
-import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
+import {
+  parsePostgresSelect,
+  parsePostgresTransformSqlStructure,
+} from './postgresTransformSqlPolicy.js';
 import { savedSqlBuffer } from './projectCanvasModelSqlContextQuery.js';
 
 function modelProposal(
@@ -72,31 +75,35 @@ function requireCurrentSqlContext(
     throw new CanvasModelSqlUnavailableError('stale_context');
 }
 
-async function retainedSqlProjection(
-  { source, graph }: PreparedCanvasModelSqlContext,
-  sql: string
-): Promise<ReturnType<typeof compileModelSqlSource> | null> {
-  const document = source.currentDocument;
-  if (document == null) return null;
-  const projection = await savedSqlBuffer(source);
-  if (projection.sql !== sql || !admitsSavedSqlBindings(graph, document)) return null;
-  return { document, inputAdditions: [] };
+function statementIdentity(ast: PostgresAstNode): string {
+  return JSON.stringify(ast, (key, value: unknown) =>
+    key === 'location' && typeof value === 'number' ? undefined : value
+  );
 }
 
-async function proposePreparedSql(
+async function reproducesProjection(
+  sql: string,
   ast: PostgresAstNode,
-  prepared: PreparedCanvasModelSqlContext,
-  sql: string
-): Promise<ReturnType<typeof compileModelSqlSource>> {
-  const { source } = prepared;
-  const retained = await retainedSqlProjection(prepared, sql);
-  if (retained != null && source.inputs.every(hasUnchangedSqlReadType)) return retained;
-  try {
-    return compileModelSqlSource(ast, source);
-  } catch (error) {
-    if (error instanceof ModelSqlSourceError && retained != null) return retained;
-    throw error;
-  }
+  projection: string | null
+): Promise<boolean> {
+  if (projection == null) return false;
+  if (projection === sql) return true;
+  const stored = await parsePostgresSelect(projection);
+  return stored.status === 'valid' && statementIdentity(stored.ast) === statementIdentity(ast);
+}
+
+async function retainedSqlProjection(
+  { source, graph }: PreparedCanvasModelSqlContext,
+  sql: string,
+  ast: PostgresAstNode
+): Promise<ReturnType<typeof compileModelSqlSource> | null> {
+  const document = source.currentDocument;
+  if (!document) return null;
+  const projection = await savedSqlBuffer(source);
+  if (!(await reproducesProjection(sql, ast, projection.sql))) return null;
+  if (!admitsSavedSqlBindings(graph, document)) return null;
+  if (!source.inputs.every(hasUnchangedSqlReadType)) return null;
+  return { document, inputAdditions: [] };
 }
 
 export class CompileCanvasModelSqlQuery {
@@ -153,7 +160,8 @@ export async function compilePreparedCanvasSql(
     }),
   });
   try {
-    return valid(await proposePreparedSql(parsed.ast, prepared, input.sql));
+    const retained = await retainedSqlProjection(prepared, input.sql, parsed.ast);
+    return valid(retained ?? compileModelSqlSource(parsed.ast, prepared.source));
   } catch (error) {
     if (!(error instanceof ModelSqlSourceError)) throw error;
     return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);

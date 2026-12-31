@@ -16,6 +16,28 @@ import type { CanvasShellProps } from './canvasShell.types';
 import type { ImportSourcesResult } from '../../ports/workspace';
 import { buildGraphDraftSourceImportResult } from '../../../testing/sourceImportTestFixtures';
 
+function projectImport(): ReturnType<typeof DbtProjectImportResultSchema.parse> {
+  return DbtProjectImportResultSchema.parse({
+    schemaVersion: 'dbt-project-import-result.v1',
+    success: true,
+    idempotencyKey: 'dbt-project-import:warehouse-analytics:1',
+    authorityBinding: {
+      schemaVersion: 'canvas-authoring-authority-binding.v1',
+      canvasId: 'warehouse-analytics',
+      authority: { kind: 'dbt-project-files', projectRoot: 'analytics' },
+    },
+    projectRevision: {
+      projectRoot: 'analytics',
+      contentSetSha256: '1'.repeat(64),
+      analyzedAt: '2026-07-15T10:00:01.000Z',
+      analyzerVersion: 'dbt-cli-v1',
+    },
+    analysisSha256: '2'.repeat(64),
+    projectedResourceCount: 8,
+    importedAt: '2026-07-15T10:00:02.000Z',
+  });
+}
+
 const shellState = getCanvasShellState();
 type DialogViewportCommand = 'onOpenCanvasSettings';
 
@@ -176,25 +198,7 @@ describe('CanvasShell contextual dialogs', () => {
 
   it('imports a dbt project from Code and delegates navigation from the server receipt', async () => {
     const onDbtProjectImported = vi.fn();
-    const result = DbtProjectImportResultSchema.parse({
-      schemaVersion: 'dbt-project-import-result.v1',
-      success: true,
-      idempotencyKey: 'dbt-project-import:warehouse-analytics:1',
-      authorityBinding: {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'warehouse-analytics',
-        authority: { kind: 'dbt-project-files', projectRoot: 'analytics' },
-      },
-      projectRevision: {
-        projectRoot: 'analytics',
-        contentSetSha256: '1'.repeat(64),
-        analyzedAt: '2026-07-15T10:00:01.000Z',
-        analyzerVersion: 'dbt-cli-v1',
-      },
-      analysisSha256: '2'.repeat(64),
-      projectedResourceCount: 8,
-      importedAt: '2026-07-15T10:00:02.000Z',
-    });
+    const result = projectImport();
 
     await renderShell({ onDbtProjectImported });
 
@@ -237,6 +241,7 @@ describe('CanvasShell contextual dialogs', () => {
 
   it('retains a dbt source-binding continuation until a successful source import', async () => {
     const onConsumed = vi.fn();
+    const onDismiss = vi.fn();
     const sourceTableDeclarations = [
       {
         uniqueId: 'source.analytics.raw.orders',
@@ -250,11 +255,12 @@ describe('CanvasShell contextual dialogs', () => {
     ] as const;
 
     await renderShell({
-      sourceImportInitialSelection: {
-        kind: 'dbt-source-binding',
-        sourceTableDeclarations,
+      sourceImportContinuation: {
+        initialSelection: { kind: 'dbt-source-binding', sourceTableDeclarations },
+        autoOpen: true,
+        onDismiss,
+        onComplete: onConsumed,
       },
-      onSourceImportInitialSelectionConsumed: onConsumed,
     });
 
     expect(shellState.sourceImportWizardProps).toMatchObject({
@@ -274,6 +280,7 @@ describe('CanvasShell contextual dialogs', () => {
       close?.();
     });
     expect(shellState.sourceImportWizardProps).toBeNull();
+    expect(onDismiss).toHaveBeenCalledOnce();
     expect(onConsumed).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -295,6 +302,18 @@ describe('CanvasShell contextual dialogs', () => {
       const complete = shellState.sourceImportWizardProps?.onComplete as
         ((result: ImportSourcesResult) => void) | undefined;
       complete?.(buildGraphDraftSourceImportResult());
+      expect(onConsumed).not.toHaveBeenCalled();
+      const { authorityBinding, projectRevision, analysisSha256 } = projectImport();
+      complete?.({
+        ...buildGraphDraftSourceImportResult(),
+        authorityBinding,
+        outcome: {
+          kind: 'dbt-project-files',
+          projectRevision,
+          analysisSha256,
+          projectedSourceUniqueIds: ['source.analytics.raw.orders'],
+        },
+      });
     });
     expect(onConsumed).toHaveBeenCalledTimes(1);
   });

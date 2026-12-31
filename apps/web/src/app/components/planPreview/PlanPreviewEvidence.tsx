@@ -135,6 +135,15 @@ function PlanPreviewProvenanceFields({
     const fields = [
       { label: messages.planPreviewCanvasLabel, value: provenance.canvasId, long: true },
       { label: messages.planPreviewProjectRootLabel, value: provenance.projectRoot, long: true },
+      ...(provenance.operation
+        ? [
+            {
+              label: 'dbt ' + provenance.operation.command,
+              value: provenance.operation.resourceId,
+              long: true,
+            },
+          ]
+        : []),
       { label: messages.planPreviewDbtVersionLabel, value: provenance.dbtVersion },
       {
         label: messages.planPreviewProjectRevisionLabel,

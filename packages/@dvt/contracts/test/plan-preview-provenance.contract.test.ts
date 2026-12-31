@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DbtProjectGraphProjectionSchema,
+  matchesDbtModelSql,
+  parsePlanPreviewPersistResponse,
+  parsePlanPreviewRequest,
   PLAN_PREVIEW_PROVENANCE_KIND,
   PlanPreviewProvenanceSchema,
   StoredPlanPreviewProvenanceSchema,
 } from '../src/index.js';
+
+import { VALID_EXECUTION_PLAN_V1_FIXTURE as plan } from './fixtures/planner-contract.fixtures.js';
 
 const FILE_AUTHORITY = {
   schemaVersion: 'canvas-authoring-authority-binding.v1',
@@ -36,6 +41,87 @@ const DBT_PROVENANCE = {
   selectedUniqueIds: ['model.analytics.orders'],
   executionTarget: EXECUTION_TARGET,
 } as const;
+
+describe('Inspect an authorized dbt model compilation', () => {
+  const uniqueId = DBT_PROVENANCE.selectedUniqueIds[0];
+  const inspectDbtModel = { uniqueId, fileSha256: 'd'.repeat(64) };
+  const dbtModelSql = {
+    ...inspectDbtModel,
+    originalFilePath: 'models/orders.sql',
+    dependencyUniqueIds: ['model.analytics.customers'],
+    compiledSql: 'select 1',
+  };
+  const { planId, planVersion, schemaVersion } = plan.metadata;
+  const response = {
+    previewProfile: 'planner-generic-v1',
+    plan,
+    planRef: {
+      uri: 'dvt-plan://plans/orders',
+      sha256: 'c'.repeat(64),
+      planId,
+      planVersion,
+      schemaVersion,
+    },
+    persisted: { planRecordId: planId, canonicalPlanSha256: 'c'.repeat(64) },
+    validation: { valid: true, warnings: [] },
+    provenance: DBT_PROVENANCE,
+    dbtModelSql,
+  };
+  it('binds accepted SQL to the selected step and file revision', () => {
+    const result = parsePlanPreviewPersistResponse(response).dbtModelSql;
+    expect(result).toEqual(dbtModelSql);
+    expect(matchesDbtModelSql(inspectDbtModel, result)).toBe(true);
+    expect(matchesDbtModelSql({ ...inspectDbtModel, fileSha256: 'f'.repeat(64) }, result)).toBe(
+      false
+    );
+    expect(
+      matchesDbtModelSql({ ...inspectDbtModel, uniqueId: 'model.analytics.customers' }, result)
+    ).toBe(false);
+    expect(matchesDbtModelSql(inspectDbtModel, undefined)).toBe(false);
+  });
+  it.each([
+    { provenance: undefined },
+    { dbtModelSql: { ...dbtModelSql, uniqueId: 'model.analytics.customers' } },
+    { dbtModelSql: { ...dbtModelSql, compiledSql: '' } },
+    { plan: { ...plan, steps: plan.steps.slice(0, 1) } },
+    { plan: { ...plan, steps: [{ stepId: uniqueId, kind: 'DBT_TEST', dependsOn: [] }] } },
+  ])('rejects a receipt outside the selected dbt model %#', (change) => {
+    expect(() => parsePlanPreviewPersistResponse({ ...response, ...change })).toThrow();
+  });
+  const request = {
+    context: {
+      tenantId: 'tenant',
+      projectId: 'project',
+      environmentId: 'dev',
+      runId: 'probe',
+      targetAdapter: 'temporal',
+    },
+    previewProfile: 'planner-generic-v1',
+    persist: true,
+    selection: { mode: 'explicit', nodeIds: [uniqueId] },
+    graphSource: {
+      kind: 'generic-graph-v1',
+      sourceFamily: 'dbt',
+      sourceVersion: '1.0',
+      nodes: [{ nodeId: uniqueId, stepKind: 'DBT_MODEL', dependsOn: [] }],
+    },
+    provenance: DBT_PROVENANCE,
+    inspectDbtModel,
+  };
+  it('allows one selected file and an exact revision, leaving the legacy request intact', () => {
+    expect(parsePlanPreviewRequest(request)).toEqual(request);
+  });
+  it.each([
+    { provenance: undefined },
+    { inspectDbtModel: { ...inspectDbtModel, uniqueId: 'model.analytics.other' } },
+    { inspectDbtModel: { ...inspectDbtModel, uniqueId: 'seed.analytics.orders' } },
+    { inspectDbtModel: { ...inspectDbtModel, compiledSql: 'select 42' } },
+    { inspectDbtModel: { uniqueId, fileSha256: 'no' } },
+    { selection: { mode: 'explicit', nodeIds: ['model.analytics.other'] } },
+  ])('blocks a crossed request %#', (change) => {
+    expect(() => parsePlanPreviewRequest({ ...request, ...change })).toThrow();
+  });
+});
 
 describe('PlanPreviewProvenance.v1', () => {
   it('accepts file-authoritative dbt provenance without credential material', () => {

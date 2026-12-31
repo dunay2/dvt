@@ -8,9 +8,9 @@ import {
 import type {
   DbtProjectFilesAuthorityBinding,
   IDbtProjectGraphQueryPort,
+  DbtProjectGraphRead,
 } from '../../ports/dbtProjectGraph';
-import { ApiError, type ApiClient } from '../api/createApiClient';
-import { readGrantedWorkspaceScope } from '../session/workspaceScopeSelectionPort';
+import { readApiJsonResponse, unreadableApiResponse, type ApiClient } from '../api/createApiClient';
 
 const DBT_PROJECT_GRAPH_ENDPOINT = '/workspace/dbt/graph';
 
@@ -28,41 +28,41 @@ function assertProjectionMatchesAuthority(
   }
 }
 
-function buildDbtProjectGraphEndpoint(binding: DbtProjectFilesAuthorityBinding): string {
+function buildDbtProjectGraphEndpoint(
+  binding: DbtProjectFilesAuthorityBinding,
+  scope: DbtProjectGraphRead['scope']
+): string {
   const parsedBinding = CanvasAuthoringAuthorityBindingSchema.parse(binding);
   if (parsedBinding.authority.kind !== 'dbt-project-files') {
     throw new Error('ProjectDbtGraphFromFiles requires dbt-project-files authority.');
   }
 
-  const { tenantId, projectId, environmentId } = readGrantedWorkspaceScope();
+  const { tenantId, projectId, environmentId } = scope;
   const query = new URLSearchParams({
     tenantId,
     projectId,
     environmentId,
     canvasId: parsedBinding.canvasId,
     projectRoot: parsedBinding.authority.projectRoot,
-    projectionFeature: DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings,
+    projectionFeature: DBT_PROJECT_GRAPH_PROJECTION_FEATURE.analysisFiles,
   });
   return `${DBT_PROJECT_GRAPH_ENDPOINT}?${query.toString()}`;
 }
 
 export function createApiDbtProjectGraphQueryPort(apiClient: ApiClient): IDbtProjectGraphQueryPort {
   return {
-    async getProjectGraph(authorityBinding) {
-      const endpoint = buildDbtProjectGraphEndpoint(authorityBinding);
-      const response = await apiClient.requestRaw(endpoint, { method: 'GET' });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new ApiError({
-          message: `Request to ${endpoint} failed (${response.status})`,
-          endpoint,
-          statusCode: response.status,
-          category: response.status >= 500 ? 'server' : 'client',
-          responseBody: payload,
-        });
-      }
-
-      const projection = DbtProjectGraphProjectionSchema.parse(payload);
+    async getProjectGraph(authorityBinding, { scope, signal }) {
+      const endpoint = buildDbtProjectGraphEndpoint(authorityBinding, scope);
+      const response = await apiClient.requestRaw(endpoint, {
+        method: 'GET',
+        workspaceScope: scope,
+        signal,
+      });
+      const payload = await readApiJsonResponse(endpoint, response);
+      signal.throwIfAborted();
+      const decoded = DbtProjectGraphProjectionSchema.safeParse(payload);
+      if (!decoded.success) throw unreadableApiResponse(endpoint, response.status);
+      const projection = decoded.data;
       assertProjectionMatchesAuthority(authorityBinding, projection);
       return projection;
     },

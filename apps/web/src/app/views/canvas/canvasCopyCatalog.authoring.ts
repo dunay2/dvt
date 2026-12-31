@@ -155,6 +155,21 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorSqlRewrittenMessage: 'Simplification steps: {count}.',
   inspectorSqlRetainedMessage:
     'Original SQL retained. This candidate could not be simplified safely.',
+  inspectorPlanSingle: 'PostgreSQL plan',
+  inspectorPlanRefresh: 'Refresh',
+  inspectorPlanHistory: 'Saved estimates',
+  inspectorPlanRetry: 'Retry',
+  inspectorPlanRevision: 'Revision',
+  inspectorPlanCompare: 'Compare plans',
+  inspectorPlanLoading: 'Requesting PostgreSQL estimates…',
+  inspectorPlanUnavailable:
+    'These plans are unavailable for the displayed SQL. Generate SQL again or check the connection.',
+  inspectorPlanNotice:
+    'PostgreSQL estimates only. EXPLAIN does not run the query or measure duration.',
+  inspectorPlanCost: 'Total cost',
+  inspectorPlanRows: 'Estimated rows',
+  inspectorPlanOperator: 'Operator',
+  inspectorPlanObserved: 'Planning context',
   inspectorSqlTraceLabel: 'Simplification details',
   inspectorSqlProjectionFusionLabel: 'Fuse projections',
   inspectorSqlPredicatePushdownLabel: 'Move predicate to its input',
@@ -184,6 +199,7 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorDbtTableLabel: 'Logical table',
   inspectorDbtDatabaseLabel: 'Database',
   inspectorDbtIdentifierLabel: 'Physical table (identifier)',
+  inspectorDbtModelNameLabel: 'dbt model name',
   inspectorDbtAliasLabel: 'Physical model alias',
   inspectorDbtMaterializedLabel: 'Materialized',
   inspectorDbtOriginLabel: 'Origin',
@@ -200,6 +216,7 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorDbtMaterializedEphemeralLabel: 'ephemeral',
   inspectorDbtTestTitle: 'DBT validation',
   inspectorDbtTestTypeLabel: 'Validation rule',
+  inspectorDbtTestTargetPlaceholder: 'Select a connected model',
   inspectorDbtTestTargetLabel: 'Connected model',
   inspectorDbtTestColumnLabel: 'Target column',
   inspectorDbtTestSeverityLabel: 'Severity',
@@ -311,6 +328,8 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorErrorDbtSourceRequired: 'Source is required.',
   inspectorErrorDbtSchemaRequired: 'Schema is required.',
   inspectorErrorDbtTableRequired: 'Table is required.',
+  inspectorErrorDbtModelNameInvalid:
+    'Use lowercase letters, digits and a single underscore between words. For example, sales_orders.',
   inspectorErrorDbtMaterializationInvalid:
     'Materialization must be view, table, incremental, or ephemeral.',
   inspectorErrorDbtTestTypeInvalid: 'Choose a supported DBT validation rule.',

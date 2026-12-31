@@ -141,6 +141,13 @@ diagnostic: its current empty/all-skipped behavior is not an acceptance receipt.
 The strict repository ruleset and the existing Test Suite fan-in remain enabled;
 they retain every selected browser partition and scenario.
 
+After an interruption, repeat `pnpm verify:prepush -- --base main` on the same
+clean candidate. The Web phase checks the plan and dependencies again, then
+resumes at the first incomplete Vitest command or browser capability. A LIVE
+capability sharing one database runs as a unit. The log identifies each resumed
+command. Progress is local to this worktree for up to 24 hours. A changed
+candidate or execution environment requires new evidence.
+
 Only outer `verify:prepush` writes receipt v2 with
 `purpose: local-push-readiness`, after all selected checks. Inner
 `verify:changed` writes no readiness stamp; a later ADR-0000 failure must leave
@@ -313,11 +320,19 @@ unconfirmed for application-resource cleanup. This boundary is exercised with
 the actual CLI completion block and a real held module child, not only with a
 deferred JavaScript promise.
 
-On Windows, native Cypress runs up to eight admitted specs per invocation to
-bound memory growth. Each invocation must return fully passing evidence for
-its exact set before the next starts. All batches share the same preview or
-LIVE provider lease and the original deadline. Hosted and manual Docker
-execution keep their existing batch sizes.
+Native LIVE Cypress runs up to eight admitted specs per invocation on Windows
+and Linux to bound heap growth. The runner preserves the selected order and
+keeps the same database and services across all children. Each invocation must
+return fully passing evidence for its exact set. A failed child stops admission
+of the next batch. The [Linux failure and decision](https://github.com/dunay2/dvt/issues/4593)
+cover the two shards that exhausted the heap with ten and eleven files.
+The same per-process limit applies to controlled Cypress on Windows. The local
+controlled Chrome command with three explicit
+partitions uses up to two isolated processes against one preview. Each process
+has its own evidence folders. A failure stops new work and the runner waits
+for both processes to retire before closing the preview. The shared deadline
+covers the entire run. LIVE batches execute in order under one provider lease.
+Hosted and manual Docker execution keep their existing batch sizes.
 
 Each completed step reports its identity, elapsed duration, exit/signal and
 outcome. Timeout, cancellation, spawn errors and cleanup failures stop the plan;

@@ -2,31 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { createDbtNodeAuthoringMetadata } from './canvasDbtAuthoringModel';
+import { buildDbtModelNode, buildDbtSourceNode } from './dbtAuthoringFields.test-support';
 import { buildDbtAuthoringModelProjection } from './dbtAuthoringFieldsModel';
-
-function buildDbtSourceNode(id: string, name: string, sourceName: string): CanonicalNode {
-  return {
-    id,
-    name,
-    pluginId: 'dvt',
-    kind: 'dvt:source',
-    role: 'input',
-    status: 'idle',
-    tags: [],
-    metadata: {
-      dbt: {
-        packageName: 'analytics',
-        sourceName,
-        schemaName: 'raw',
-        tableName: 'orders',
-      },
-      columns: [
-        { name: 'order_id', type: 'bigint' },
-        { name: 'customer', type: 'text' },
-      ],
-    },
-  };
-}
 
 function buildWarehouseSourceNode(id: string, name: string): CanonicalNode {
   return {
@@ -101,50 +78,25 @@ function buildObjectFileLoadNode(id: string, name: string): CanonicalNode {
   };
 }
 
-function buildDbtModelNode(id = 'model-orders', name = 'Orders Model'): CanonicalNode {
-  return {
-    id,
-    name,
-    pluginId: 'dvt',
-    kind: 'dvt:transform',
-    role: 'transform',
-    status: 'idle',
-    tags: [],
-    metadata: {
-      dbt: {
-        packageName: 'analytics',
-        materialized: 'view',
-      },
-      columns: [
-        { name: 'order_id', type: 'bigint' },
-        { name: 'customer', type: 'text' },
-      ],
-    },
-  };
+function projectSingleOrigin(
+  source: CanonicalNode,
+  selectedSourceId?: string
+): ReturnType<typeof buildDbtAuthoringModelProjection> {
+  const model = buildDbtModelNode();
+  const defaults = createDbtNodeAuthoringMetadata(model);
+  return buildDbtAuthoringModelProjection({
+    node: model,
+    nodes: [source, model],
+    edges: [{ id: 'origin', sourceId: source.id, targetId: model.id, relation: 'lineage' }],
+    authoringMetadata: selectedSourceId == null ? defaults : { ...defaults, selectedSourceId },
+    kindLabels: { 'dvt:source': 'Source', 'dvt:transform': 'Model' },
+  });
 }
 
 describe('dbtAuthoringFieldsModel', () => {
   it('uses the sole connected origin when no redundant selection metadata exists', () => {
     const source = buildWarehouseSourceNode('warehouse-orders', 'Imported Orders');
-    const model = buildDbtModelNode();
-
-    const projection = buildDbtAuthoringModelProjection({
-      node: model,
-      nodes: [source, model],
-      edges: [
-        {
-          id: 'edge-warehouse-model',
-          sourceId: source.id,
-          targetId: model.id,
-          relation: 'lineage',
-        },
-      ],
-      authoringMetadata: createDbtNodeAuthoringMetadata(model),
-      kindLabels: {
-        'dvt:source': 'Source',
-        'dvt:transform': 'Model',
-      },
-    });
+    const projection = projectSingleOrigin(source);
 
     expect(projection.selectedOriginId).toBe(source.id);
     expect(projection.modelArtifact?.origin.nodeId).toBe(source.id);
@@ -152,28 +104,7 @@ describe('dbtAuthoringFieldsModel', () => {
 
   it('ignores stale selection metadata when one real connected origin remains', () => {
     const source = buildWarehouseSourceNode('warehouse-orders', 'Imported Orders');
-    const model = buildDbtModelNode();
-
-    const projection = buildDbtAuthoringModelProjection({
-      node: model,
-      nodes: [source, model],
-      edges: [
-        {
-          id: 'edge-warehouse-model',
-          sourceId: source.id,
-          targetId: model.id,
-          relation: 'lineage',
-        },
-      ],
-      authoringMetadata: {
-        ...createDbtNodeAuthoringMetadata(model),
-        selectedSourceId: 'detached-source',
-      },
-      kindLabels: {
-        'dvt:source': 'Source',
-        'dvt:transform': 'Model',
-      },
-    });
+    const projection = projectSingleOrigin(source, 'detached-source');
 
     expect(projection.selectedOriginId).toBe(source.id);
     expect(projection.modelArtifact?.origin.nodeId).toBe(source.id);
@@ -212,28 +143,7 @@ describe('dbtAuthoringFieldsModel', () => {
 
   it('projects connected warehouse-source origins as dbt source candidates', () => {
     const source = buildWarehouseSourceNode('warehouse-orders', 'Imported Orders');
-    const model = buildDbtModelNode();
-
-    const projection = buildDbtAuthoringModelProjection({
-      node: model,
-      nodes: [source, model],
-      edges: [
-        {
-          id: 'edge-warehouse-model',
-          sourceId: source.id,
-          targetId: model.id,
-          relation: 'lineage',
-        },
-      ],
-      authoringMetadata: {
-        ...createDbtNodeAuthoringMetadata(model),
-        selectedSourceId: source.id,
-      },
-      kindLabels: {
-        'dvt:source': 'Source',
-        'dvt:transform': 'Model',
-      },
-    });
+    const projection = projectSingleOrigin(source, source.id);
 
     expect(projection.originOptions).toEqual([
       { value: 'warehouse-orders', label: 'Imported Orders (Source)' },
@@ -245,28 +155,7 @@ describe('dbtAuthoringFieldsModel', () => {
 
   it('projects a connected object-file load as the exact PostgreSQL staging origin', () => {
     const source = buildObjectFileLoadNode('object-orders', 'Orders file load');
-    const model = buildDbtModelNode();
-
-    const projection = buildDbtAuthoringModelProjection({
-      node: model,
-      nodes: [source, model],
-      edges: [
-        {
-          id: 'edge-object-model',
-          sourceId: source.id,
-          targetId: model.id,
-          relation: 'lineage',
-        },
-      ],
-      authoringMetadata: {
-        ...createDbtNodeAuthoringMetadata(model),
-        selectedSourceId: source.id,
-      },
-      kindLabels: {
-        'dvt:source': 'Source',
-        'dvt:transform': 'Model',
-      },
-    });
+    const projection = projectSingleOrigin(source, source.id);
 
     expect(projection.originOptions).toEqual([
       { value: 'object-orders', label: 'Orders file load (Source)' },
@@ -279,28 +168,7 @@ describe('dbtAuthoringFieldsModel', () => {
 
   it('generates ref SQL from connected dbt model origins without React presentation state', () => {
     const upstreamModel = buildDbtModelNode('model-upstream', 'Customer Orders');
-    const model = buildDbtModelNode();
-
-    const projection = buildDbtAuthoringModelProjection({
-      node: model,
-      nodes: [upstreamModel, model],
-      edges: [
-        {
-          id: 'edge-upstream-model',
-          sourceId: upstreamModel.id,
-          targetId: model.id,
-          relation: 'lineage',
-        },
-      ],
-      authoringMetadata: {
-        ...createDbtNodeAuthoringMetadata(model),
-        selectedSourceId: upstreamModel.id,
-      },
-      kindLabels: {
-        'dvt:source': 'Source',
-        'dvt:transform': 'Model',
-      },
-    });
+    const projection = projectSingleOrigin(upstreamModel, upstreamModel.id);
 
     expect(projection.modelArtifact?.body).toBe(
       'select\n  origin."order_id" as "order_id",\n  origin."customer" as "customer"\nfrom {{ ref(\'customer_orders\') }} as origin'

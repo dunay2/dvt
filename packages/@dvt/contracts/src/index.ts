@@ -64,7 +64,10 @@ export {
 export * from './contracts/planner/HttpJsonArtifactStepTypeConfig.v1.js';
 export * from './contracts/planner/ObjectFilePostgresDbtBridge.v1.js';
 export * from './contracts/planner/DbtStepSelector.v1.js';
+export * from './contracts/planner/DbtFileResourceSelector.v1.js';
 export * from './contracts/planner/DbtFileExecutionGraph.v1.js';
+export * from './contracts/planner/DbtFileModelCompatibility.v1.js';
+export * from './contracts/planner/DbtFileOperation.v1.js';
 export {
   CURRENT_EXECUTION_PLAN_VERSION,
   EXECUTION_PLAN_VERSION_REGISTRY,
@@ -92,6 +95,7 @@ export type {
 export * from './contracts/planner/PlanExecutionDecision.v1.js';
 export * from './contracts/planner/TransformationFlowPreview.v1.js';
 export * from './contracts/planner/PlanPreviewProvenance.v1.js';
+export * from './contracts/planner/RunPlanProvenance.v1.js';
 export * from './contracts/planner/CanvasAuthoringFieldPolicy.v1.js';
 export {
   WORKSPACE_GRAPH_CARD_PITCH,
@@ -148,6 +152,7 @@ export * from './contracts/planner/CanvasAuthoringAuthorityBinding.v1.js';
 export {
   DBT_PROJECT_GRAPH_PROJECTION_FEATURE,
   DbtProjectGraphProjectionSchema,
+  DbtProjectedTestMetadataSchema,
   DbtProjectRevisionSchema,
   type DbtProjectGraphProjection,
   type DbtProjectRevision,

@@ -55,7 +55,7 @@ export type CanvasProjectElementsInput = Readonly<{
 
 export type CanvasExplorerProjectWorkspace = Readonly<{
   projectRoot?: string;
-  onActivate: () => Promise<boolean>;
+  onActivate: (path?: string) => Promise<boolean>;
   onCanvas: () => void;
   renderElements?: (input: CanvasProjectElementsInput) => ReactNode;
 }>;

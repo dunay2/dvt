@@ -4,6 +4,7 @@
  */
 import type {
   CanonicalRunStatus,
+  RunProvenanceChain,
   CanvasAuthoringAuthorityBinding,
   DvtPostgresPublicationEvidence,
   EventEnvelope,
@@ -63,31 +64,6 @@ export interface IRunStatusStalenessTelemetry {
     tenantId: string,
     runId: string
   ): void;
-}
-
-export interface RunGitArtifactRef {
-  readonly repo: string;
-  readonly path: string;
-  readonly ref?: string;
-  readonly commitSha?: string;
-  readonly contentSha256?: string;
-}
-
-export interface RunPersistedPlanProvenance {
-  readonly planRecordId: string;
-  readonly planVersion: string;
-  readonly sourceRef: string;
-  readonly canonicalPlanSha256: string;
-}
-
-export interface RunAuthoringProvenance {
-  readonly graphArtifact?: RunGitArtifactRef;
-  readonly sqlArtifact?: RunGitArtifactRef;
-}
-
-export interface RunProvenanceChain {
-  readonly persistedPlan: RunPersistedPlanProvenance;
-  readonly authoring?: RunAuthoringProvenance;
 }
 
 export interface RunDiagnosticPointer {

@@ -65,6 +65,12 @@ export const httpErrorTranslation = {
     },
   },
   runtime: {
+    dbtStepEvidenceUnavailable(): HttpResponseModel {
+      return createHttpErrorResponse({
+        type: HTTP_ERROR_TYPE.notFound,
+        reason: HTTP_ERROR_REASON.dbtStepEvidenceUnavailable,
+      });
+    },
     domainError: mapRuntimeDomainError,
   },
 } as const;

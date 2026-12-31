@@ -1,4 +1,6 @@
 /** Derive route readiness and visible status from the same dbt analysis snapshot. */
+import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
+import { workspaceFailureMessage } from './canvasWorkspaceFailureCopy';
 import type { DbtProjectGraphProjection } from '@dvt/contracts';
 
 import {
@@ -8,6 +10,8 @@ import {
   createPendingRouteBootstrapPresentation,
   type RouteBootstrapPresentation,
 } from '../../bootstrap/routeBootstrapContract';
+import { formatCanvasCopyTemplate } from './canvasCopyFormatting';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { CanvasRouteState } from './canvasDraftPresentationModel';
 
@@ -19,7 +23,7 @@ type Analysis = Readonly<{
 }>;
 type GraphQuery =
   | { status: 'pending' }
-  | { status: 'error'; error: unknown }
+  | { status: 'error'; reason: WorkspaceFailureReason | undefined }
   | { status: 'success'; data: Analysis };
 
 export type DbtProjectFileNotice = Readonly<{
@@ -86,10 +90,7 @@ export function resolveDbtProjectFileState(
     };
   }
   if (query.status === 'error') {
-    const message =
-      query.error instanceof Error && query.error.message.trim()
-        ? query.error.message
-        : copy.dbtFileErrorMessage;
+    const message = workspaceFailureMessage(copy, copy.dbtFileErrorMessage, query.reason);
     return {
       routeState: 'error_graph',
       bootstrap: createErrorRouteBootstrapPresentation(message),
@@ -102,5 +103,40 @@ export function resolveDbtProjectFileState(
     routeState: hasNodes ? 'ready' : 'empty',
     bootstrap,
     notice: describeNotice(query.data, warning, copy),
+  };
+}
+
+const connectionDiagnosticCopies = {
+  dbt_execution_connection_missing: 'dbtExecutionConnectionMissing',
+  dbt_execution_connection_ambiguous: 'dbtExecutionConnectionAmbiguous',
+  dbt_execution_connection_invalid: 'dbtExecutionConnectionInvalid',
+  dbt_execution_connection_binding_invalid: 'dbtExecutionConnectionInvalid',
+} as const;
+
+type ConnectionProjection = Pick<DbtProjectGraphProjection, 'diagnostics' | 'executionTarget'>;
+
+function isConnectionDiagnostic(code: string): code is keyof typeof connectionDiagnosticCopies {
+  return Object.hasOwn(connectionDiagnosticCopies, code);
+}
+
+export function presentDbtExecutionConnectionReadiness(
+  readiness: PlanRunReadinessReadModel,
+  projection: ConnectionProjection | undefined,
+  copy: CanvasViewCopy
+): PlanRunReadinessReadModel {
+  if (projection === undefined || !readiness.blockers.includes('capability_mismatch'))
+    return readiness;
+  const target = projection.executionTarget;
+  if (target === undefined) return readiness;
+  const code = projection.diagnostics.map(({ code }) => code).find(isConnectionDiagnostic);
+  if (code === undefined) return readiness;
+  const message = formatCanvasCopyTemplate(copy[connectionDiagnosticCopies[code]], {
+    target: target.targetName,
+    connection: target.connectionRef.connectionId,
+  });
+  return {
+    ...readiness,
+    summary: message,
+    diagnostic: { blocker: 'capability_mismatch', message },
   };
 }

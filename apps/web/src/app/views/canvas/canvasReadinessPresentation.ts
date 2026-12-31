@@ -68,6 +68,10 @@ export function resolveCanvasExecutionGraphFailureMessage(
   copy: CanvasViewCopy
 ): string {
   switch (failure.cause) {
+    case 'dbt_python_unsupported':
+      return formatCanvasCopyTemplate(copy.dbtPythonUnsupportedMessageTemplate, {
+        model: failure.resourceId,
+      });
     case 'execution_selection_unavailable':
       return copy.dbtExplicitSelectionRequiresExecutableResourceMessage;
     case 'graph_authority_unavailable':

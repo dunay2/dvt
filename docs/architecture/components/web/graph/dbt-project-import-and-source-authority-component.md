@@ -408,6 +408,40 @@ a cross-request cache, client-supplied analysis or relaxed request deadline.
 The revision check observes current file content; it does not lock the filesystem
 or establish stability of external profiles and credentials.
 
+### Opening registered sources with dbt
+
+The [protected source journey](https://github.com/dunay2/dvt/issues/2994#issuecomment-7895478476)
+uses the workspace files already produced by `ImportWarehouseSources`.
+In a graph draft the source definition is registered once per physical
+identity. Placing it twice does not add a second table to the source file.
+
+```mermaid
+flowchart LR
+  Register[Register PostgreSQL sources] --> Draft[Graph draft]
+  Draft --> Preview[Reopen and preview an instance]
+  Register --> YAML[Source declarations]
+  Config[Project configuration] --> Validate[Validate from Code]
+  YAML --> Validate
+  Validate --> Import[Explicit import in a separate Canvas]
+  Import --> Projection[Read the native manifest]
+```
+
+A user can supply a missing `dbt_project.yml` at the workspace root through
+Templates. Code validates that root and imports it into a separate file-backed
+Canvas. The manifest must name the registered sources and their physical
+tables. Neither validating nor inspecting these files adopts the original
+draft or changes its occurrences. Another granted project keeps its own
+files, connections and draft. A bounded source sample belongs to the project
+and connection selected for that instance.
+
+This is the file integration in the
+[dbt round-trip contract](../../../../planning/proposals/mandatory/frontend-and-ux/dbt-project-roundtrip-product-plan-20260527.md).
+There is no second export command or automatic model execution.
+
+The live source-import proof uses the shared compiled Web runtime. A single
+client build covers both projects, reloads and the native dbt inspection.
+The server owns a disposable profile for the leased database.
+
 ## File-Backed Source Import Sequence
 
 ```mermaid
@@ -500,11 +534,31 @@ sequenceDiagram
   changes affect project revision while generated output changes do not.
 - Browser components consume typed ports and presentation models; they do not
   parse dbt, mutate files directly, or synthesize success.
-- A dbt import source-binding continuation is session-scoped route-composition
-  state keyed by Canvas id and project root. Its versioned `sessionStorage`
-  projection carries declarations but no credential, survives route remount and
-  browser reload, and is consumed only after file-authoritative Source Import
-  succeeds. Cancelling or a failed import therefore preserves the exact retry.
+- The [dbt source-binding continuation](https://github.com/dunay2/dvt/issues/4313#issuecomment-7893444326)
+  belongs to the current session, tenant, project, environment, Canvas and
+  project root. Session storage holds the declarations and prompt state without
+  credentials. The declaration set is the retry payload. Whether to offer it
+  automatically is a separate presentation decision.
+
+  ```mermaid
+  stateDiagram-v2
+    [*] --> Prompt: ImportDbtProject with source declarations
+    Prompt --> Prompt: reload before dismissal
+    Prompt --> Manual: close without completing
+    Manual --> Manual: reload or visit Code
+    Manual --> PromptedByUser: Add source
+    PromptedByUser --> Manual: close without completing
+    Prompt --> [*]: successful file binding
+    PromptedByUser --> [*]: successful file binding
+  ```
+
+  Only the matching request may dismiss or consume its continuation. After
+  Cancel, the next explicit Add source uses exactly the same declarations.
+  Failed submissions preserve the retry. Only successful file-authoritative
+  Source Import consumes the declarations. A new import creates an independent
+  prompt. Legacy continuations without a workspace identity cannot be
+  attributed safely and have to be started again in the selected workspace.
+
 - Exact binding requires complete and unique coverage of the validation report.
   Missing, ambiguous, duplicate, cross-database, stale, or userless connection
   matches fail closed before file mutation.
@@ -565,6 +619,48 @@ preserves missing versus invalid reasons and tenant-first error precedence.
 Each route retains its own authorization action and application port. The dbt
 project parser keeps its distinct combined-query error contract.
 
+## Project graph request identity
+
+Flow, Code and SQL use the same `ProjectDbtGraphFromFiles` query. Read the
+workspace selection, adapter, file authority and active reader once per query
+identity. A different principal, file access, target or revision must not
+reuse another identity's data. Preserve existing file invalidation prefixes
+and the bounded cache for a still admitted reader.
+
+The query port conveys the captured workspace and cancellation signal to the
+HTTP adapter. The URL, workspace headers and the single allowed authentication
+retry must name the same workspace. Cancellation applies to credential refresh
+and response handling too. Discard stale responses even if a transport ignores
+cancellation. A real failure for the current reader still follows the
+localized error path. Validate the response schema and matching Canvas and
+project root before exposing a graph. The API remains responsible for checking
+the workspace and `workspace:files:view` against the authenticated principal.
+
+### Model field order
+
+For [#4039](https://github.com/dunay2/dvt/issues/4039#issuecomment-7903211459),
+`ProjectDbtGraphFromFiles` and `AnalyzeSelectedDbtModel` read the model
+columns in the sequence supplied by the native dbt manifest. The same
+sequence participates in analysis identity and placement compatibility.
+A reordered file contract requires review before reuse of its field IDs.
+PostgreSQL may return the compiled SELECT in another order. Match that
+descriptor by name and emit the fields in declaration order.
+
+```mermaid
+flowchart LR
+   M[Model declaration] --> D[Ordered fields and identity]
+   S[Compiled SELECT] --> P[PostgreSQL descriptor by name]
+   D --> B[Bind current fields]
+   P --> B
+   B --> F[Preview and publish the same plan]
+```
+
+The previous adapter sorted model fields alphabetically. Exclude its
+persisted compilations through the private cache key version on rollout.
+A saved placement with an incompatible sequence stays unchanged and must
+be reviewed against the current declaration. Existing source selection,
+authorization, field comparison and result-type checks still apply.
+
 ## Catalogue File Inspection
 
 Clicking a file-backed model in the project catalogue uses the existing
@@ -621,6 +717,465 @@ discovery and the explicit connection test remain separate intents.
 This is a presentation/session correction, with no backend migration or duplicate
 connection configuration.
 [Entry rationale](https://github.com/dunay2/dvt/issues/3765#issuecomment-6729712973).
+
+### Resolve A dbt Profile In The Active Environment
+
+The server supplies the dbt profile and verifies its connection in the
+authorized environment's catalog. The configured connection ID takes
+precedence. If that ID is absent, a single connection verified against the
+same profile can provide the workspace binding. Several matching connections
+require an explicit configuration decision. An existing configured connection
+with an invalid binding blocks execution.
+
+The projected connection ID is captured in Preview provenance. StartRun
+resolves the binding again and checks it against the persisted Preview before
+building a bundle or dispatching a run. A different connection requires a new
+Preview. Problems shows why the current profile could not be bound.
+
+The admitted project revision and target participate in Preview plan identity
+even when the models declare no public run parameters. StartRun verifies
+the recorded binding before resolving the bundle. A revision without parameter
+values uses dbt's native defaults, and existing plans remain readable.
+
+The Model link in Runs resolves the recorded selection against the active
+workspace and opens the current file in the dbt inspector. The inspector
+offers a return to the original diagnostics after a failure or to the result
+after a successful run. This link requires permission to view the run and a
+match between the visible model, the stored binding and the route. Editing
+the current file never changes the historical diagnostic.
+
+### Historical dbt attempt diagnostics
+
+[GH-2474](https://github.com/dunay2/dvt/issues/2474#issuecomment-7887759562)
+adds one explicit query to the existing Run timeline for file-backed projects.
+The terminal Step owns its outcome. Reopening historical evidence reads neither
+the current project nor the warehouse.
+
+```mermaid
+flowchart LR
+  Run[StartRun] --> P[Temporal dbt plugin]
+  P -->|current result| S[Terminal Step]
+  P -->|bounded native classification| C[Existing artifact store]
+  C -->|diagnostic reference| S
+  S --> T[GetRunEvents]
+  T -->|open detail| Q[ReadDbtStepEvidence]
+  Q -->|server-selected reference| C
+```
+
+| Responsibility  | Decision                                                                                            | Constraint                                                                                                                                                     | Proof                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Process adapter | Consume dbt JSON lines as the process runs. Keep the native status and run results checks.          | 8 KiB per line, up to 100 classified events and 64 KiB per artifact. Drain excess and signal truncation.                                                       | Stream boundaries, Unicode, cancellation, oversized output and invalid records.                  |
+| Step adapter    | Attach an optional diagnostic reference to the existing terminal Step, independently of its result. | Preserve the execution activity attempt and the logical attempt. Keep the emitter attempt separate. Diagnostics unavailable on capture or publication failure. | Success, test warnings, failures, retries and failed persistence.                                |
+| Run read model  | ReadDbtStepEvidence through the protected Run events API.                                           | Authorize the Run and verify tenant, project, environment, event, Step, plan, outcome, attempts and digest. Reject forged locations and stale scope.           | Authorization refusal, substituted or incomplete artifacts, reload and explicit keyboard access. |
+
+The browser requests one event by Run ID and sequence. The server derives all
+artifact identity from the admitted event. Only typed diagnostic categories,
+times, counts and reviewed native codes are visible. Discard command arguments,
+arbitrary messages, SQL, file paths, rows, variables, credentials and provider
+error text. When the run parameter policy suppresses native output, preserve
+that policy and expose only permitted result metadata. Telemetry has no role
+in the result. There is no new event feed or diagnostic database.
+
+### Historical project revision
+
+The [model link in Runs](https://github.com/dunay2/dvt/issues/4314#issuecomment-7901847544)
+uses the selected IDs, step types and file binding in the retained plan.
+A normal model run records `DBT_MODEL`. A named build changes its selected
+model closure to `DBT_BUILD`. Accept the latter only for a matching build
+with its target present. Preserve the plan order, including on failure.
+Metadata operations, unselected steps and a foreign scope cannot provide a
+model link. Opening a model never submits the plan again.
+
+The [file revision exercise](https://github.com/dunay2/dvt/issues/4314#issuecomment-7900825005)
+uses GetRunSnapshot, GetRunStatus and GetPlanRecord. Run history used to
+project only the canonical plan digest and Git evidence. Model navigation
+separately decoded stored inputs with the request schema. That lost the
+selection when the server had bound private dbt variables.
+
+```mermaid
+flowchart LR
+  Run[Authorized Run metadata] --> P[Scoped PlanRecord]
+  P --> S[Validate stored provenance]
+  S --> M[Selected model steps]
+  S --> A[Public file digest or Git evidence]
+  M --> R[GetRunSnapshot]
+  A --> R
+  R --> H[Runs and Provenance]
+```
+
+The retained plan owns this answer. Validate ownership and the stored
+declaration once in the application projection. Keep the public Preview
+input strict. A dbt file declaration contributes only
+`provenance.authoring.dbtProjectContentSetSha256`. The selection uses
+the existing model binding and the intersection with actual model steps.
+Effective variables, analysis inputs, connection references and credentials
+stay private. Legacy Git artifacts retain their own paths and revisions.
+Missing or incompatible authoring evidence leaves the plan identity
+available without inventing a revision.
+
+Two runs of the same files may use different parameters and different plans.
+A changed project may have a different file digest even after restoring the
+original model. Compare each displayed value with the admitted content set
+for that Run. Reopening historical evidence requires no Git checkout, file
+read, Preview, Run or warehouse query.
+
+The Runs client checks optional evidence independently. It uses the same
+status, materialization and summary schemas as the other adapters. A negative
+row count, an invalid diagnostic pointer or a partial control pair cannot
+hide a valid revision. Previous Git-only records may omit either artifact.
+A record that mixes two authorities never contributes an authoring identity.
+
+### Orchestrate an admitted Run with Apache Airflow
+
+[Lesson 13](https://github.com/dunay2/dvt/issues/4314#issuecomment-7901499852)
+separates the provider's DAG run, its task attempts and Raven's Run.
+Today Flow can submit the plan directly. The optional native exercise
+hands the same admitted plan reference and selection to an isolated DAG.
+The provider calls StartRun and reads GetRunStatus. It has no database
+credentials or access to the project directory.
+
+```mermaid
+flowchart LR
+  Flow --> PreviewPlan
+  PreviewPlan --> Direct[Existing Flow submission]
+  PreviewPlan --> Task[Airflow task with a fixed request]
+  Task -->|First 202 discarded| Retry[Retry same task]
+  Retry -->|Same principal, body and key| StartRun
+  StartRun --> R[Single Run]
+  R --> Read[Status and file evidence]
+  Read --> UI[Reopen from Runs]
+  Read --> DAG[Airflow terminal state]
+```
+
+A fresh logical submission gets a fresh idempotency key before any attempt.
+Keep the key and request unchanged across retries. A transport retry that
+recovers a receipt must return the original Run. A terminal dbt failure
+must fail the DAG without retrying publication. Compare the approved file
+and plan digests with the Run, then inspect its receipt and physical table
+in Raven. The exercise runs the real DAG locally with
+[dag.test](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/debug.html).
+It does not deploy a scheduler or configure an operator account.
+
+### Historical test rows
+
+[GH-4313](https://github.com/dunay2/dvt/issues/4313#issuecomment-7888571756)
+separates the permission to read an event from the permission to read data.
+A project opts in per PostgreSQL data test. For example, a singular test can
+select a stable key and the numeric discrepancy for this invocation.
+
+```sql
+{{ config(store_failures=true, meta={'raven_sample_columns':['order_id','amount']}) }}
+select '{{ invocation_id }}' as _raven_invocation_id, order_id, amount
+from {{ ref('orders') }} where amount < 0
+```
+
+```mermaid
+flowchart LR
+  P[Authorized StartRun] --> T[Native dbt test]
+  T -->|single confirmed failure| V[Match manifest, result and invocation]
+  V -->|bounded read of stored table| S[Protected sample artifact]
+  S -->|private reference| E[Existing attempt evidence]
+  R[Run detail] -->|explicit read| A[Run event grant and data grant]
+  A -->|current scoped connection| E
+  E -->|matched digest and attempt| S
+```
+
+| Responsibility | DDD owner and boundary                                                                                                                                                     | Controls and proof                                                                                                                                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Capture        | dbt plugin and worker, within the admitted StartRun. Use the existing verified PostgreSQL target and artifact publisher.                                                   | Only a failed test with an exact native identity, table storage and the current invocation marker. A later test replacing the table cannot become the prior sample.                                                                                                |
+| Read           | `ReadDbtTestFailureSample` in Runs through `IReadDbtTestFailureSample` and `GET /runs/:runId/events/:runSeq/dbt-failure-sample`. The read model is `DbtTestFailureSample`. | Authorize runLogsView and workspaceSourceImportView for one principal in the same tenant, project and environment. Verify the current catalogue connection and immutable plan, step, invocation and attempt. Reject mismatched scope, grants, bytes or identities. |
+| Present        | Explicit action in the existing diagnostic.                                                                                                                                | Never poll, re-run SQL or read the current table on reopen. Report unavailable evidence honestly. Reopen after correction and compare with the original rows.                                                                                                      |
+
+Choose up to eight named numeric, date or boolean columns. The captured
+sample contains at most ten rows and its artifact fits in 16 KiB. Preserve
+decimal values as strings. Free text and arbitrary SQL are excluded.
+The failure count may use a custom dbt calculation and can differ from
+the number of sampled rows. A failed or unsupported sample cannot affect
+the dbt result. Ordinary logs contain neither row data nor a locator.
+
+## Native unit tests
+
+`ProjectDbtGraphFromFiles` projects a manifest's `unit_tests` separately
+from data tests. The model under test and the fixture definition stay in
+the versioned project. The inspector can display the number of inputs and
+the number of expected rows when declared as lists. These counts describe
+the fixture. The adapter reports its own row count on execution.
+
+```mermaid
+flowchart LR
+  YAML[Project files] --> Manifest
+  Manifest -->|unit_tests| Test[Unit test]
+  Test -->|test_target| Model[Model under test]
+  Test -->|explicit selection| Preview[PreviewExecutionPlan]
+  Model -->|verify compiled model| Preview
+  Preview -->|one DBT_TEST| StartRun
+  StartRun -->|dbt test| Receipt[ReadDbtStepEvidence]
+```
+
+| Boundary        | Responsibility                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File projection | Preserve the unit identity, path and model edge. Exclude fixture values from the read model.                                                                    |
+| Planner input   | Select a unit test explicitly. Its target edge conveys lineage only. A unit test on its own must never schedule the model or write its output.                  |
+| Preview         | Verify the admitted revision, the same native test, the compiled model and a unique intersection of package, resource type, file and FQN.                       |
+| Run             | Reuse the authorized connection, the test operation, the native result identity and the attempt evidence. Keep stored failure sampling exclusive to data tests. |
+
+[Design and alternatives](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889098523)
+cover the negative tests and scope. The same workspace, preview, Run and
+diagnostic permissions apply throughout the journey.
+
+## Native commands for one selected resource
+
+[The command matrix](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889510452)
+extends the file-backed preview. Flow asks for the operation and a named
+target. The ordinary graph selection remains available when the user
+returns to the default mode. This choice is scoped to the current
+projection. A missing target, changed revision or unavailable profile
+blocks admission.
+
+```mermaid
+flowchart LR
+  Files[Versioned files] --> Manifest[Native manifest]
+  Manifest --> Default[Existing resource selection]
+  Manifest --> One[Explicit command and one root]
+  Default --> Plan[PreviewExecutionPlan]
+  One --> Plan
+  Plan --> Check[Recompute authorized closure and compile]
+  Check --> Run[StartRun]
+  Run --> CLI[Temporal dbt plugin]
+  CLI --> Artifacts[Invocation-local native artifacts]
+  Artifacts --> Report[ReadDbtStepEvidence]
+```
+
+| Command                   | Scope admitted from the manifest                                                                                                                                                                                             | Receipt                                                                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BuildDbtResource`        | One materialized model and its materialized model ancestors. Each step uses `dbt build` with an exact selector and `--indirect-selection empty`. Ephemeral models compile inline. Seeds and tests retain explicit selection. | The matching model result from `run_results.json`.                                                                                                                                |
+| `CheckDbtSourceFreshness` | One physical source with a loaded-at field and at least one native freshness threshold. The selected file and source identity must survive compilation.                                                                      | The matching `sources.json` result, age, check time and maximum loaded timestamp. An expired source with status `error` fails the Run.                                            |
+| `GenerateDbtResourceDocs` | One materialized model. The command can inspect an existing relation without building it.                                                                                                                                    | A selected model in `catalog.json` matching the native manifest for the same invocation, including physical columns and types. Compile results alone cannot satisfy this request. |
+
+The browser can only name the command and resource. It cannot provide
+a CLI program, flags, paths or selector text. Preview binds the command
+and target to the revision and execution environment. The API derives
+the authorized graph again, checks its closure and binds the literal
+selectors. The worker verifies the selected identity before dispatch.
+The existing plan, Run and log permissions apply in the same tenant,
+project and environment.
+
+The attempt diagnostics contain only bounded facts. Render project
+descriptions and doc blocks through the authorized manifest projection.
+Keep raw artifacts, SQL, database credentials and worker output private.
+No command is triggered by displaying or refreshing Flow.
+
+The new operation kinds are reserved for a file-backed request with
+an exact selector. Generic graph topology alone cannot admit them.
+Run recovery checks the command, all step identities and the invocation
+digests bound to the selected revision.
+Freshness eligibility travels with the negotiated physical relation binding.
+The server requests that binding both before and after compilation.
+Earlier graph clients retain their original wire shape.
+
+## Install approved local macro packages
+
+[The installation decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889898921)
+adds the explicit `InstallDbtProjectPackages` action before validation.
+The caller needs both file read and file write access to this tenant,
+project and environment. Opening an existing graph or importing a project
+does not run the installer. Existing projects with dependencies already
+installed retain their original file-authority checks.
+
+```mermaid
+flowchart LR
+  Project[Project files] --> Install[Explicit install]
+  Install --> Scope[Scope, inventory and operator approval]
+  Scope --> CLI[Isolated native dbt deps]
+  CLI --> Lock[Verify lock and package identity]
+  Lock --> Publish[Workspace file batch]
+  Publish --> Check[ValidateDbtProjectImport]
+  Check --> Import[ImportDbtProject]
+  Project --> Check
+```
+
+The supported declaration is a local macro package under
+`vendor/<package>` with a version in its `dbt_project.yml`. The operator
+approves the package name, version and content outside the project.
+The server rejects unsupported installation paths, secret files, linked
+files, external sources, transitive dependencies and packages that do
+not match the approved content. A native lock pins the local declaration.
+The separate operator approval pins the version and actual bytes.
+
+Run dbt in a disposable, profile-free directory with only the validated
+package inputs and fixed installer configuration. Verify that native
+resolution selected exactly the approved packages. Publish verified
+regular files into `dbt_packages` and the lock through the existing
+batch mutation port with expected inventory and file revisions.
+A changed input or conflicting installed file requires review. A repeat
+with identical inputs must leave the same files and lock. A later
+import analyzes these installed bytes with the normal project and
+execution permissions.
+
+### Configure the operator allowlist
+
+Use `DVT_DBT_APPROVED_LOCAL_PACKAGES` on the API. Supply a JSON array
+of exact `name`, `version` and lowercase `sha256` records. An empty
+list or missing setting denies installation. Never accept these values
+from a browser request or from project YAML. Review the macro code
+before adding an approval. Remove the approval to stop new installs.
+Already imported revisions retain their execution policy.
+
+Supported packages use lowercase names, an explicit semantic version,
+`config-version: 2` and one or more UTF-8 SQL files in `macros/`.
+Use `packages.yml` at the project root and the default installation
+directory. For example, declare one approved package as follows.
+
+```yaml
+packages:
+  - local: vendor/raven_metrics
+```
+
+From the reviewed package directory, this example computes the digest
+over its relative paths and exact UTF-8 bytes. The sorted array uses
+forward slashes and compact JSON. A changed line ending changes the
+approval. Resolve only regular files in a clean tree.
+
+```python
+from hashlib import sha256
+from pathlib import Path
+import json
+
+root = Path(".")
+paths = sorted(root.rglob("*"), key=lambda path: path.as_posix())
+if any(path.is_symlink() for path in paths):
+    raise ValueError("Review regular package files only")
+entries = [[path.as_posix(), sha256(path.read_bytes()).hexdigest()]
+           for path in paths if path.is_file()]
+print(sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest())
+```
+
+Open **Import dbt project**, enter the root and choose **Install packages**.
+Check the resolved versions and lock fingerprint. Validate the project
+again before importing. If a lock or installed file differs, review
+the project files in version control. The installer will not overwrite
+either or remove unlisted files.
+
+## Compile a standalone SQL analysis
+
+[The file analysis decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7890859031)
+adds the `CompileDbtAnalysis` query. An analysis is a SQL file identified
+by the native manifest for the active project. Its name, file path and
+dependencies belong to the file catalog. The execution graph continues
+to contain only resources eligible for the existing planning workflow.
+
+```mermaid
+flowchart LR
+  Files[Saved project files] --> Parse[Native manifest]
+  Parse --> Graph[Existing executable resources]
+  Parse --> Catalog[Analysis files]
+  Catalog --> Code[Open file in Code]
+  Code --> Check[Verify scope, file revision and target]
+  Check --> Analyze[Compile exact manifest selection]
+  Analyze --> Receipt[Compiled SQL and dependencies]
+  Receipt --> Code
+```
+
+Open an analysis in the file editor and choose **Compile analysis**.
+Save local changes first. The query requires scoped graph and file read
+permissions, an accepted file authority and a verified target. The
+server derives the selector from the manifest, verifies the selected
+file bytes and checks the project revision again after compilation.
+A successful process that selected nothing cannot produce a receipt.
+The result shows the compiled SQL, its source file and the referenced
+resources. Changing the file, project, authorization or saved revision
+retires the result.
+
+The query uses the managed dbt analyzer. It never submits a plan,
+materializes the analysis or executes the returned SQL. Native dbt
+compilation evaluates project macros with the configured profile.
+Use reviewed projects and least-privilege profiles.
+
+## Inspect a model compiled for a preview
+
+[The preview decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7892251828)
+keeps the existing `PreviewExecutionPlan` command as the owner of the
+model compilation. In Code, **Compile** requests the SQL of the open
+model. An authorized reader can inspect it, close the dialog and reopen
+it for the same accepted preview. `AnalyzeSelectedDbtModel` continues to
+own file references and the separate query for reading a model output.
+
+```mermaid
+flowchart LR
+  Code[Saved file and confirmed values] --> Request[PreviewExecutionPlan]
+  Request --> Auth[Run plus graph and file read grants]
+  Auth --> Gate[Native dbt compilation]
+  Gate --> Verified[Recheck project, target and file identity]
+  Verified --> Persist[Admit the existing execution plan]
+  Persist --> Accepted[Accepted preview]
+  Verified --> SQL[Selected model SQL in memory]
+  SQL --> Accepted
+  Accepted --> Dialog[Code inspection]
+  Persist --> Start[Separate StartRun action]
+```
+
+The optional request names one explicitly selected file model and its
+saved digest. It carries no SQL or selector expression. The server
+binds the native result to the file, the project revision and the same
+typed values used to admit the preview. It returns bounded SQL and
+dependency identities only with the accepted response. Denials, invalid
+plans, other authority modes, ambiguous selections and stale inputs
+produce no SQL. The SQL stays out of graph nodes, the plan, Run inputs
+and the operation log.
+
+Code discards the result when its authority, scope, revision, file,
+grants or confirmed parameters change. A parameterized Run continues to
+obtain a fresh preview on submission. A standalone analysis follows
+the separate read-only action described above.
+
+### Parameterized step diagnostics
+
+[An end-to-end parameterized Run](https://github.com/dunay2/dvt/issues/4313#issuecomment-7892668199)
+identified a silent diagnostic stream. `StartRun` already owns the
+invocation values. The Temporal dbt plugin chooses the log level at the
+point where a private structured capture is available. Without that
+capture a parameterized invocation keeps console output suppressed.
+
+With capture, dbt writes JSON events to the child pipe. The worker
+keeps `--no-print` and disables log files. The classifier accepts only
+bounded event identities, times, codes and levels. It discards messages,
+SQL, parameters and credentials, drains stdout and ignores stderr.
+`ReadDbtStepEvidence` reads the published attempt under its existing
+scope. A parameterized model and its dependencies retain native events on
+success and failure. Empty event collections are never filled with
+synthetic messages.
+
+## PostgreSQL and Python models
+
+[Admission decision for the PostgreSQL profile](https://github.com/dunay2/dvt/issues/4314#issuecomment-7899573676)
+covers the negative case in the [dbt Python exercise](https://github.com/dunay2/dvt/issues/4314).
+The [dbt Python model guide](https://docs.getdbt.com/docs/build/python-models)
+makes support dependent on the platform. A successful parse establishes
+dependencies. It cannot grant an execution capability.
+
+- **Initial import.** ValidateDbtProjectImport and ImportDbtProject keep their
+  existing inventory rules. A Python file rejected as `dbt_project_file_unsupported`
+  keeps its workspace path and an actionable diagnostic. Binary and secret file
+  diagnostics keep precedence. The inventory never exposes or executes the Python source.
+- **Existing authority.** A synchronized project can acquire a Python model
+  after adoption. ProjectDbtGraphFromFiles preserves the model, native identity
+  and edges. A Python payload is never presented as compiled SQL.
+- **Selection.** For a PostgreSQL target, the execution graph identifies each
+  Python model and its downstream dependencies by native ID, before ephemeral
+  nodes are folded or a single-resource command narrows the graph.
+  BuildDbtPlannerGraphSource and ObservePlanRunReadiness explain blocked
+  selections in Flow and Code. A separate SQL branch remains selectable.
+- **Admission.** PreviewExecutionPlan recomputes compatibility from the
+  authorized revision and target, including BuildDbtResource and
+  GenerateDbtResourceDocs. A blocked selection fails before native compilation
+  and plan persistence, even when submitted directly. Browser hints confer
+  no authority. The v1 wire contracts, StartRun and workspace file grants are
+  unchanged.
+
+Acceptance covers initial rejection, independent SQL, direct and indirect
+consumers, tests, ephemeral nodes, a shared ancestor and a submitted selection
+that attempts to omit its dependency. A local rejection does not certify
+Snowpark execution.
 
 ## Explicit Non-Goals
 

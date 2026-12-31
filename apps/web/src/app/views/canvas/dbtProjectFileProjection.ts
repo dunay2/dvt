@@ -20,6 +20,7 @@ const RESOURCE_PRESENTATION: Record<
   seed: { kind: 'dbt:seed', role: 'input' },
   snapshot: { kind: 'dbt:snapshot', role: 'transform' },
   test: { kind: 'dbt:test', role: 'check' },
+  unit_test: { kind: 'dbt:test', role: 'check' },
   exposure: { kind: 'dbt:exposure', role: 'output' },
   metric: { kind: 'dbt:metric', role: 'output' },
 };
@@ -117,12 +118,24 @@ function projectNode(node: DbtProjectedNode, source: DbtProjectGraphProjection):
   };
 }
 
+function visibleResources(source: DbtProjectGraphProjection, modelId?: string) {
+  if (modelId === undefined) return source;
+  const edges = source.edges.filter(
+    (edge) => edge.relation === 'dependency' && edge.targetUniqueId === modelId
+  );
+  const included = new Set(edges.map((edge) => edge.sourceUniqueId));
+  included.add(modelId);
+  return { nodes: source.nodes.filter((node) => included.has(node.uniqueId)), edges };
+}
+
 export function projectDbtProjectGraphToCanonicalCanvas(
-  source: DbtProjectGraphProjection
+  source: DbtProjectGraphProjection,
+  modelId?: string
 ): DbtProjectFileCanvasProjection {
+  const visible = visibleResources(source, modelId);
   return {
-    nodes: source.nodes.map((node) => projectNode(node, source)),
-    edges: source.edges.map((edge) => ({
+    nodes: visible.nodes.map((node) => projectNode(node, source)),
+    edges: visible.edges.map((edge) => ({
       id: edge.id,
       sourceId: edge.sourceUniqueId,
       targetId: edge.targetUniqueId,
