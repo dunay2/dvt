@@ -97,8 +97,9 @@ it('rejects mismatched scope, model identity and dangling or unrelated inputs', 
     expect(() => read({ ...model, ...bad })).toThrow();
   }
 });
-it('reads the complete project and rejects paths outside the views folder', () => {
-  const project = { version: 1, scope, revision: 'r1', draft, views: {} };
+it('reads the complete project and rejects a separate layout collection or an older format', () => {
+  const project = { version: 2, scope, revision: 'r1', draft };
+  expect(() => read({ ...project, version: 1 }, projectPath)).toThrow();
   expect(read(project, projectPath).draft).toEqual(draft);
   expect(() => read({ ...project, views: { '../bad': 'data' } }, projectPath)).toThrow();
 });

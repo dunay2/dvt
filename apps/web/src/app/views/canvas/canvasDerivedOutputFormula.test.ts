@@ -133,6 +133,10 @@ describe('Transform name and formula syntax adapter', () => {
 
   it.each([
     'COALESCE(price, 2.5)',
+    "{{ preferred('first_name', 'last_name') }}",
+    'preferred(first_name, last_name)',
+    'COALESCE(TRIM(first_name), price)',
+    "COALESCE(TRIM(first_name), var('fallback'))",
     'AND(price, true)',
     'price = first_name',
     'price IS TRUE',

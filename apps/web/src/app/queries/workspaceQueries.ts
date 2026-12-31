@@ -156,16 +156,17 @@ export function useWorkspaceFileContentQuery(path: string | undefined) {
 function useFileHistoryPagesOptions(
   query: Pick<IWorkspaceFileHistoryQueryPort, 'getFileHistory'>,
   path: string | undefined,
-  { scope, layoutKey }: ReturnType<typeof useWorkspaceQueryContext>
+  { scope, layoutKey }: ReturnType<typeof useWorkspaceQueryContext>,
+  dbtProjectRoot?: string
 ) {
   const principalId = useAuthorizationStore((state) => state.principalId);
   return {
     queryKey: principalQueryKey(
-      queryKeys.workspace.forLayout(layoutKey).fileHistory(path ?? '', ['pages']),
+      queryKeys.workspace.forLayout(layoutKey).fileHistory(path ?? '', ['pages'], dbtProjectRoot),
       principalId
     ),
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
-      query.getFileHistory(path ?? '', pageParam ?? undefined, scope),
+      query.getFileHistory(path ?? '', pageParam ?? undefined, versionScope(scope, dbtProjectRoot)),
     initialPageParam: null as string | null,
     getNextPageParam: (page: WorkspaceFileHistoryEntry[]) =>
       page.length === 20 ? page.at(-1)?.commitSha : undefined,
@@ -183,17 +184,28 @@ export function useWorkspaceFileHistoryQuery(path: string | undefined) {
   });
 }
 
-export function useWorkspaceFileVersionQueries(path: string, revision: string | undefined) {
+function versionScope(scope: WorkspaceScope, dbtProjectRoot: string | undefined) {
+  return dbtProjectRoot === undefined ? scope : { ...scope, dbtProjectRoot };
+}
+
+export function useWorkspaceFileVersionQueries(
+  path: string,
+  revision: string | undefined,
+  dbtProjectRoot?: string
+) {
   const query = useWorkspaceFileHistoryQueryPort();
   const context = useWorkspaceQueryContext();
-  const { scope, layoutKey } = context;
-  const history = useFileHistoryPagesOptions(query, path, context);
+  const { layoutKey } = context;
+  const scope = versionScope(context.scope, dbtProjectRoot);
+  const history = useFileHistoryPagesOptions(query, path, context, dbtProjectRoot);
   const pages = useInfiniteQuery(history);
   const principalId = useAuthorizationStore((state) => state.principalId);
   const version = useQuery({
     enabled: revision !== undefined,
     queryKey: principalQueryKey(
-      queryKeys.workspace.forLayout(layoutKey).fileHistory(path, ['version', revision]),
+      queryKeys.workspace
+        .forLayout(layoutKey)
+        .fileHistory(path, ['version', revision], dbtProjectRoot),
       principalId
     ),
     queryFn: async () => {

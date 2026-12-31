@@ -35,6 +35,7 @@ type ReactFlowNodeDragCallback = (
 
 describe('CanvasViewport', () => {
   let container: HTMLDivElement;
+  let placed: (id: string) => void;
   let renderViewport: (props?: Partial<CanvasViewportProps>) => Promise<CanvasViewportProps>;
   let unmountViewport: () => void;
 
@@ -42,6 +43,7 @@ describe('CanvasViewport', () => {
     const harness = createCanvasViewportHarness();
     container = harness.container;
     renderViewport = harness.render;
+    placed = harness.placed;
     unmountViewport = harness.unmount;
   });
 
@@ -465,8 +467,7 @@ describe('CanvasViewport', () => {
     expect(mockResolveNodeKindRegistration).toHaveBeenCalledWith('dvt:transform');
     expect(mockResolveNodeKindRegistration).toHaveBeenCalledWith('dvt:unknown');
     expect(xyflowState.lastReactFlowProps).toMatchObject({
-      fitView: true,
-      fitViewOptions: { padding: 0.32, maxZoom: 0.82 },
+      fitView: false,
       minZoom: 0.1,
       nodesDraggable: true,
       nodesConnectable: true,
@@ -554,6 +555,76 @@ describe('CanvasViewport', () => {
     );
   });
 
+  it('keeps drop coordinates in an empty Flow and reveals only a clipped new card once', async () => {
+    const doc = { sourceCatalogueCanvasId: 'live-flow' };
+    await renderViewport({ ...doc, nodesWithImpact: [] });
+    const pane = container.querySelector('[data-slot="canvas-viewport-context-surface"]')!;
+    Object.defineProperties(pane, { clientWidth: { value: 1081 }, clientHeight: { value: 800 } });
+    const measured = { width: 384, height: 110 };
+    const first = { id: 'customers', data: {}, position: { x: 120, y: 100 }, measured };
+    const other = { ...first, id: 'orders', position: { x: 120, y: 340 } };
+    const next = { ...first, id: 'sales', position: { x: 1030, y: 400 } };
+    placed(first.id);
+    await renderViewport({ ...doc, nodesWithImpact: [first] });
+    expect(xyflowState.fitView).not.toHaveBeenCalled();
+    placed(other.id);
+    await renderViewport({ ...doc, nodesWithImpact: [first, other] });
+    expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    const pan = xyflowState.lastReactFlowProps?.onMoveStart as (event: Event) => void;
+    pan(new Event('pointerdown'));
+    placed(next.id);
+    await renderViewport({
+      ...doc,
+      nodesWithImpact: [first, other, { ...next, measured: undefined }],
+    });
+    expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    await renderViewport({ ...doc, nodesWithImpact: [first, other, next] });
+    expect(xyflowState.setViewport).toHaveBeenCalledExactlyOnceWith(
+      { x: 1081 - (1030 + 384 + 8), y: 0, zoom: 1 },
+      { duration: 0 }
+    );
+    await renderViewport({
+      ...doc,
+      nodesWithImpact: [first, other, { ...next, data: { label: 'renamed' } }],
+    });
+    expect(xyflowState.setViewport).toHaveBeenCalledOnce();
+  });
+
+  it('keeps already visible inputs together with a model created at the far edge', async () => {
+    const doc = { sourceCatalogueCanvasId: 'auto-flow' };
+    await renderViewport({ ...doc, nodesWithImpact: [] });
+    const pane = container.querySelector('[data-slot="canvas-viewport-context-surface"]')!;
+    Object.defineProperties(pane, { clientWidth: { value: 1081 }, clientHeight: { value: 800 } });
+    const measured = { width: 384, height: 110 };
+    const input = { id: 'customers', data: {}, position: { x: 120, y: 100 }, measured };
+    const model = { ...input, id: 'sales', position: { x: 1030, y: 400 } };
+    placed(input.id);
+    await renderViewport({ ...doc, nodesWithImpact: [input] });
+    placed(model.id);
+    await renderViewport({ ...doc, nodesWithImpact: [input, model] });
+    expect(xyflowState.setViewport).toHaveBeenCalledOnce();
+    const [camera] = xyflowState.setViewport.mock.calls[0]!;
+    expect(camera.zoom).toBeGreaterThanOrEqual(0.7);
+    expect(camera.x + (input.position.x - 8) * camera.zoom).toBeGreaterThanOrEqual(0);
+    expect(camera.x + (model.position.x + measured.width + 8) * camera.zoom).toBeLessThanOrEqual(
+      1081
+    );
+  });
+
+  it('discards a delayed placement when switching to another Flow with the same id', async () => {
+    await renderViewport({ sourceCatalogueCanvasId: 'a', nodesWithImpact: [] });
+    placed('local');
+    const card = {
+      id: 'local',
+      data: {},
+      position: { x: 980, y: 100 },
+      measured: { width: 384, height: 110 },
+    };
+    await renderViewport({ sourceCatalogueCanvasId: 'b', nodesWithImpact: [card] });
+    expect(xyflowState.fitView).toHaveBeenCalledOnce();
+    expect(xyflowState.setViewport).not.toHaveBeenCalled();
+  });
+
   it('frames compact groups once, without waiting for hidden origins to be measured', async () => {
     const source = { id: 'origin', position: { x: 0, y: 0 }, data: {}, hidden: true };
     const model = {
@@ -572,6 +643,51 @@ describe('CanvasViewport', () => {
       nodesWithImpact: [{ ...source, hidden: false, measured: model.measured }, model],
     });
     expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the current zoom when a control unfolds grouped sources before the move ends', async () => {
+    const saved = { x: 100, y: 80, zoom: 0.595315 };
+    const current = { ...saved, zoom: saved.zoom * 1.2 };
+    const model = {
+      id: 'model',
+      position: { x: 400, y: 100 },
+      data: {},
+      measured: { width: 320, height: 90 },
+    };
+    const source = {
+      ...model,
+      id: 'source',
+      position: { x: 0, y: 0 },
+      data: { name: 'Orders', flowConsumers: new Set(['model']) },
+    };
+    const props = {
+      sourceCatalogueCanvasId: 'folded',
+      viewport: saved,
+      nodesWithImpact: [source, model],
+      edges: [{ id: 'dependency', source: 'source', target: 'model' }],
+      onViewportChange: vi.fn(),
+    };
+    await renderViewport({ ...props, viewport: { ...saved, x: 99 } });
+    const pane = container.querySelector('[data-slot="canvas-viewport-context-surface"]')!;
+    Object.defineProperties(pane, { clientWidth: { value: 1081 }, clientHeight: { value: 800 } });
+    await renderViewport(props);
+    expect(screen.getByTestId('canvas-viewport').hasAttribute('data-overview')).toBe(true);
+    xyflowState.setViewport.mockClear();
+    const camera = vi.spyOn(xyflowState, 'getViewport').mockReturnValue(current);
+    try {
+      xyflowState.controls.onZoomIn?.();
+      const { onMove, onMoveEnd } = xyflowState.lastReactFlowProps as {
+        onMove: (event: null, value: typeof current) => void;
+        onMoveEnd: (event: null, value: typeof current) => void;
+      };
+      act(() => onMove(null, current));
+      expect(screen.getByTestId('canvas-viewport').hasAttribute('data-overview')).toBe(false);
+      expect(xyflowState.setViewport).not.toHaveBeenCalled();
+      onMoveEnd(null, current);
+      expect(props.onViewportChange).toHaveBeenCalledExactlyOnceWith(current);
+    } finally {
+      camera.mockRestore();
+    }
   });
 
   it('keeps the graph surface mounted and fits only the newly opened document', async () => {

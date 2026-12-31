@@ -16,11 +16,25 @@ function admitsSignature(entry: DvtSubstraitStandardCapabilityV1, name: string):
   return entry.overloads?.some((overload) => overload.signature === name) === true;
 }
 
-it('binds unique executable validators to existing supported standard capabilities', () => {
+it('binds each executable validator to exactly one standard or explicitly admitted extension signature', () => {
   const keys = functionProfiles.map((profile) => JSON.stringify([profile.kind, profile.identity]));
   expect(new Set(keys).size).toBe(keys.length);
   for (const profile of functionProfiles) {
     const entries = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.filter((entry) => {
+      if (entry.kind === 'dvt-extension') {
+        return [
+          entry.entryId === 'dvt/postgres-numeric/v1/window-function/round_avg',
+          profile.category === entry.category,
+          entry.profileStatus === 'supported-profile',
+          entry.identity.urn === profile.identity.urn,
+          entry.identity.urn === 'extension:io.github.dunay2.dvt:postgres_numeric_v1',
+          entry.invocation.signature === profile.identity.name,
+          entry.invocation.signature === 'round_avg:i64_dec',
+          entry.admission.boundedVersion === '1.0.0',
+          entry.admission.targetConformance.targetId === 'postgres',
+          entry.admission.targetConformance.status === 'provider-accepted',
+        ].every(Boolean);
+      }
       if (entry.kind !== 'standard' || entry.identity.sourceKind !== 'simple-extension')
         return false;
       return [

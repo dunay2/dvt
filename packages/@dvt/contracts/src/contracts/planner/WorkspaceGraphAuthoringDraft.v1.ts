@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { isNonBlankString, NON_BLANK_STRING_MESSAGE } from '../../utils/contractPrimitives.js';
+import { FlowLayoutV1Schema, type FlowLayout } from '../canvas/FlowLayout.v1.js';
 
 import {
   CanvasDescriptionV1Schema,
@@ -94,6 +95,7 @@ export interface WorkspaceGraphAuthoringCanvasDocument {
   title: string;
   environmentId?: string | undefined;
   defaultPermission?: 'read' | 'write' | undefined;
+  layout?: FlowLayout | undefined;
 }
 
 export interface WorkspaceGraphAuthoringNode {
@@ -163,6 +165,7 @@ export const WorkspaceGraphAuthoringCanvasDocumentSchema = z
     title: CanvasHumanNameV1Schema,
     environmentId: NonBlankStringSchema.optional(),
     defaultPermission: z.enum(['read', 'write']).optional(),
+    layout: FlowLayoutV1Schema.optional(),
   })
   .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasDocument>;
 
@@ -264,15 +267,16 @@ export const WorkspaceGraphAuthoringEdgeSchema = z
 
 export const WorkspaceGraphAuthoringCanvasWorkspaceSchema = z
   .object({
-    canvas: WorkspaceGraphAuthoringCanvasDocumentSchema.and(
-      z.object({ id: NonBlankStringSchema }).strict()
-    ),
+    canvas: WorkspaceGraphAuthoringCanvasDocumentSchema.extend({ id: NonBlankStringSchema }),
     nodeIds: z.array(NonBlankStringSchema),
     nodePositions: z.record(NonBlankStringSchema, WorkspaceGraphAuthoringNodePositionSchema),
     nodes: z.array(WorkspaceGraphAuthoringNodeSchema),
     edges: z.array(WorkspaceGraphAuthoringEdgeSchema),
   })
-  .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasWorkspace>;
+  .strict()
+  .superRefine((workspace, ctx) =>
+    addGraphShapeIssues(workspace, ctx)
+  ) satisfies z.ZodType<WorkspaceGraphAuthoringCanvasWorkspace>;
 
 type WorkspaceGraphAuthoringGraphShape = Pick<
   WorkspaceGraphAuthoringDraft,
@@ -437,7 +441,8 @@ function areCanvasDocumentsEquivalent(
     left.kind === right.kind &&
     left.title === right.title &&
     left.environmentId === right.environmentId &&
-    left.defaultPermission === right.defaultPermission
+    left.defaultPermission === right.defaultPermission &&
+    JSON.stringify(left.layout) === JSON.stringify(right.layout)
   );
 }
 
@@ -498,10 +503,6 @@ export const WorkspaceGraphAuthoringDraftSchema = z
           'WorkspaceGraphAuthoringDraft activeCanvasId must reference a declared canvas workspace.',
       });
     }
-
-    draft.canvases.forEach((workspace, index) => {
-      addGraphShapeIssues(workspace, ctx, ['canvases', index]);
-    });
 
     const activeWorkspace = draft.canvases.find(
       (workspace) => workspace.canvas.id === draft.activeCanvasId

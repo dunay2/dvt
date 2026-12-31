@@ -8,7 +8,7 @@
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
 import { CanvasModelSqlOutput } from './CanvasModelSqlOutput';
-import { useState } from 'react';
+import type { CanvasModelOutputInspectorState } from './useModelOutputSelection';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import type { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
 import { CanvasModelOutputInspector } from './CanvasModelOutputInspector';
@@ -19,19 +19,6 @@ import { CanvasTransformInspector } from './CanvasTransformInspector';
 import { CanvasSourceOccurrenceOutputSelection } from './CanvasSourceOccurrenceOutputSelection';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
 import { useCanvasInspectorEditing } from './canvasOperationInspectorPresentation';
-
-export type CanvasModelOutputInspectorState = Readonly<{
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  setPending: (pending: boolean) => void;
-}>;
-
-export function useCanvasModelOutputInspectorState(): CanvasModelOutputInspectorState &
-  Readonly<{ pending: boolean }> {
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  return { open, setOpen, pending, setPending };
-}
 
 export function CanvasRelationalTreeSideInspector({
   model,

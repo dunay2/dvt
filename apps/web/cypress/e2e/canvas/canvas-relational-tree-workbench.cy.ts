@@ -84,11 +84,20 @@ describe('Workbench navigation', () => {
     cy.get('body').should('not.have.css', 'cursor', 'ns-resize');
 
     setWorkbenchInputsOpen(true);
-    cy.get('[data-slot="source-occurrence-add"]').first().click();
+    const instances = '[data-slot="canvas-model-inspector-dock"] [data-slot="model-input-count"]';
+    cy.get(instances).first().should('have.text', '1');
+    cy.get('[data-slot="canvas-relational-tree-source"]').first().click();
+    cy.get(instances).first().should('have.text', '1');
+    cy.get('[data-slot="source-occurrence-add"]').first().should('be.visible').click();
+    cy.get(instances).first().should('have.text', '2');
+    cy.get(instances).last().should('have.text', '1');
     setWorkbenchInputsOpen(false);
     cy.get(
       '[data-slot="canvas-relational-tree-node"][data-operator="read"][data-pending="true"]'
     ).should('have.length', 1);
+    cy.get('[data-slot="canvas-relational-tree-cancel"]:visible').click();
+    setWorkbenchInputsOpen(true);
+    cy.get(instances).first().should('have.text', '1');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
   });
 
@@ -107,7 +116,7 @@ describe('Workbench navigation', () => {
     cy.get('[data-slot="canvas-model-editor"]').should('be.focused');
     cy.press(Cypress.Keyboard.Keys.TAB);
     cy.get(
-      '[data-slot="canvas-relational-tree-workbench"] button[aria-label="Collapse explorer"]:visible'
+      '[data-slot="canvas-relational-tree-workbench"] [data-slot="canvas-operation-menu-trigger"]:visible'
     ).should('be.focused');
     cy.get('[data-slot="canvas-model-view-tab"]').should('not.exist');
     cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="semantic"]').should('not.exist');

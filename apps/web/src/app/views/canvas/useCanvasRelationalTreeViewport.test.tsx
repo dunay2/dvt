@@ -1,59 +1,15 @@
 // @vitest-environment jsdom
-/** Owned concern: prove local mouse navigation without relational editing side effects. */
+/** Owned concern: prove local navigation without relational editing side effects. */
 import { act } from 'react';
-import { createPortal } from 'react-dom';
-import { createRoot, type Root } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCanvasRelationalTreeViewport } from './useCanvasRelationalTreeViewport';
+import { RelationalLayoutSession } from './relational-layout/RelationalLayoutSession';
 import {
-  RelationalLayoutSession,
-  useRelationalLayout,
-} from './relational-layout/RelationalLayoutSession';
-import type { CanvasRelationalTreeLayout } from './canvasRelationalTreeGeometry';
-import { canvasViewportScopeProps } from './canvasViewportInteraction';
+  ViewportHarness,
+  mountViewportTest,
+} from './relational-layout/viewportHarness.test-support';
 
-function ViewportHarness({
-  semanticRevision = 'initial',
-  bounds,
-}: Readonly<{
-  semanticRevision?: string;
-  bounds?: Pick<CanvasRelationalTreeLayout, 'origin' | 'width' | 'height'>;
-}>): JSX.Element {
-  const layout = useRelationalLayout();
-  if (bounds != null) layout.contentSize.current = bounds;
-  const viewport = useCanvasRelationalTreeViewport();
-  return (
-    <>
-      <output>{viewport.zoom}</output>
-      <button data-testid="fit" type="button" onClick={viewport.fit}>
-        Fit
-      </button>
-      <div
-        {...canvasViewportScopeProps}
-        data-testid="viewport"
-        data-semantic-revision={semanticRevision}
-        ref={viewport.viewportRef}
-        onPointerDown={viewport.onPointerDown}
-        onPointerMove={viewport.onPointerMove}
-        onPointerUp={viewport.onPointerUp}
-        onFocusCapture={viewport.onFocusCapture}
-      >
-        <div data-testid="content" ref={viewport.contentRef} style={{ zoom: viewport.zoom }}>
-          <button type="button">JOIN</button>
-          <input aria-label="Value" />
-        </div>
-        {createPortal(
-          <div role="menuitem" tabIndex={0}>
-            Open operation
-          </div>,
-          document.body
-        )}
-      </div>
-    </>
-  );
-}
-
-describe('relational-tree mouse navigation', () => {
+describe('relational-tree navigation', () => {
   let container: HTMLDivElement;
   let root: Root;
   let viewport: HTMLDivElement;
@@ -61,61 +17,9 @@ describe('relational-tree mouse navigation', () => {
   let resize: () => void;
   let frames: FrameRequestCallback[];
   const zoom = (): number => Number(container.querySelector('output')!.textContent);
-  const wheel = (
-    deltaY: number,
-    options: WheelEventInit = {},
-    target: Element = viewport
-  ): WheelEvent => {
-    const event = new WheelEvent('wheel', {
-      deltaY,
-      clientX: 200,
-      clientY: 120,
-      bubbles: true,
-      cancelable: true,
-      ...options,
-    });
-    act(() => {
-      target.dispatchEvent(event);
-    });
-    return event;
-  };
+  let wheel: ReturnType<typeof mountViewportTest>['wheel'];
   beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    frames = [];
-    vi.stubGlobal(
-      'requestAnimationFrame',
-      vi.fn((callback: FrameRequestCallback) => {
-        frames.push(callback);
-        return frames.length;
-      })
-    );
-    vi.stubGlobal('cancelAnimationFrame', vi.fn());
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(callback: ResizeObserverCallback) {
-          resize = () => callback([], this as unknown as ResizeObserver);
-        }
-        observe(): void {}
-        disconnect(): void {}
-      }
-    );
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() =>
-      root.render(
-        <RelationalLayoutSession>
-          <ViewportHarness />
-        </RelationalLayoutSession>
-      )
-    );
-    viewport = container.querySelector('[data-testid="viewport"]')!;
-    content = container.querySelector('[data-testid="content"]')!;
-    vi.spyOn(content, 'getBoundingClientRect').mockImplementation(() => {
-      const [x, y] = content.style.translate.split(' ').map(Number.parseFloat);
-      return { left: 20 + (x || 0) * zoom(), top: 20 + (y || 0) * zoom() } as DOMRect;
-    });
+    ({ container, root, viewport, content, resize, frames, wheel } = mountViewportTest());
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -234,6 +138,94 @@ describe('relational-tree mouse navigation', () => {
     expect(content.style.translate).toBe('-100px -75px');
     expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([0, 0]);
   });
+  it.each([420, 660])(
+    'reveals the focused terminal connection with an inspector at %i px',
+    (width) => {
+      const button = content.querySelector('button')!;
+      button.dataset.slot = 'canvas-relational-tree-node';
+      button.dataset.relationId = 'totals';
+      const terminal = document.createElement('button');
+      terminal.dataset.slot = 'canvas-relational-tree-output-open';
+      content.appendChild(terminal);
+      vi.spyOn(button, 'matches').mockReturnValue(true);
+      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 180));
+      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(width - 180, 34, 160, 66)
+      );
+      vi.spyOn(terminal, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(width + 20, 34, 120, 66)
+      );
+      act(() => button.focus());
+      act(() => {
+        while (frames.length > 0) frames.shift()!(0);
+      });
+      const translation = Number.parseFloat(content.style.translate);
+      expect(translation).toBeLessThanOrEqual(-140);
+      expect(translation).toBeGreaterThanOrEqual(180 - width);
+      expect(zoom()).toBe(1);
+    }
+  );
+
+  it('navigates to terminal and first card without activating them or taking End from a field', () => {
+    const first = content.querySelector('button')!;
+    first.dataset.slot = 'canvas-relational-tree-node';
+    const terminal = document.createElement('button');
+    terminal.dataset.slot = 'canvas-relational-tree-output-open';
+    content.appendChild(terminal);
+    const open = vi.fn();
+    terminal.addEventListener('click', open);
+    const press = (key: string): void =>
+      act(() => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+    first.focus();
+    press('End');
+    expect(document.activeElement).toBe(terminal);
+    expect(open).not.toHaveBeenCalled();
+    press('Home');
+    expect(document.activeElement).toBe(first);
+    const input = content.querySelector('input')!;
+    input.focus();
+    press('End');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('reveals Output at the readability floor without losing automatic fit', () => {
+    const button = content.querySelector('button')!;
+    button.dataset.slot = 'canvas-relational-tree-node';
+    button.setAttribute('aria-selected', 'true');
+    button.dataset.relationId = 'totals';
+    const terminal = document.createElement('button');
+    terminal.dataset.slot = 'canvas-relational-tree-output-open';
+    content.appendChild(terminal);
+    let width = 620;
+    Object.defineProperties(viewport, {
+      clientWidth: { get: () => width },
+      clientHeight: { value: 480 },
+    });
+    Object.defineProperties(content, {
+      offsetWidth: { value: 3000 },
+      offsetHeight: { value: 300 },
+    });
+    vi.spyOn(viewport, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, width, 480)
+    );
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(910, 34, 80, 36));
+    vi.spyOn(terminal, 'getBoundingClientRect').mockReturnValue(new DOMRect(1010, 34, 54, 36));
+    const measure = (): void => {
+      act(() => {
+        resize();
+        while (frames.length > 0) frames.shift()!(0);
+      });
+    };
+    measure();
+    expect(zoom()).toBe(0.35);
+    expect(Number.parseFloat(content.style.translate) * zoom()).toBeLessThanOrEqual(-444);
+    width = 2000;
+    measure();
+    expect(zoom()).toBeCloseTo((width - 64) / 3000);
+  });
+
   it('keeps camera position when a portalled menu receives keyboard focus', () => {
     const menu = document.querySelector<HTMLElement>('[role="menuitem"]')!;
     vi.spyOn(menu, 'matches').mockReturnValue(true);

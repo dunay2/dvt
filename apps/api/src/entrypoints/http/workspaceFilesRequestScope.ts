@@ -2,7 +2,10 @@
 import { WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE } from '@dvt/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
+import {
+  AUTHORIZATION_ACTION,
+  type EnvironmentAccessScope,
+} from '../../application/ports/accessDecision.js';
 import type { AuthorizedExecutionContext, IAuthenticator } from '../../application/ports/auth.js';
 import {
   isNativeVersionPath,
@@ -12,7 +15,6 @@ import {
   WorkspaceFileNotFoundError,
   type WorkspaceStorageScope,
 } from '../../application/ports/workspaceFiles.js';
-import type { WorkspaceGraphDraftRequestedScope } from '../../application/ports/workspaceGraphDraft.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import type { AuthorizeWorkspaceGraphDraftCapabilityService } from '../../application/services/authorizeWorkspaceGraphDraftCapabilityService.js';
 import type { GetWorkspaceGraphDraftUseCase } from '../../application/services/getWorkspaceGraphDraftUseCase.js';
@@ -33,7 +35,7 @@ export type WorkspaceFilesAuthorizationDeps = {
 };
 export type WorkspaceFilesAccess = Readonly<{
   scope: WorkspaceStorageScope;
-  requestedScope: WorkspaceGraphDraftRequestedScope;
+  requestedScope: EnvironmentAccessScope;
   context: AuthorizedExecutionContext<WorkspaceFilesAction>;
 }>;
 export async function authorizeWorkspaceFilesRequest(

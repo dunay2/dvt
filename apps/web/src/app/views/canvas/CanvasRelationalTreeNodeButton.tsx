@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import { useContext, useId, type ContextType, type KeyboardEvent } from 'react';
+import { useInputHighlight } from './ModelLineageHighlight';
 import { CanvasJoinTypeIconMenu } from './CanvasJoinTypeIconMenu';
 import { CanvasJoinTypeChangeContext } from './CanvasJoinTypeChangeContext';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -121,6 +122,7 @@ export function CanvasRelationalTreeNodeButton({
 }: RelationalNodeButtonProps): JSX.Element {
   const { node } = placed;
   const detailId = useId();
+  const highlighted = useInputHighlight(node.relationId);
   const language = useApplicationLanguageStore((state) => state.language);
   const pendingLabel = missingInput
     ? resolveCanvasSemanticEditorCopy(language).cardRemoval.missingInput
@@ -140,10 +142,11 @@ export function CanvasRelationalTreeNodeButton({
       aria-posinset={placed.ordinal + 1}
       aria-setsize={placed.siblingCount}
       aria-selected={selected}
-      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+      aria-keyshortcuts="Home End Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
       {...relationalCardAccessibility(node, title, roleLabel, detail && detailId)}
       data-slot="canvas-relational-tree-node"
       data-locator={node.locator}
+      data-lineage-active={highlighted || undefined}
       data-relational-card-id={node.relationId ?? node.locator}
       data-relation-id={node.relationId ?? undefined}
       data-operator={node.operator}

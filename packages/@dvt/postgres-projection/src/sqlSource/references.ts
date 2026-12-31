@@ -19,7 +19,7 @@ import {
 } from './context.js';
 
 export function matchesSqlQualifier(binding: SqlNameBinding, parts: readonly string[]): boolean {
-  if (parts.length === 0) return true;
+  if (parts.length === 0) return !binding.qualifiedOnly;
   if (parts.length === 1) return binding.qualifier === parts[0];
   const path = binding.physicalPath;
   return path?.length === parts.length && parts.every((part, index) => part === path[index]);
@@ -102,7 +102,7 @@ export function sourceAlias(value: unknown): string | null {
 }
 export function mergeSourceScopes(
   left: SqlScope,
-  right: SqlScope
+  right: Pick<SqlScope, 'bindings'>
 ): readonly SqlScope['bindings'][number][] {
   const qualifiers = new Set(
     left.bindings.map((binding) => binding.qualifier).filter((value) => value != null)

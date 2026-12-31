@@ -1,32 +1,46 @@
-/** Reveal an imported definition once it exists in the retained project catalogue. */
-import { useEffect, type RefObject } from 'react';
-import type { CanonicalNode } from '../../../types/canonical';
+/** Reveal one imported catalogue row in its owning panel, without inspecting or placing it. */
+import { useEffect, useRef, type RefObject } from 'react';
+import { useExplorerCatalogue } from './ExplorerResources';
+import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
 
-export function useImportedSourceFocus(
-  rootRef: RefObject<HTMLDivElement>,
-  catalogue: readonly CanonicalNode[] | undefined,
-  importedSourceIds: readonly string[],
-  onImportFocusComplete?: () => void
-): void {
-  useEffect(
-    function revealImportedSource() {
-      if (importedSourceIds.length === 0) return;
-      const registered = catalogue?.some((node) => importedSourceIds.includes(node.id));
-      if (!registered) return;
-      revealCanvasImportedSource(rootRef.current, importedSourceIds[0], onImportFocusComplete);
-    },
-    [catalogue, importedSourceIds, onImportFocusComplete, rootRef]
-  );
+type Request = Readonly<{
+  root: RefObject<HTMLDivElement>;
+  id: string;
+  presentation: CanvasExplorerCatalogPresentation;
+  complete?: () => void;
+}>;
+
+function clearBlockingFilter(presentation: CanvasExplorerCatalogPresentation, inline: boolean) {
+  if (inline && presentation.query) presentation.onQuery('');
+  if (!inline && presentation.sourceQuery) presentation.onSourceQuery('');
 }
 
-function revealCanvasImportedSource(
-  root: HTMLDivElement | null,
-  firstImportedId: string | undefined,
-  onComplete: (() => void) | undefined
-): void {
-  const first = Array.from(root?.querySelectorAll<HTMLElement>('[data-element-id]') ?? []).find(
-    (element) => element.dataset.elementId === firstImportedId
-  );
-  first?.scrollIntoView?.({ block: 'nearest' });
-  onComplete?.();
+function importedRow(root: Request['root'], id: string): HTMLElement | undefined {
+  const elements = root.current?.querySelectorAll<HTMLElement>('[data-element-id]');
+  return Array.from(elements ?? []).find((element) => element.dataset.elementId === id);
+}
+
+export function ImportedSourceFocus({ root, id, presentation, complete }: Request): null {
+  const { connections, showConnections } = useExplorerCatalogue();
+  const revealed = useRef<string>();
+  useEffect(() => {
+    if (revealed.current === id) return;
+    if (connections === 'hidden') {
+      showConnections?.();
+      return;
+    }
+    if (!presentation.sourcesOpen) {
+      presentation.onSourcesOpenChange(true);
+      return;
+    }
+    const row = importedRow(root, id);
+    if (!row) {
+      clearBlockingFilter(presentation, connections === 'inline');
+      return;
+    }
+    revealed.current = id;
+    row.scrollIntoView?.({ block: 'nearest' });
+    complete?.();
+  }, [connections, showConnections, root, id, presentation, complete]);
+  return null;
 }

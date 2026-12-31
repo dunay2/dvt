@@ -1,6 +1,37 @@
 /** Owned concern: assert actual graph fit, wheel zoom and semantic detail without changing the draft. */
 import { revealWorkbenchCard } from './navigation';
 
+export function assertReachableTerminal(viewport: string): void {
+  cy.get(viewport).should(($pane) => {
+    const surface = $pane[0]!;
+    const box = surface.getBoundingClientRect();
+    const terminal = surface.querySelector('[data-slot="canvas-relational-tree-output-open"]')!;
+    const target = terminal.getBoundingClientRect();
+    const line = surface.querySelector('[data-slot="canvas-relational-output-edge-action"]')!;
+    const edge = line.getBoundingClientRect();
+    expect(Math.max(target.right, edge.right)).to.be.at.most(box.right + 1);
+    expect(Math.min(target.left, edge.left)).to.be.at.least(box.left - 1);
+    const hit = surface.ownerDocument.elementFromPoint(
+      target.left + target.width / 2,
+      target.top + target.height / 2
+    );
+    expect(terminal.contains(hit), 'Output receives pointer events').to.equal(true);
+  });
+}
+
+export function verifyOutputEdgeEnd(moved: HTMLElement): void {
+  const edge = Cypress.$('[data-slot="canvas-relational-output-edge"]')[0];
+  if (edge === undefined) throw new Error('Expected the relational Output connection.');
+  const coordinates = edge
+    .getAttribute('d')!
+    .match(/-?[\d.]+/g)!
+    .map(Number);
+  expect(coordinates.at(-2)).to.be.closeTo(Number.parseFloat(moved.style.left) - 10, 2);
+  expect(coordinates.at(-1)).to.be.closeTo(
+    Number.parseFloat(moved.style.top) + moved.offsetHeight / 2,
+    2
+  );
+}
 /** Coordinates belong to the positioned card, including when its title has separate controls. */
 export function readWorkbenchCardPosition(element: Element | undefined): { x: number; y: number } {
   const host = element?.closest<HTMLElement>(

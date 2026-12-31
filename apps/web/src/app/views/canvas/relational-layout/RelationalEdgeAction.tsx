@@ -1,11 +1,15 @@
 /** Accessible selection and contextual removal shared by editable relation lines. */
+import type { CanvasRelationalTreePlacedEdge } from '../canvasRelationalTreeGeometry';
+import { relationalEdgePath } from './relationalTreeEdgeProjection';
+import styles from './RelationalEdgeAction.module.css';
+import { RelationalInsertionPoint } from './RelationalInsertionPoint';
 import { useEdgeGesture } from './useEdgeGesture';
 import type { CanvasConnection } from '../canvasEdgeInsertion';
 import { RelationalConnectionMenu } from './RelationalConnectionMenu';
 
 export function RelationalEdgeAction({
   connection,
-  path,
+  edge,
   removeLabel,
   slot,
   port,
@@ -13,7 +17,7 @@ export function RelationalEdgeAction({
   onDisconnect,
 }: Readonly<{
   connection?: CanvasConnection;
-  path: string;
+  edge: CanvasRelationalTreePlacedEdge;
   removeLabel: string;
   slot: string;
   port?: number;
@@ -23,7 +27,7 @@ export function RelationalEdgeAction({
   const { insert, handlers } = useEdgeGesture({ connection, onSelect, onDisconnect, removeLabel });
   if (!insert && !onDisconnect) return null;
   return (
-    <g className="group/relational-edge">
+    <g className={styles.edge}>
       <RelationalConnectionMenu
         removeLabel={removeLabel}
         onInsert={insert}
@@ -34,7 +38,7 @@ export function RelationalEdgeAction({
           data-insert-producer={insert ? connection?.producer : undefined}
           data-insert-consumer={insert ? connection?.consumer : undefined}
           data-port={port}
-          d={path}
+          d={relationalEdgePath(edge)}
           fill="none"
           stroke="transparent"
           strokeWidth="14"
@@ -45,6 +49,7 @@ export function RelationalEdgeAction({
           {...handlers}
         />
       </RelationalConnectionMenu>
+      {insert && <RelationalInsertionPoint edge={edge} open={insert} />}
     </g>
   );
 }

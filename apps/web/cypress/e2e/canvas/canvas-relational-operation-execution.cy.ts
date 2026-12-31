@@ -1,6 +1,4 @@
 /** Own the real card gesture boundary: Properties on click, data only on explicit Play. */
-import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
-
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
@@ -13,9 +11,11 @@ import {
   stageWorkbenchUnary,
 } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
+import { checkFinalOutputSelection } from '../../support/relationalWorkbench/outputDetails';
 import {
   semanticWrites,
   semanticDocumentFromWrite,
+  savedJoin,
   stubSavedWorkbenchSample,
 } from '../../support/relationalWorkbench/persistence';
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
@@ -117,16 +117,7 @@ describe('Internal operation card execution', () => {
           }
         ).semanticDocument
       );
-      const { index } = deriveSubstraitSchemas(original);
-      const originalJoin = index.relations.get(index.rootId)!;
-      if (originalJoin.relation.relType.case !== 'join') throw new Error('Expected saved JOIN');
-      const originalCondition = originalJoin.relation.relType.value.expression;
-      const originalReads = [...index.relations.values()]
-        .filter((relation) => relation.relation.relType.case === 'read')
-        .map(({ binding, relation }) => ({ relationId: binding.relationId, relation }));
-      const originalOutputs = original.sidecar.fields
-        .filter((field) => field.relationId === index.rootId && field.parentFieldId == null)
-        .sort((left, right) => left.outputOrdinal - right.outputOrdinal);
+      const { id: rootId, outputs: originalOutputs, structure } = savedJoin(original);
       stubSavedWorkbenchSample();
       cy.viewport(1440, 900);
       visitWorkbenchCanvas();
@@ -164,7 +155,7 @@ describe('Internal operation card execution', () => {
         .invoke('attr', 'data-relation-id')
         .then((id) => {
           relationId = id!;
-          expect(relationId).to.equal(index.rootId);
+          expect(relationId).to.equal(rootId);
         });
       cy.get(card).click();
       cy.get(`${properties} [data-slot="canvas-operation-properties-tab"]`).should(
@@ -251,23 +242,9 @@ describe('Internal operation card execution', () => {
           const document = decodeDvtSubstraitSemanticDocument(
             semanticDocumentFromWrite(semanticWrites('join-transform').at(-1)!)
           );
-          expect(
-            document.sidecar.fields
-              .filter((field) => field.relationId === relationId && field.parentFieldId == null)
-              .sort((a, b) => a.outputOrdinal - b.outputOrdinal)
-              .map((field) => field.fieldId)
-          ).to.deep.equal(expected);
-          const saved = deriveSubstraitSchemas(document).index;
-          const savedJoin = saved.relations.get(relationId)!;
-          expect(savedJoin.inputs).to.deep.equal(originalJoin.inputs);
-          expect(savedJoin.relation.relType.case).to.equal('join');
-          if (savedJoin.relation.relType.case !== 'join') throw new Error('Expected saved JOIN');
-          expect(savedJoin.relation.relType.value.expression).to.deep.equal(originalCondition);
-          expect(
-            [...saved.relations.values()]
-              .filter((relation) => relation.relation.relType.case === 'read')
-              .map(({ binding, relation }) => ({ relationId: binding.relationId, relation }))
-          ).to.deep.equal(originalReads);
+          const saved = savedJoin(document, relationId);
+          expect(saved.outputs.map((field) => field.fieldId)).to.deep.equal(expected);
+          expect(saved.structure).to.deep.equal(structure);
         });
         cy.get(`${properties} [data-slot="canvas-relational-edit"]`).should(
           'have.attr',
@@ -298,7 +275,10 @@ describe('Internal operation card execution', () => {
       cy.get(`${data} header`)
         .should('have.length', 1)
         .find('h2')
-        .should('have.text', 'Data from INNER JOIN');
+        .should(
+          'have.text',
+          'Data from INNER JOIN · #' + (wrapped ? '2' : '1') + ' · Customer orders'
+        );
       cy.get(`${data} [data-slot="data-grid-toolbar"] [data-slot="canvas-model-preview"]`).should(
         'be.visible'
       );
@@ -330,39 +310,47 @@ describe('Internal operation card execution', () => {
       cy.get('[data-slot="canvas-relational-execute-operation"]').click();
       cy.wrap(null).should(() => expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2));
       cy.then(() => expect(semanticWrites('join-transform')).not.to.have.length(0));
-      cy.get(`${data} table`).then(($savedTable) => {
-        const writesBefore = semanticWrites('join-transform').length;
-        dragWorkbenchSource('customers');
-        cy.get('[data-pending="true"][data-operator="read"]').should('have.length', 1);
-        cy.get(card).closest('li').find('[data-slot="canvas-node-execute"]').should('be.enabled');
-        cy.get(`${data} table`).should(($currentTable) => {
-          expect($currentTable[0]).to.equal($savedTable[0]);
+      if (wrapped) checkFinalOutputSelection();
+      const requestCount = wrapped ? 5 : 2;
+      cy.get(`${data} table`)
+        .should('contain.text', 'C-001')
+        .then(() => {
+          const writesBefore = semanticWrites('join-transform').length;
+          dragWorkbenchSource('customers');
+          cy.get('[data-pending="true"][data-operator="read"]').should('have.length', 1);
+          cy.get(card).closest('li').find('[data-slot="canvas-node-execute"]').should('be.enabled');
+          cy.get(`${data} table`).should('not.exist');
+          cy.get('[data-slot="canvas-operation-data-pending"]')
+            .should('be.visible')
+            .and('contain.text', 'Customer orders');
+          cy.then(() => {
+            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(requestCount);
+            expect(semanticWrites('join-transform')).to.have.length(writesBefore);
+          });
+          cy.get('[data-slot="canvas-relational-output-input-port"]').focus().trigger('keydown', {
+            eventConstructor: 'KeyboardEvent',
+            key: 'Delete',
+          });
+          cy.get(card)
+            .closest('li')
+            .find('[data-slot="canvas-node-execute"]')
+            .should('be.disabled');
+          cy.get(`${data} table`).should('not.exist');
+          cy.then(() => {
+            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(requestCount);
+            expect(semanticWrites('join-transform')).to.have.length(writesBefore);
+          });
+          cy.get('[data-slot="canvas-relational-tree-cancel"]').should('be.visible').click();
+          assertModelDraftIsDurable();
+          cy.get('[data-slot="canvas-model-tab-close"]').click();
+          cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
+          cy.get('[data-slot="canvas-model-main-tab"]').should('not.exist');
+          cy.get('[data-slot="canvas-workspace-tab"]').should('have.attr', 'aria-selected', 'true');
+          cy.then(() => {
+            expect(semanticWrites('join-transform')).to.have.length(writesBefore);
+            expect(getE2eApiCalls('/runs/start', 'POST')).to.have.length(0);
+          });
         });
-        cy.then(() => {
-          expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2);
-          expect(semanticWrites('join-transform')).to.have.length(writesBefore);
-        });
-        cy.get('[data-slot="canvas-relational-output-input-port"]').focus().trigger('keydown', {
-          eventConstructor: 'KeyboardEvent',
-          key: 'Delete',
-        });
-        cy.get(card).closest('li').find('[data-slot="canvas-node-execute"]').should('be.disabled');
-        cy.get(`${data} table`).should('not.exist');
-        cy.then(() => {
-          expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2);
-          expect(semanticWrites('join-transform')).to.have.length(writesBefore);
-        });
-        cy.get('[data-slot="canvas-relational-tree-cancel"]').should('be.visible').click();
-        assertModelDraftIsDurable();
-        cy.get('[data-slot="canvas-model-tab-close"]').click();
-        cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
-        cy.get('[data-slot="canvas-model-main-tab"]').should('not.exist');
-        cy.get('[data-slot="canvas-workspace-tab"]').should('have.attr', 'aria-selected', 'true');
-        cy.then(() => {
-          expect(semanticWrites('join-transform')).to.have.length(writesBefore);
-          expect(getE2eApiCalls('/runs/start', 'POST')).to.have.length(0);
-        });
-      });
     });
   }
 });

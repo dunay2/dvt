@@ -2,7 +2,8 @@
 import { useCanvasCodeInspection } from './useCanvasCodeInspection';
 import { CanvasDocumentInspection } from './CanvasDocumentInspection';
 import { ModelVersions } from './modelVersions/ModelVersions';
-import { FlowViewProject } from './flowViews/FlowViewProject';
+import { FlowVersions } from './flowVersions/FlowDocumentActions';
+import type { FlowRevisionCommand } from './canvasFlowRevisionCommand';
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
 import { canvasExplorerCatalogueScopeKey } from './explorer/useCanvasExplorerCatalogPresentation';
 import type { ReactNode } from 'react';
@@ -26,6 +27,7 @@ import {
 import { useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
+import { resolveFlowFrameTarget } from './canvasFlowFrameTarget';
 import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
@@ -51,6 +53,7 @@ type CanvasShellMainPanelProps = Readonly<{
   onOpenProjectCode?: () => void;
   onAddCanvas?: CanvasWorkspaceMenuContribution['onAddCanvas'];
   onSelectCanvas?: CanvasWorkspaceMenuContribution['onSelectCanvas'];
+  flowRevision?: FlowRevisionCommand | undefined;
   onOpenCanvasSettings?: () => void;
   onOpenModelEditor?: (nodeId: string) => void;
   contextMenuPresenter: CanvasContextMenuPresenter;
@@ -176,8 +179,8 @@ function CanvasShellViewport({
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
       previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
-      onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
+      frameTarget={resolveFlowFrameTarget(layout, panels, externalNodeSurfaceActive)}
       catalogueScopeKey={catalogueScopeKey}
       sqlReferenceScopeKey={resolveSqlReferenceScope(panels, canExecuteSql)}
       edges={graph.edges}
@@ -322,6 +325,7 @@ export function CanvasShellMainPanel({
   onOpenProjectCode,
   onSelectCanvas,
   onAddCanvas,
+  flowRevision,
   onOpenCanvasSettings,
   onOpenModelEditor,
   contextMenuPresenter,
@@ -352,8 +356,10 @@ export function CanvasShellMainPanel({
         <CanvasShellReadOnlyBannerSlot>{layout.readOnlyBanner}</CanvasShellReadOnlyBannerSlot>
       ) : null}
       <ModelVersions state={chromeState} commands={chromeCommands} canvasId={panels.activeCanvasId}>
-        <FlowViewProject
-          owner={{ panels, graph, chromeState, graphCommands, chromeCommands, onSelectCanvas }}
+        <FlowVersions
+          command={flowRevision}
+          scopeKey={JSON.stringify(panels.inspectorAuthoring.workspaceScope)}
+          owner={{ panels, graph, chromeState, graphCommands, chromeCommands }}
         >
           <CanvasShellMainSurface
             modelEntryPending={modelEntryPending}
@@ -380,7 +386,7 @@ export function CanvasShellMainPanel({
               </CanvasNodeWorkbenchOverlay>
             )}
           />
-        </FlowViewProject>
+        </FlowVersions>
       </ModelVersions>
       {shouldShowGraphStatusOverlay ? (
         <CanvasGraphStatusOverlay

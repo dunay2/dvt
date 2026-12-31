@@ -12,6 +12,7 @@ export type FileVersionAddress = Readonly<{
   git: LocalWorkspaceFileVersionGit;
   ref: string;
   workspacePath: string;
+  treePath?: string;
 }>;
 export async function commitWorkspaceFileBlob(
   { git, ref, workspacePath }: FileVersionAddress,

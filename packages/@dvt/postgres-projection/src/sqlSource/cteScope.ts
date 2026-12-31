@@ -2,10 +2,10 @@
 import type { PostgresAstNode } from '../postgresAst.js';
 
 import { sourceError, sqlObject } from './context.js';
-import { readCteDeclarations } from './cteDeclarations.js';
+import { readCteDeclarations, type CteDeclaration } from './cteDeclarations.js';
 import { sourceAlias } from './references.js';
 
-export type Cte = { query: PostgresAstNode; references: number; name: string };
+export type Cte = CteDeclaration & { references: number };
 type CteScope = ReadonlyMap<string, Cte>;
 
 function visibleCte(range: PostgresAstNode, scope: CteScope): Cte | undefined {
@@ -44,9 +44,9 @@ class CteExpansion {
     const clause = sqlObject(withClause);
     const definitions = readCteDeclarations(clause);
     const scope = new Map(enclosing);
-    for (const { name, query } of definitions) {
-      this.visit(query, scope, depth + 1);
-      scope.set(name, { name, query, references: 0 });
+    for (const definition of definitions) {
+      this.visit(definition.query, scope, depth + 1);
+      scope.set(definition.name, { ...definition, references: 0 });
     }
     this.visit(select, scope, depth);
     if (definitions.some(({ name }) => scope.get(name)!.references === 0))

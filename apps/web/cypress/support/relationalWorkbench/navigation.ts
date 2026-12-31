@@ -1,7 +1,7 @@
 /**
  * Owned concern: navigate Canvas Properties and connect the semantic editor through user gestures.
  * @baseline GH-2524-LIVE-V1-CONSUMERS: prove current authoring before protected execution.
- * @decision Share gestures and public Fit; callers own section, semantic and provider assertions.
+ * @decision Assert card geometry before gestures so a clipped model fails the journey.
  * @consequence No alternate editor, persistence or drag semantics live in a proof.
  * @version 1.0.1
  */
@@ -79,28 +79,28 @@ export function visitWorkbenchCanvas(language: 'en' | 'es' = 'en'): void {
   cy.get('#app-loading-screen').should('not.exist');
 }
 
-function isWorkbenchTitleClipped(bounds: DOMRect, frame: DOMRect): boolean {
-  const outsideHorizontalBounds = bounds.left < frame.left || bounds.right > frame.right;
-  const outsideVerticalBounds = bounds.top < frame.top || bounds.bottom > frame.bottom;
-  return outsideHorizontalBounds || outsideVerticalBounds;
+/** An editor journey must start on a reachable card, without correcting its camera. */
+export function expectWorkbenchCardInFrame(nodeId: string): void {
+  cy.get(`.react-flow__node[data-id="${nodeId}"] [data-slot="graph-node-card-title"]`).should(
+    ($title) => {
+      const title = $title[0]!;
+      const graph = title.closest('.react-flow')!;
+      const box = title.getBoundingClientRect();
+      const frame = graph.getBoundingClientRect();
+      expect(box.width, nodeId + ' title width').to.be.greaterThan(0);
+      expect(box.left, nodeId + ' left').to.be.at.least(frame.left);
+      expect(box.right, nodeId + ' right').to.be.at.most(frame.right);
+      expect(box.top, nodeId + ' top').to.be.at.least(frame.top);
+      expect(box.bottom, nodeId + ' bottom').to.be.at.most(frame.bottom);
+    }
+  );
 }
 
-/** Reveal a clipped Main Canvas target through public Fit before the existing native gesture. */
 export function openWorkbenchModel(nodeId = 'join-transform'): void {
-  const title = `.react-flow__node[data-id="${nodeId}"] [data-slot="graph-node-card-title"]`;
-  cy.get(title).then(($title) => {
-    const element = $title[0]!;
-    const viewport = element.closest('[data-testid="canvas-viewport"]');
-    if (viewport == null) throw new Error('Expected the Main Canvas Model viewport.');
-    const bounds = element.getBoundingClientRect();
-    const frame = viewport.getBoundingClientRect();
-    if (isWorkbenchTitleClipped(bounds, frame)) {
-      cy.get('[data-testid="canvas-viewport"] .react-flow__controls-fitview')
-        .filter(':visible')
-        .click();
-    }
-  });
-  cy.get(title).should('be.visible').dblclick();
+  expectWorkbenchCardInFrame(nodeId);
+  cy.get(`.react-flow__node[data-id="${nodeId}"] [data-slot="graph-node-card-title"]`)
+    .should('be.visible')
+    .dblclick({ scrollBehavior: false });
   cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
 }
 
@@ -191,14 +191,37 @@ export function revisitWorkbenchCanvas(navigate: () => void = visitWorkbenchCanv
   });
 }
 
+function expectPointerAccess(card: HTMLElement): void {
+  const bounds = card.getBoundingClientRect();
+  const target = card.ownerDocument.elementFromPoint(
+    bounds.left + bounds.width / 2,
+    bounds.top + bounds.height / 2
+  );
+  expect(card.contains(target), 'card receives pointer at center').to.be.true;
+}
+
+function checkSampleButton($action: JQuery<HTMLElement>): void {
+  const action = $action[0]!;
+  const bounds = action.getBoundingClientRect();
+  const surface = action.closest('.react-flow')!.getBoundingClientRect();
+  expect(bounds.left, 'sample left').to.be.at.least(surface.left);
+  expect(bounds.right, 'sample right').to.be.at.most(surface.right);
+  expect(bounds.top, 'sample top').to.be.at.least(surface.top);
+  expect(bounds.bottom, 'sample bottom').to.be.at.most(surface.bottom);
+  expectPointerAccess(action);
+}
+
 /** Request the model sample through the existing card action, not editor navigation. */
 export function previewWorkbenchModel(nodeId = 'join-transform'): void {
   cy.get('[data-slot="canvas-workspace-tab"]').click();
-  cy.get('.react-flow__controls-fitview').click();
-  hoverWorkbenchCard(`.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-shell"]`);
+  expectWorkbenchCardInFrame(nodeId);
+  const card = `.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-shell"]`;
+  cy.get(card).should(($shell) => expectPointerAccess($shell[0]!));
+  hoverWorkbenchCard(card);
   cy.get(`.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-execute"]`)
-    .focus()
-    .click();
+    .should('be.visible')
+    .should(checkSampleButton)
+    .click({ scrollBehavior: false });
   cy.get(`[data-slot="bottom-operational-drawer-tab"][data-tab="data:${nodeId}"]`).should(
     'have.attr',
     'aria-selected',

@@ -1,51 +1,53 @@
-/** Enforce column publication at the existing producer graph boundary, before SQL or provider access. */
-import { jcsCanonicalize } from '@dvt/crypto';
-
+/** Authorize fields on the exact edges already bound by the producer graph. */
 import { SubstraitAnalysisError } from './document.js';
-import type { ProducerGraph, ResolvedProducer } from './producerGraph.js';
+import type { ProducerGraph, ProducerInputAuthority, ResolvedProducer } from './producerGraph.js';
 import { deriveSubstraitPublication } from './relationPublication.js';
 
-export function requireProducerPublication(
+type PublicationScope = Pick<ResolvedProducer, 'document' | 'index'> &
+  Readonly<{
+    inputs: readonly ProducerInputAuthority[];
+  }>;
+
+type Edge = ProducerGraph['edges'][number];
+type ReadFields = ProducerInputAuthority['entry']['fields'];
+
+function publicationEdge(graph: ProducerGraph, nodeId: string, sourceId: string): Edge {
+  const edge = graph.edges.find(
+    (candidate) => candidate.targetId === nodeId && candidate.sourceId === sourceId
+  );
+  if (edge == null)
+    throw new SubstraitAnalysisError('invalid_binding', 'Read publication is disconnected.');
+  return edge;
+}
+
+function unpublished(name: string | undefined, limits: readonly ReadonlySet<string>[]): boolean {
+  return name == null || limits.some((limit) => !limit.has(name));
+}
+
+function unavailableFields(
   graph: ProducerGraph,
   nodeId: string,
-  resolved: ResolvedProducer
-): void {
-  const denied = new Set<string>();
-  for (const entry of resolved.index.relations.values()) {
-    if (entry.relation.relType.case !== 'read') continue;
-    const producer = entry.binding.producerRef;
-    const edge = graph.edges.find(
-      (candidate) =>
-        candidate.targetId === nodeId &&
-        (producer != null
-          ? candidate.sourceId === producer.nodeId
-          : entry.binding.sourceRef != null &&
-            graph.sources.has(candidate.sourceId) &&
-            jcsCanonicalize(graph.sources.get(candidate.sourceId)) ===
-              jcsCanonicalize(entry.binding.sourceRef))
-    );
-    if (edge == null)
-      throw new SubstraitAnalysisError('invalid_binding', 'Read publication is disconnected.');
-    const published = producer == null ? graph.sourcePublications?.get(edge.sourceId) : undefined;
-    const selected =
-      edge.inputBindings == null
-        ? null
-        : new Set(edge.inputBindings.fields.map((field) => field.producerFieldId));
-    if (selected == null && published == null) continue;
-    for (const field of entry.fields) {
-      const name =
-        producer == null
-          ? field.displayName
-          : producer.fields.find((binding) => binding.fieldId === field.fieldId)?.producerFieldId;
-      if (
-        name == null ||
-        (selected != null && !selected.has(name)) ||
-        (published != null && !published.has(name))
-      )
-        denied.add(field.fieldId);
-    }
-  }
-  if (denied.size === 0) return;
+  { entry, sourceId }: ProducerInputAuthority
+): string[] {
+  const { inputBindings } = publicationEdge(graph, nodeId, sourceId);
+  const producer = entry.binding.producerRef;
+  const published = producer == null ? graph.sourcePublications?.get(sourceId) : undefined;
+  const limits: ReadonlySet<string>[] = [];
+  if (published) limits.push(published);
+  if (inputBindings)
+    limits.push(new Set(inputBindings.fields.map((field) => field.producerFieldId)));
+  if (!limits.length) return [];
+  const names =
+    producer &&
+    new Map(producer.fields.map((binding) => [binding.fieldId, binding.producerFieldId]));
+  const nameOf = (field: ReadFields[number]): string | undefined =>
+    names ? names.get(field.fieldId) : field.displayName;
+  return entry.fields
+    .filter((field) => unpublished(nameOf(field), limits))
+    .map((field) => field.fieldId);
+}
+
+function checkPublication(resolved: PublicationScope, denied: ReadonlySet<string>): void {
   const validity = deriveSubstraitPublication(resolved.document, denied);
   for (const [id, publication] of validity) {
     if (
@@ -60,4 +62,15 @@ export function requireProducerPublication(
         id
       );
   }
+}
+
+export function requireProducerPublication(
+  graph: ProducerGraph,
+  nodeId: string,
+  resolved: PublicationScope
+): void {
+  const denied = new Set(
+    resolved.inputs.flatMap((input) => unavailableFields(graph, nodeId, input))
+  );
+  if (denied.size) checkPublication(resolved, denied);
 }

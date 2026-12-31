@@ -137,10 +137,14 @@ describe('retained workbench documents', () => {
     }
     try {
       show('sql');
+      const strip = host.querySelector('[data-slot="workbench-document-strip"]');
+      expect(strip).not.toBeNull();
       const draft = host.querySelector('textarea')!;
       draft.value = 'private';
       show('canvas');
       expect(host.querySelector('textarea')).toBe(draft);
+      expect(host.querySelector('[data-slot="workbench-document-strip"]')).toBe(strip);
+      expect(host.querySelectorAll('[data-slot="canvas-new"]')).toHaveLength(1);
       const canvas = host.querySelector('input')!;
       show('sql');
       const pane = canvas.closest('[data-document="canvas"]')!;

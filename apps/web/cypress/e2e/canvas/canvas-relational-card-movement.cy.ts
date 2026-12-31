@@ -1,6 +1,8 @@
 /** Owned concern: real card gestures move geometry without invoking semantic commands or queries. */
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import {
+  assertReachableTerminal,
+  verifyOutputEdgeEnd,
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
 } from '../../support/relationalWorkbench/geometry';
@@ -212,6 +214,20 @@ describe('Relational card movement', () => {
     });
   });
 
+  for (const width of [1024, 1440]) {
+    it(`keeps the terminal edge and its action accessible beside Properties at ${width}px`, () => {
+      cy.viewport(width, 820);
+      cy.get(join).click({ scrollBehavior: false });
+      cy.get('[data-slot="canvas-relational-tree-inline-editor"]:visible').should('be.visible');
+      assertReachableTerminal(viewport);
+      cy.get('[data-slot="canvas-relational-tree-output-open"]').click({ scrollBehavior: false });
+      cy.get('[data-slot="canvas-model-output-inspector"]').should('be.visible');
+      cy.get('[data-slot="canvas-relational-output-edge-action"]').focus();
+      cy.focused().should('have.attr', 'data-slot', 'canvas-relational-output-edge-action');
+      cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
+    });
+  }
+
   it('moves Output, selects its properties and disconnects the focused connection with Delete', () => {
     cy.get(output).then(($output) => {
       const initialOutput = $output[0];
@@ -226,20 +242,18 @@ describe('Relational card movement', () => {
         if (moved === undefined) throw new Error('Expected the moved relational Output card.');
         expect(Number.parseFloat(moved.style.left)).to.be.closeTo(before.x + 40 / zoom, 2);
         expect(Number.parseFloat(moved.style.top)).to.be.closeTo(before.y + 24 / zoom, 2);
-        const edge = Cypress.$('[data-slot="canvas-relational-output-edge"]')[0];
-        if (edge === undefined) throw new Error('Expected the relational Output connection.');
-        const coordinates = edge
-          .getAttribute('d')!
-          .match(/-?[\d.]+/g)!
-          .map(Number);
-        expect(coordinates.at(-2)).to.be.closeTo(Number.parseFloat(moved.style.left) - 10, 2);
-        expect(coordinates.at(-1)).to.be.closeTo(
-          Number.parseFloat(moved.style.top) + moved.offsetHeight / 2,
-          2
-        );
+        verifyOutputEdgeEnd(moved);
       });
     });
-    cy.get('[data-slot="canvas-relational-output-edge-action"]').click();
+    // The midpoint offers insertion. Select the connection itself near its source.
+    cy.get<SVGPathElement>('[data-slot="canvas-relational-output-edge-action"]').then(($edge) => {
+      const path = $edge[0]!;
+      const point = path
+        .getPointAtLength(path.getTotalLength() / 4)
+        .matrixTransform(path.getScreenCTM()!);
+      const rect = path.getBoundingClientRect();
+      cy.wrap($edge).click(point.x - rect.left, point.y - rect.top, { scrollBehavior: false });
+    });
     cy.get('[data-slot="canvas-relational-output-edge"]').should('exist');
     cy.get('[data-slot="canvas-model-output-inspector"]').should('be.visible');
     cy.get('[data-slot="canvas-relational-output-edge-action"]').focus();

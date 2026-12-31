@@ -1,4 +1,6 @@
-/** Present the current workspace documents in the shell's top bar. */
+/** Scope the Flow tree and the editor tabs to the active project contribution. */
+import type { ReactNode } from 'react';
+import { ProjectFlows, useProjectFlowSession } from './useCanvasDocumentTabs';
 import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuContributionStore';
 import { canvasViewCopy } from './copy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -6,9 +8,7 @@ import { CanvasWorkspaceModelTabs } from './CanvasWorkspaceModelTabs';
 import styles from './CanvasWorkspaceMenuControls.module.css';
 import { projectCanvasWorkspaceTopBar } from './canvasWorkspaceTopBarReadModel';
 
-export function CanvasWorkspaceTopBarIdentity({
-  modelEntryPending = false,
-}: Readonly<{ modelEntryPending?: boolean }>): JSX.Element | null {
+function useDocumentIdentity() {
   const modelTab = useCanvasWorkspaceMenuContributionStore((state) => state.modelTab);
   const modelTabList = useCanvasWorkspaceMenuContributionStore((state) => state.modelTabList);
   const modelBrowser = useCanvasWorkspaceMenuContributionStore((state) => state.modelBrowser);
@@ -17,15 +17,42 @@ export function CanvasWorkspaceTopBarIdentity({
   const codeTab = contribution?.codeTab;
   useApplicationLanguageStore((state) => state.language);
 
-  if (!contribution) return null;
-  if (activeCanvas == null && codeTab == null) return null;
-
   const identity = projectCanvasWorkspaceTopBar({
     activeCanvas,
     modelTab,
     modelTabList,
     modelBrowser,
   });
+  return { contribution, identity, codeTab };
+}
+
+/** The tree and the strip share one in-flight selection, including its scope guard. */
+export function ProjectFlowNavigation({
+  foreground,
+  children,
+}: Readonly<{ foreground: boolean; children: ReactNode }>) {
+  const { contribution, identity, codeTab } = useDocumentIdentity();
+  const navigation = {
+    activeId: identity.canvasId,
+    canvasDocuments: contribution?.canvasDocuments,
+    onSelectCanvas: contribution?.onSelectCanvas,
+  };
+  const show =
+    identity.onShowCanvas ??
+    (() => {
+      codeTab?.onCanvas();
+      identity.tab?.onCanvas();
+    });
+  const session = useProjectFlowSession(navigation, show, foreground);
+  return <ProjectFlows.Provider value={session}>{children}</ProjectFlows.Provider>;
+}
+
+export function CanvasWorkspaceTopBarIdentity({
+  modelEntryPending = false,
+}: Readonly<{ modelEntryPending?: boolean }>): JSX.Element | null {
+  const { contribution, identity, codeTab } = useDocumentIdentity();
+  if (!contribution) return null;
+  if (contribution.activeCanvas == null && codeTab == null) return null;
 
   return (
     <div

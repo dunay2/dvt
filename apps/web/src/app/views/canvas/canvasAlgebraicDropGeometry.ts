@@ -1,4 +1,6 @@
 /** Owns the single rendered and hit-tested geometry for algebraic drop choices. */
+import type { Node, Rect } from '@xyflow/react';
+
 export const CANVAS_ALGEBRAIC_DROP_INSET = 8;
 export const CANVAS_ALGEBRAIC_DROP_PADDING = 8;
 export const CANVAS_ALGEBRAIC_DROP_GAP = 4;
@@ -11,6 +13,57 @@ export function resolveCanvasAlgebraicDropGrid(operationCount: number): Readonly
   return { columns, rows: Math.max(1, Math.ceil(operationCount / columns)) };
 }
 
+function dimension(node: Node, axis: 'width' | 'height'): number {
+  return node.measured?.[axis] ?? node[axis] ?? 0;
+}
+
+function containsDropCenter(
+  candidate: Node,
+  draggedId: string,
+  center: Readonly<{ x: number; y: number }>
+): boolean {
+  if (candidate.hidden || candidate.id === draggedId) return false;
+  const width = dimension(candidate, 'width');
+  const height = dimension(candidate, 'height');
+  return (
+    center.x >= candidate.position.x &&
+    center.x <= candidate.position.x + width &&
+    center.y >= candidate.position.y &&
+    center.y <= candidate.position.y + height
+  );
+}
+
+export function locateCanvasAlgebraicDrop(
+  dragged: Node,
+  nodes: readonly Node[]
+): Readonly<{ target: Node; point: Rect }> | null {
+  const center = {
+    x: dragged.position.x + dimension(dragged, 'width') / 2,
+    y: dragged.position.y + dimension(dragged, 'height') / 2,
+  };
+  const target = nodes.find((candidate) => containsDropCenter(candidate, dragged.id, center));
+  if (!target) return null;
+  const point = {
+    width: dimension(target, 'width'),
+    height: dimension(target, 'height'),
+    x: center.x - target.position.x,
+    y: center.y - target.position.y,
+  };
+  return { target, point };
+}
+
+function cellAt(position: number, extent: number, count: number): number | null {
+  const offset = CANVAS_ALGEBRAIC_DROP_INSET + CANVAS_ALGEBRAIC_DROP_PADDING;
+  const length = extent - offset * 2;
+  const local = position - offset;
+  if (local < 0 || local > length) return null;
+  const cell = (length - CANVAS_ALGEBRAIC_DROP_GAP * (count - 1)) / count;
+  if (cell <= 0) return null;
+  const stride = cell + CANVAS_ALGEBRAIC_DROP_GAP;
+  const index = Math.min(count - 1, Math.floor(local / stride));
+  return local - index * stride <= cell ? index : null;
+}
+
 export function resolveCanvasAlgebraicDropIndex(
   args: Readonly<{
     operationCount: number;
@@ -21,20 +74,9 @@ export function resolveCanvasAlgebraicDropIndex(
   }>
 ): number | null {
   const { columns, rows } = resolveCanvasAlgebraicDropGrid(args.operationCount);
-  const offset = CANVAS_ALGEBRAIC_DROP_INSET + CANVAS_ALGEBRAIC_DROP_PADDING;
-  const width = args.width - offset * 2;
-  const height = args.height - offset * 2;
-  const x = args.x - offset;
-  const y = args.y - offset;
-  if (width <= 0 || height <= 0 || x < 0 || y < 0 || x > width || y > height) return null;
-  const cellWidth = (width - CANVAS_ALGEBRAIC_DROP_GAP * (columns - 1)) / columns;
-  const cellHeight = (height - CANVAS_ALGEBRAIC_DROP_GAP * (rows - 1)) / rows;
-  if (cellWidth <= 0 || cellHeight <= 0) return null;
-  const strideX = cellWidth + CANVAS_ALGEBRAIC_DROP_GAP;
-  const strideY = cellHeight + CANVAS_ALGEBRAIC_DROP_GAP;
-  const column = Math.min(columns - 1, Math.floor(x / strideX));
-  const row = Math.min(rows - 1, Math.floor(y / strideY));
-  if (x - column * strideX > cellWidth || y - row * strideY > cellHeight) return null;
+  const column = cellAt(args.x, args.width, columns);
+  const row = cellAt(args.y, args.height, rows);
+  if (row === null || column === null) return null;
   const index = row * columns + column;
   return index < args.operationCount ? index : null;
 }

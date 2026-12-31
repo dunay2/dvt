@@ -173,7 +173,13 @@ async function assertRetainedDbtPreview(
     ?.closest('[data-slot="canvas-relational-card"]')
     ?.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]');
   expect(retainedPreview?.disabled).toBe(false);
-  expect(dataHost.querySelector('table')).toBe(retainedTable);
+  expect(dataHost.querySelector('table')).toBeNull();
+  const next = container.querySelector<HTMLElement>('[role="treeitem"][data-pending="true"]');
+  expect(next?.dataset.relationId).toBeTruthy();
+  expect(
+    dataHost.querySelector<HTMLElement>('[data-slot="canvas-operation-data-pending"]')?.dataset
+      .relationId
+  ).toBe(next?.dataset.relationId);
   expect(query.previewTransformRows).toHaveBeenCalledTimes(1);
   expect(apply).toHaveBeenCalledTimes(1);
   await disconnectWorkbenchOutput(container);

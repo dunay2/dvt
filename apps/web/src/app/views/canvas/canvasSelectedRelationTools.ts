@@ -26,7 +26,7 @@ function textFirst(a: Fields[number], b: Fields[number]) {
 }
 function filterFields(input: SelectedRelationInput) {
   return inputFields(input)
-    .filter((field) => canFilterField(field.dataType))
+    .filter((field) => canFilterField(input.schema.fields[field.ordinal]?.type))
     .sort(textFirst);
 }
 function editedPredicate(input: SelectedRelationInput) {
@@ -40,20 +40,31 @@ function filterDefaults(fields: Fields, predicate: ReturnType<typeof editedPredi
   return { fieldId: fieldAt(fields, sourceOrdinal)?.fieldId, capabilityId, value };
 }
 
+function filterRestriction(
+  input: SelectedRelationInput,
+  fields: Fields,
+  fieldId?: string
+): CanvasRelationalOperatorTool['restriction'] {
+  if (!fields.length) return 'noComparableField';
+  if (input.intent === 'edit' && !fieldId) return 'filterPredicate';
+}
+
 function filterTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
   const fields = filterFields(input);
   const predicate = editedPredicate(input);
-  const comparisons = resolveDvtSubstraitFilterCapabilities({ dataType: 'string' });
+  const defaults = filterDefaults(fields, predicate);
+  const comparisons = resolveDvtSubstraitFilterCapabilities({
+    dataType: fields[0]?.dataType ?? '',
+  });
+  const restriction = filterRestriction(input, fields, defaults.fieldId);
   return {
     id: 'filter',
     active: input.intent === 'edit',
     fields,
     comparisons,
-    enabled:
-      fields.length > 0 &&
-      comparisons.length > 0 &&
-      (input.intent === 'insert' || predicate != null),
-    ...filterDefaults(fields, predicate),
+    restriction,
+    enabled: restriction == null && comparisons.length > 0,
+    ...defaults,
   };
 }
 

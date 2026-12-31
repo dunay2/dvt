@@ -52,8 +52,7 @@ export function CanvasExplorerConnections({
       slot="canvas-explorer-connections"
       count={ready?.connections.length}
       countSlot="canvas-explorer-connection-count"
-      open={focused || controls.value.open}
-      fixed={focused}
+      open={controls.value.open ?? focused}
       onOpenChange={(open) => controls.update((previous) => ({ ...previous, open }))}
       busy={state.status === 'loading' || ready?.refreshing === true}
       action={

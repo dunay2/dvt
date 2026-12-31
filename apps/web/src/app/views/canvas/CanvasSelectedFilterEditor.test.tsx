@@ -11,10 +11,49 @@ import { CanvasRelationalTreeOperatorForm } from './CanvasRelationalTreeOperator
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { graphJoin, graphModel } from './canvasRelationGraph.test-support';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { CanvasSelectedUnaryEditor } from './CanvasSelectedUnaryEditor';
 import { createSourceSet } from './canvasSourceSet';
 import { source as setSource } from './canvasRelationalOperator.test-support';
+
+function filterInput(
+  parent: string,
+  provider: string
+): { document: ReturnType<typeof createCustomerOrdersJoin>; selectedId: string } {
+  const source = (table: string): Parameters<typeof createCustomerOrdersJoin>[0]['left'] => ({
+    nodeId: table,
+    schema: 'raw',
+    table,
+    sourceRef: {
+      schemaVersion: 'connected-source-ref.v1' as const,
+      sourceObjectId: `relation/dvt/raw/${table}`,
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1' as const,
+        connectionId: 'warehouse',
+        provider: 'postgres',
+      },
+    },
+  });
+  const document =
+    parent === 'set'
+      ? createSourceSet({
+          inputs: [setSource('north'), setSource('south')],
+          targetNodeId: 'model',
+        })
+      : createCustomerOrdersJoin({
+          left: source('orders'),
+          right: source('customers'),
+          targetNodeId: 'model',
+        });
+  for (const relation of document.sidecar.relations) {
+    if (relation.sourceRef != null) relation.sourceRef.connectionRef.provider = provider;
+  }
+  const selectedId = document.sidecar.relations.find(
+    (entry) => entry.sourceRef != null
+  )!.relationId;
+
+  return { document, selectedId };
+}
 
 describe('selected Filter form', () => {
   setupWorkbenchTest();
@@ -28,7 +67,7 @@ describe('selected Filter form', () => {
         relationId: session.rootId,
         expectedRevision: session.revision,
         fieldId: fields.bindings[0]!.fieldId,
-        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
         value: 'active',
       });
       const relationId = session.rootId;
@@ -98,37 +137,7 @@ describe('selected Filter form', () => {
   ])(
     '$action respects input identity and the draft boundary on $provider beneath $parent',
     async ({ action, provider, parent }) => {
-      const source = (table: string): Parameters<typeof createCustomerOrdersJoin>[0]['left'] => ({
-        nodeId: table,
-        schema: 'raw',
-        table,
-        sourceRef: {
-          schemaVersion: 'connected-source-ref.v1' as const,
-          sourceObjectId: `relation/dvt/raw/${table}`,
-          connectionRef: {
-            schemaVersion: 'connection-ref.v1' as const,
-            connectionId: 'warehouse',
-            provider: 'postgres',
-          },
-        },
-      });
-      const document =
-        parent === 'set'
-          ? createSourceSet({
-              inputs: [setSource('north'), setSource('south')],
-              targetNodeId: 'model',
-            })
-          : createCustomerOrdersJoin({
-              left: source('orders'),
-              right: source('customers'),
-              targetNodeId: 'model',
-            });
-      for (const relation of document.sidecar.relations) {
-        if (relation.sourceRef != null) relation.sourceRef.connectionRef.provider = provider;
-      }
-      const selectedId = document.sidecar.relations.find(
-        (entry) => entry.sourceRef != null
-      )!.relationId;
+      const { document, selectedId } = filterInput(parent, provider);
       const onChange = vi.fn();
       const onClose = vi.fn();
       let analysis: ReturnType<typeof useCanvasRelationAnalysisSession>;

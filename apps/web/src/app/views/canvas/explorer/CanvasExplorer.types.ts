@@ -4,7 +4,6 @@
  * Corner invariant: the Elements body and the Elements/Git actions remain distinct from catalogue commands.
  */
 import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
-import type { useCanvasExplorerResize } from './useCanvasExplorerResize';
 import type {
   CanvasInspectorCommand,
   CanvasInspectorResource,
@@ -17,7 +16,7 @@ export type CanvasExplorerNavigationAction = 'elements' | 'git';
 export type CanvasExplorerActivityRail = Readonly<{ codeVisible: boolean }>;
 export type CanvasExplorerHeading = Readonly<{ label: string; contextLabel?: string }>;
 export type CanvasExplorerConnectionsView = Readonly<{
-  open: boolean;
+  open: boolean | null;
   selectedId: string | null;
   expandedIds: ReadonlySet<string>;
 }>;
@@ -29,6 +28,8 @@ export type CanvasExplorerCatalogPresentation = Readonly<{
   query: string;
   open: boolean;
   sourcesOpen: boolean;
+  sourceQuery: string;
+  onSourceQuery: (query: string) => void;
   expandedIds: ReadonlySet<string>;
   connections: CanvasExplorerConnectionsPresentation;
   onQuery: (query: string) => void;
@@ -48,7 +49,6 @@ export type CanvasProjectElementsInput = Readonly<{
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   modelCompositionScope?: string;
   sqlReferenceScopeKey?: string;
-  onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;
   connections?: ReactNode;
 }>;
@@ -64,7 +64,6 @@ export type CanvasExplorerTemplateProps = Readonly<{
   id: string;
   active: 'elements' | null;
   visible: boolean;
-  dock: ReturnType<typeof useCanvasExplorerResize>;
   copy: CanvasExplorerCopy;
   heading?: CanvasExplorerHeading;
   rootRef?: RefObject<HTMLDivElement>;

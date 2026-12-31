@@ -139,6 +139,39 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   color: var(--status-degraded);
 }
 
+.runDestination {
+  align-self: center;
+  max-width: min(16vw, 18rem);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+.reviewOutput {
+  max-width: clamp(7.5rem, 19vw, 20rem);
+  min-width: 0;
+}
+.reviewOutput span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (width < 48rem) {
+  .contextCluster:has(.brandIdentity:only-child) {
+    max-width: max-content;
+  }
+  .runDestination,
+  .reviewOutput span {
+    display: none;
+  }
+  .reviewOutput {
+    width: var(--shell-control-height);
+    padding-inline: 0;
+  }
+}
+
 .smallStatusText:focus-visible,
 .runStatusControl:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -182,7 +215,6 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   }
 }
 
-/* Below this width the shared document strip needs the space for tab controls. */
 @media (min-width: 80rem) {
   .runCommandLabel {
     display: inline;

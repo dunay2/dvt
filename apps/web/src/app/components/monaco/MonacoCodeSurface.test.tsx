@@ -24,6 +24,51 @@ vi.mock('@monaco-editor/react', () => ({
 vi.mock('./monacoLocalWorkers', () => ({ configureMonacoLocalWorkers: vi.fn() }));
 
 describe('shared Monaco edit boundary', () => {
+  it.each([
+    { local: '\r\n', incoming: '\n', expected: 0 },
+    { local: '\n', incoming: '\r\n', expected: 1 },
+    { local: '\n', incoming: '\n', expected: null },
+    { local: '\r\n', incoming: '', expected: null },
+    { local: '\r\n', incoming: '\n', expected: null, history: 'undo' },
+    { local: '\r\n', incoming: '\n', expected: null, history: 'redo' },
+    { local: '\r\n', incoming: '\n', expected: null, history: 'text' },
+    { local: '\r\n', incoming: '\n', expected: null, history: 'otherModel' },
+  ])(
+    'binds a delayed document without creating a draft (case $#)',
+    async ({ local, incoming, expected, history }) => {
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+      const root = createRoot(document.createElement('div'));
+      const path = 'file:///models/sales.sql';
+      const props = { ariaLabel: 'SQL', language: 'sql', readOnly: false, onChange: vi.fn(), path };
+      try {
+        await act(async () => root.render(<MonacoCodeSurface {...props} value="" />));
+        const initial = capture.code.mock.lastCall?.[0];
+        const model = {
+          uri: history === 'otherModel' ? 'file:///models/stock.sql' : path,
+          getEOL: () => local,
+          getValueLength: () => (history === 'text' ? 1 : 0),
+          canUndo: () => history === 'undo',
+          canRedo: () => history === 'redo',
+          setEOL: vi.fn(() => initial.onChange('', { isEolChange: true })),
+        };
+        const api = {
+          Uri: { parse: (uri: string) => uri },
+          editor: { EndOfLineSequence: { LF: 0, CRLF: 1 } },
+        };
+        await act(async () => initial.onMount({ getModel: () => model }, api));
+        const sql = 'SELECT' + incoming + '  customer_id, order_id';
+        await act(async () => root.render(<MonacoCodeSurface {...props} value={sql} />));
+        if (expected === null) expect(model.setEOL).not.toHaveBeenCalled();
+        else expect(model.setEOL).toHaveBeenCalledExactlyOnceWith(expected);
+        expect(props.onChange).not.toHaveBeenCalled();
+        expect(capture.code.mock.lastCall?.[0].value).toBe(sql);
+      } finally {
+        await act(async () => root.unmount());
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
   it('keeps one original BOM in raw edits while Monaco receives BOM-free text', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const root = createRoot(document.createElement('div'));

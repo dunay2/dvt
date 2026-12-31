@@ -63,11 +63,13 @@ function literalTarget(syntax: unknown): PostgresAstNode {
 
 function literalColumn(
   state: SqlCompilationState,
-  syntax: unknown
+  syntax: unknown,
+  columnName?: string
 ): Readonly<{ name: string; type: Type; expression: Expression }> {
   sourceBudget(state);
   const item = literalTarget(syntax);
-  if (typeof item['name'] !== 'string' || item['name'].length === 0)
+  const name = item['name'] ?? columnName;
+  if (typeof name !== 'string' || name.length === 0)
     return sourceError(
       'unsupported_sql',
       'Literal outputs require explicit nonempty aliases.',
@@ -75,7 +77,7 @@ function literalColumn(
     );
   const literal = readLiteral(sqlObject(item['val']));
   return {
-    name: item['name'],
+    name,
     type: literalType(literal),
     expression: create(ExpressionSchema, {
       rexType: { case: 'literal', value: { literalType: literal, nullable: false } },
@@ -83,9 +85,7 @@ function literalColumn(
   };
 }
 
-function admitLiteralStatement(select: PostgresAstNode, depth: number): void {
-  if (depth !== 0)
-    sourceError('unsupported_sql', 'A literal row must be the complete Model SELECT.', select);
+function admitLiteralStatement(select: PostgresAstNode): void {
   if (
     ['whereClause', 'havingClause', 'limitOffset', 'limitCount'].some((key) => select[key] != null)
   )
@@ -98,7 +98,7 @@ function admitLiteralStatement(select: PostgresAstNode, depth: number): void {
   )
     return sourceError(
       'unsupported_sql',
-      'A literal row must be the complete Model SELECT.',
+      'A literal row cannot add DISTINCT, grouping, windows, ordering or limits.',
       select
     );
 }
@@ -106,16 +106,18 @@ function admitLiteralStatement(select: PostgresAstNode, depth: number): void {
 export function compileLiteralRow(
   state: SqlCompilationState,
   select: PostgresAstNode,
-  depth: number
+  columnNames?: readonly string[]
 ): SqlScope {
-  admitLiteralStatement(select, depth);
+  admitLiteralStatement(select);
   const targets = sqlList(select['targetList']);
   if (targets.length === 0 || targets.length > 512)
     return sourceError(
       'ambiguous_reference',
       'Model outputs require between 1 and 512 unique names.'
     );
-  const columns = targets.map((target) => literalColumn(state, target));
+  const columns = targets.map((target, index) =>
+    literalColumn(state, target, columnNames?.[index])
+  );
   const names = columns.map((column) => column.name);
   if (new Set(names).size !== names.length)
     return sourceError('ambiguous_reference', 'Literal output aliases must be unique.');

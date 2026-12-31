@@ -45,11 +45,15 @@ function Harness({
   nodes = [first, second, source],
   projectId = 'project',
   target,
+  onSelectCanvas,
+  closeCode,
   unavailable,
 }: {
   canvasId?: string;
   projectId?: string;
   unavailable?: boolean;
+  onSelectCanvas?: NonNullable<Parameters<typeof useCanvasModelSelection>[0]['onSelectCanvas']>;
+  closeCode?: NonNullable<Parameters<typeof useCanvasModelSelection>[0]['closeCode']>;
   nodes?: readonly CanonicalNode[];
   target?: CanvasInspectorResource;
 }): null {
@@ -65,6 +69,8 @@ function Harness({
     },
     projectRoot: 'root',
     onActivate: onModelActivated,
+    ...(onSelectCanvas && { onSelectCanvas }),
+    ...(closeCode && { closeCode }),
   });
   browser = useCanvasModelBrowser({
     canvasId,
@@ -129,6 +135,33 @@ it.each(['semantic', 'sql'] as const)(
     expect(browser.mode).toBe(view);
     expect(useUiLayoutStore.getState().canvasExplorer.mode).toBe('expanded');
     expect(inspect).not.toHaveBeenCalled();
+  }
+);
+
+it.each(['model', 'code', 'failed-code'] as const)(
+  'settles a cancelled %s departure before switching Flow',
+  async (step) => {
+    const closeCode =
+      step === 'failed-code'
+        ? vi.fn().mockRejectedValue(new Error('save failed'))
+        : vi.fn().mockResolvedValue(false);
+    const onSelectCanvas = vi.fn();
+    const onRejected = vi.fn();
+    const onSelected = vi.fn();
+    render({ onSelectCanvas, closeCode });
+    act(() => model.open(first.id));
+    const onClose = vi.fn<CanvasModelWorkspaceTabContribution['onClose']>();
+    registerTab({ onClose });
+    await act(async () =>
+      model.selectCanvas?.('other', onSelected, { stillCurrent: () => true, onRejected })
+    );
+    expect(onRejected).not.toHaveBeenCalled();
+    await act(async () => onClose.mock.calls[0]![step === 'model' ? 1 : 0]?.());
+    expect(onRejected).toHaveBeenCalledOnce();
+    expect(onSelected).not.toHaveBeenCalled();
+    expect(onSelectCanvas).not.toHaveBeenCalled();
+    expect(model.selected?.id).toBe(first.id);
+    expect(closeCode).toHaveBeenCalledTimes(step === 'model' ? 0 : 1);
   }
 );
 
@@ -199,6 +232,19 @@ it('opens the retained semantic Model from a Source inspection and keeps it on a
   expect(model.selected?.id).toBe(second.id);
   expect(showCanvas).not.toHaveBeenCalled();
   expect(inspect).not.toHaveBeenCalled();
+});
+
+it('exposes an explicit source overview from the semantic Explorer without treating it as a Model', async () => {
+  render();
+  browse('semantic');
+  const selected = model.selected?.id;
+  expect(browser.explorerItems.map((item) => item.id)).toContain(source.id);
+  const target = { kind: 'canonical-node', nodeId: source.id } as const;
+  await act(async () => {
+    await browser.onSelect(target, 'overview');
+  });
+  expect(inspect).toHaveBeenCalledExactlyOnceWith(target, 'overview');
+  expect(model.selected?.id).toBe(selected);
 });
 
 it('ignores unavailable catalog callbacks and waits for a new rail click when ready', () => {

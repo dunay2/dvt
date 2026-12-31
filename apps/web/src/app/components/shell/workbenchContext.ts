@@ -1,4 +1,4 @@
-import { createContext, useState } from 'react';
+import { createContext, useState, type MutableRefObject } from 'react';
 
 type Panel = 'resourcesPanel' | 'connectionsPanel' | 'filesPanel' | 'runsPanel';
 export function useExplorerSelection() {
@@ -9,6 +9,10 @@ export function useExplorerSelection() {
 }
 export const ExplorerSession = createContext<ReturnType<typeof useExplorerSelection> | null>(null);
 
+// Standalone surfaces supply their own dock. A null host waits for the shared ref.
+export const WorkbenchExplorerHost = createContext<HTMLDivElement | null | undefined>(undefined);
+// The visible Explorer owns focus return for both its button and the shared divider.
+export const ExplorerCollapse = createContext<MutableRefObject<(() => void) | null> | null>(null);
 export const ComparisonExplorer = createContext<HTMLDivElement | null>(null);
 // An activity view can own keyboard focus without supplying the shared explorer.
 export const ComparisonExplorerFallback = createContext(false);

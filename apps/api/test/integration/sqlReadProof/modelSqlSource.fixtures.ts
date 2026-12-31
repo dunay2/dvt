@@ -3,6 +3,9 @@ import type { ModelSqlSourceContext } from '@dvt/postgres-projection';
 import { resolvePostgresFieldType } from '@dvt/postgres-projection';
 import type { Client } from 'pg';
 
+import { modelSqlAnalyticsCases } from './modelSqlSource.analytics.js';
+import { lateralCases } from './modelSqlSource.lateral.js';
+
 export async function createModelSqlSourceFixtures(client: Client): Promise<ModelSqlSourceContext> {
   await client.query(`
     CREATE SCHEMA physical;
@@ -74,6 +77,7 @@ export const modelSqlSourceDatasets = [
     name: 'empty',
     client: [] as readonly (readonly unknown[])[],
     orders: [] as readonly (readonly unknown[])[],
+    revenue: [] as readonly (readonly unknown[])[],
     prices: [] as readonly (readonly unknown[])[],
   },
   {
@@ -92,6 +96,27 @@ export const modelSqlSourceDatasets = [
       ['b', '3', -0],
       ['x', '9007199254740993', 42.25],
     ],
+    revenue: [
+      [1, '2025-01-03', '9223372036854775807'],
+      [1, '2025-01-03', '9223372036854775807'],
+      [2, '2025-02-13', null],
+      [3, '2025-03-01', '-9223372036854775808'],
+      [4, '2025-04-04', '0'],
+      [5, '2025-05-01', '9223372036854775807'],
+      [5, '2025-05-02', '9223372036854775806'],
+      [6, '2025-06-01', '0'],
+      [6, '2025-06-02', '0'],
+      [6, '2025-06-03', '-1'],
+      [7, '2025-07-01', '10049999'],
+      [7, '2025-07-02', '10050000'],
+      [7, '2025-07-03', '10050001'],
+      [7, '2025-07-04', '-10049999'],
+      [7, '2025-07-05', '-10050000'],
+      [7, '2025-07-06', '-10050001'],
+      [7, '2025-07-07', '1000000000'],
+      [8, '2025-08-01', '10'],
+      [8, '2025-08-02', '-10'],
+    ],
     prices: [
       ['99999999.99', '99999999.99'],
       ['-99999999.99', '-99999999.99'],
@@ -106,7 +131,11 @@ export async function seedModelSqlSourceFixtures(
   client: Client,
   dataset: (typeof modelSqlSourceDatasets)[number]
 ): Promise<void> {
-  await client.query('TRUNCATE physical.client, physical.orders, physical.prices');
+  await client.query(
+    'TRUNCATE physical.client, physical.orders, physical.prices, physical.revenue'
+  );
+  for (const row of dataset.revenue)
+    await client.query('INSERT INTO physical.revenue VALUES ($1,$2,$3)', [...row]);
   for (const row of dataset.client)
     await client.query('INSERT INTO physical.client VALUES ($1,$2,$3)', [...row]);
   for (const row of dataset.orders)
@@ -116,6 +145,95 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
+  ...modelSqlAnalyticsCases,
+  ...lateralCases,
+  {
+    sql: `SELECT substr(day_key, 1, 7) AS mes, customer_id,
+      CASE WHEN substr(day_key, 1, 7) = '2025-01' AND customer_id = 1 THEN 54300
+           ELSE SUM(net_cents) END AS total
+      FROM revenue
+      GROUP BY substr(day_key, 1, 7), customer_id
+      HAVING count(*) > 0 ORDER BY mes, customer_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT customer_id,
+      SUM(CASE WHEN customer_id = 4 THEN net_cents + 16150 ELSE net_cents END) AS total,
+      SUM(CASE WHEN customer_id = 4 THEN 16150 + net_cents ELSE NULL END) AS adjusted
+      FROM revenue GROUP BY customer_id ORDER BY customer_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT CASE WHEN count(*) > 0 THEN SUM(net_cents) ELSE 0 END AS total
+      FROM revenue HAVING COUNT(*) > 0`,
+  },
+  {
+    sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
+      FROM orders AS o JOIN client AS c ON c.client_id = o.client_id
+      GROUP BY GROUPING SETS ((c.country), ())
+      ORDER BY es_total, c.country`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT country, COUNT(*) AS n FROM client
+      GROUP BY GROUPING SETS ((), (country)) ORDER BY n, country`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, GROUPING(client_id) FROM orders
+      GROUP BY GROUPING SETS ((client_id), ()) HAVING COUNT(*) > 1
+      ORDER BY 2, client_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, GROUPING(client_id) FROM orders
+      GROUP BY GROUPING SETS ((client_id), ()) ORDER BY 2, client_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH calendario(mes) AS (
+    SELECT '2025-01' UNION ALL SELECT '2025-02' UNION ALL SELECT '2025-03'
+    UNION ALL SELECT '2025-04' UNION ALL SELECT '2025-05'
+), ventas AS (
+    SELECT substr(day_key, 1, 7) AS mes, SUM(net_cents) AS neto_cent
+    FROM revenue GROUP BY substr(day_key, 1, 7)
+)
+SELECT c.mes, COALESCE(v.neto_cent, 0) AS neto_cent
+FROM calendario AS c LEFT JOIN ventas AS v ON c.mes = v.mes
+ORDER BY c.mes`,
+    ordered: true,
+  },
+  {
+    sql: 'SELECT client_id, COALESCE(country, "Display Name", \'none\') AS name FROM client ORDER BY client_id, name',
+    ordered: true,
+  },
+  { sql: 'SELECT COALESCE(0, order_id) AS first_integer FROM orders' },
+  {
+    sql: `WITH versions(client, label, starts, ends) AS (
+        SELECT 'a','before', 0, 2 UNION ALL SELECT 'a','after', 2, 3
+      )
+      SELECT o.client_id, o.order_id, v.label
+      FROM orders AS o
+      LEFT JOIN versions v ON v.client=o.client_id AND o.order_id >= v.starts AND o.order_id < v.ends
+      ORDER BY o.order_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH codes(key, label) AS (
+        SELECT 'a','north' UNION ALL SELECT 'a','north' UNION ALL SELECT 'b','south'
+      )
+      SELECT c.client_id, l.label AS old_label, r.label AS new_label
+      FROM client c JOIN codes l ON c.client_id=l.key JOIN codes r ON l.key=r.key
+      ORDER BY c.client_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH by_customer(customer) AS (
+        SELECT client_id, order_id FROM orders ORDER BY order_id LIMIT 2
+      )
+      SELECT customer, order_id FROM by_customer ORDER BY order_id`,
+    ordered: true,
+  },
   { sql: 'SELECT count(*) AS rows, count(country) AS known_country FROM client' },
   {
     sql: `SELECT country, count(*) AS rows, count("Display Name") AS known_names
