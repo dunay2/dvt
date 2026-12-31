@@ -12,6 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { WEB_CYPRESS_CATALOG_PATH } from '../cypress.catalog';
+import { buildLocalLiveCommands } from '../cypress.commands';
 import {
   resolveWebVitestChangedSuitePlan,
   type WebVitestChangedSuitePlan,
@@ -190,7 +191,8 @@ function runWebCommands(input: {
     })),
     ...commands.browserCommands.map((entry) => ({
       id: JSON.stringify(entry),
-      label: entry.capability,
+      label:
+        entry.capability === 'available' ? `available (${entry.specPaths[0]})` : entry.capability,
       execute: () =>
         runCommand({ command: entry.command, cwd: webRoot, env: { ...browserEnv, ...entry.env } }),
     })),
@@ -243,7 +245,14 @@ export function main(argv: readonly string[] = process.argv.slice(2), resume = f
   const args = parseChangedSuiteArgs(argv);
   const { plan, changedFiles } = resolveChangedEvidence(args, { repoRoot, webRoot });
   validateBrowserEvidence(plan, repoRoot);
-  const commands = selectChangedWebExecution({ args, plan, changedFiles });
+  const selected = selectChangedWebExecution({ args, plan, changedFiles });
+  const localProgress =
+    resume &&
+    args.phase !== 'browser' &&
+    ![process.env.CI, process.env.GITHUB_ACTIONS, process.env.DVT_CI].some(Boolean);
+  const commands = localProgress
+    ? { ...selected, browserCommands: selected.browserCommands.flatMap(buildLocalLiveCommands) }
+    : selected;
   if (args.plan) return printWebPlan(plan, commands);
   const { vitestCommands, browserCommands } = commands;
 

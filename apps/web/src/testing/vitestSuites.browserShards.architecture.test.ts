@@ -10,6 +10,7 @@ import {
   selectWebCypressShard,
   type WebCypressCommand,
 } from '../../cypress.changed';
+import { buildLocalLiveCommands } from '../../cypress.commands';
 import { main } from '../../scripts/run-vitest-changed-suites';
 import { parseChangedSuiteArgs } from '../../scripts/changed-suite-args';
 
@@ -229,6 +230,54 @@ it('preserves the other local capability commands', () => {
       (entry) => entry.capability !== 'controlled'
     )
   );
+});
+
+it.each([1, 2, WEB_CYPRESS_SPECS.available.length])(
+  'splits %s admitted LIVE files into independent local progress commands',
+  (size) => {
+    for (const key of ['CI', 'GITHUB_ACTIONS', 'DVT_CI']) vi.stubEnv(key, undefined);
+    const files = WEB_CYPRESS_SPECS.available.slice(0, size);
+    const command = resolveWebCypressChangedPlan(files).commands[0]!;
+    const count = Math.min(6, size);
+    const selected = { ...command, specPaths: files };
+    const expected = Array.from({ length: count }, (_, index) =>
+      selectWebCypressShard(selected, { count, index: index + 1 })
+    );
+    const groups = buildLocalLiveCommands(selected);
+    expect(groups).toEqual(expected);
+    const assigned = groups.flatMap((entry) => entry.specPaths);
+    expect(assigned).toHaveLength(size);
+    expect(new Set(assigned)).toEqual(new Set(files));
+  }
+);
+
+it('plans complete local provider leases after admitting every capability', () => {
+  for (const key of ['CI', 'GITHUB_ACTIONS', 'DVT_CI']) vi.stubEnv(key, undefined);
+  const files = ['apps/web/cypress.config.ts'];
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  main(['--plan', '--files', ...files], true);
+  const plan: { browserCommands: WebCypressCommand[] } = JSON.parse(
+    String(output.mock.calls[0]![0])
+  );
+  const complete = resolveWebCypressChangedPlan(files).commands;
+  expect(plan.browserCommands.filter((entry) => entry.capability === 'available')).toEqual(
+    buildLocalLiveCommands(complete[1]!)
+  );
+  expect(plan.browserCommands.at(-1)).toEqual(complete[2]);
+  expect(plan.browserCommands[0]?.specPaths).toEqual(complete[0]?.specPaths);
+  expect(spawnSync).not.toHaveBeenCalled();
+});
+
+it('preserves explicit browser requests and hosted execution when progress is requested', () => {
+  const files = WEB_CYPRESS_SPECS.available;
+  const command = resolveWebCypressChangedPlan(files).commands[0]!;
+  const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  main(['--plan', '--phase=browser', '--files', ...files], true);
+  expect(JSON.parse(String(output.mock.calls[0]![0])).browserCommands).toEqual([command]);
+  output.mockClear();
+  vi.stubEnv('CI', 'true');
+  main(['--plan', '--files', ...files], true);
+  expect(JSON.parse(String(output.mock.calls[0]![0])).browserCommands).toEqual([command]);
 });
 
 it('rejects unavailable and empty available partitions', () => {
