@@ -234,6 +234,19 @@ it('opens the retained semantic Model from a Source inspection and keeps it on a
   expect(inspect).not.toHaveBeenCalled();
 });
 
+it('exposes an explicit source overview from the semantic Explorer without treating it as a Model', async () => {
+  render();
+  browse('semantic');
+  const selected = model.selected?.id;
+  expect(browser.explorerItems.map((item) => item.id)).toContain(source.id);
+  const target = { kind: 'canonical-node', nodeId: source.id } as const;
+  await act(async () => {
+    await browser.onSelect(target, 'overview');
+  });
+  expect(inspect).toHaveBeenCalledExactlyOnceWith(target, 'overview');
+  expect(model.selected?.id).toBe(selected);
+});
+
 it('ignores unavailable catalog callbacks and waits for a new rail click when ready', () => {
   render();
   const stale = store.getState().modelBrowser!;

@@ -208,6 +208,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasInspectorNavigation.ts': {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
   },
+  'apps/web/cypress/support/workbenchExplorer.ts': ['controlled', 'available'],
   'apps/web/cypress/support/projectFlowRemoval.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectDefinitionRemoval.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectFlowVersion.ts': MODEL_SESSION_CONSUMER,

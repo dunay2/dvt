@@ -129,7 +129,7 @@ function assertDisclosedModelPath(row: string, path: string): void {
 }
 
 export const FILE_MODEL_ROW =
-  '[data-slot="canvas-explorer"] [data-element-id="dbt-model-reference:file-owner:model.demo.clientes"]';
+  '[data-slot="canvas-explorer-panel"] [data-element-id="dbt-model-reference:file-owner:model.demo.clientes"]';
 export function inspectUnplacedFileModel(): void {
   cy.get(FILE_MODEL_ROW)
     .should('be.visible')

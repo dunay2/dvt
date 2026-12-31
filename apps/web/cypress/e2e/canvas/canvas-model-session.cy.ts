@@ -24,16 +24,52 @@ import {
 } from '../../support/relationalWorkbench/operationMenu';
 import { form, openEditor } from '../../support/relationalWorkbench/operatorEditor';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+import { openExplorerPanel } from '../../support/workbenchExplorer';
 import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../../support/workspaceSession';
 
 const canvasNavigation = '#shell-canvas-navigation';
 const projectRow = (id: string): string =>
   `[data-slot="comparison-explorer"] [data-element-id="${id}"]`;
 
+function visitEmptyProject(): void {
+  stubShellBootstrapApis({
+    scopes: [
+      'workspace:graph-draft:view',
+      'workspace:graph-draft:save',
+      'workspace:files:view',
+      'workspace:source-import:view',
+      'workspace:warehouse-connections:view',
+    ],
+  });
+  stubE2eJsonApi('GET', '/capabilities', {
+    apiVersion: '1.0.0',
+    minFrontendVersion: '0.0.1',
+    plugins: { dvt: { available: true } },
+  });
+  stubE2eJsonApi('GET', '/workspace/context', {
+    defaultWorkspace: E2E_PROJECT_WORKSPACE,
+    availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+  });
+  stubFirstModelSourceImport();
+  stubE2eJsonApi('GET', '/workspace/files', []);
+  visitWorkbenchCanvas('es');
+}
+
 function enterSemantic(): void {
   cy.get('[data-slot="shell-model-semantic-command"]')
     .should('have.attr', 'aria-disabled', 'false')
     .click();
+}
+
+function assertModel(id: string, name: string): void {
+  cy.get(`[id="${canvasModelWorkspaceTabIds(id).tabId}"]`).should(
+    'have.attr',
+    'aria-selected',
+    'true'
+  );
+  cy.get('[data-slot="canvas-model-editor"]:visible')
+    .should('have.attr', 'aria-label')
+    .and('include', name);
 }
 
 function selectModelFromCanvas(id: string): void {
@@ -72,27 +108,7 @@ describe('model-session', () => {
     });
   });
   it('retains the first Model privately until explicitly adding it to the project', () => {
-    stubShellBootstrapApis({
-      scopes: [
-        'workspace:graph-draft:view',
-        'workspace:graph-draft:save',
-        'workspace:files:view',
-        'workspace:source-import:view',
-        'workspace:warehouse-connections:view',
-      ],
-    });
-    stubE2eJsonApi('GET', '/capabilities', {
-      apiVersion: '1.0.0',
-      minFrontendVersion: '0.0.1',
-      plugins: { dvt: { available: true } },
-    });
-    stubE2eJsonApi('GET', '/workspace/context', {
-      defaultWorkspace: E2E_PROJECT_WORKSPACE,
-      availableWorkspaces: [E2E_PROJECT_WORKSPACE],
-    });
-    stubFirstModelSourceImport();
-    stubE2eJsonApi('GET', '/workspace/files', []);
-    visitWorkbenchCanvas('es');
+    visitEmptyProject();
 
     const count = '[data-slot="canvas-explorer-model-count"]:visible';
     const draft = '[data-slot="canvas-first-model-draft"]';
@@ -112,6 +128,15 @@ describe('model-session', () => {
     importFirstModelSource();
     cy.contains(draft + ' li', 'staged_sales_lines').should('be.visible');
     cy.get(canvasNavigation).click();
+    cy.get('[data-explorer-panel="connectionsPanel"]:visible').should(
+      'have.attr',
+      'aria-pressed',
+      'true'
+    );
+    cy.contains('[data-slot="canvas-explorer-sources"] button', 'staged_sales_lines').should(
+      'be.visible'
+    );
+    openExplorerPanel('resources');
     cy.get(count).should('have.text', '0');
     enterSemantic();
     cy.contains(draft + ' li', 'staged_sales_lines').should('be.visible');
@@ -138,16 +163,6 @@ describe('model-session', () => {
   it('opens the first Model and restores the last chosen Model after route exit and reload', () => {
     stubWorkbenchScenario('generated', { includeLooseNode: true });
     const inspector = '[data-slot="canvas-node-workbench-overlay"]:visible';
-    const assertModel = (id: string, name: string): void => {
-      cy.get(`[id="${canvasModelWorkspaceTabIds(id).tabId}"]`).should(
-        'have.attr',
-        'aria-selected',
-        'true'
-      );
-      cy.get('[data-slot="canvas-model-editor"]:visible')
-        .should('have.attr', 'aria-label')
-        .and('include', name);
-    };
 
     visitWorkbenchCanvas();
     enterSemantic();
@@ -198,7 +213,16 @@ describe('model-session', () => {
       'aria-pressed',
       'false'
     );
-    cy.get(projectRow('source-1')).click();
+    openExplorerPanel('connections');
+    cy.get(projectRow('source-1')).should('be.visible').click();
+    cy.get(inspector).should('contain.text', 'Source 1');
+    enterSemantic();
+    assertModel('orphan-transform-1', 'Orphan transform');
+    openExplorerPanel('connections');
+    cy.get(projectRow('source-1'))
+      .should('be.visible')
+      .and('not.have.attr', 'draggable', 'true')
+      .click();
     cy.get(inspector).should('contain.text', 'Source 1');
     enterSemantic();
     assertModel('orphan-transform-1', 'Orphan transform');

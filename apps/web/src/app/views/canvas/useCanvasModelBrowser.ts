@@ -52,6 +52,14 @@ function requestedModelId(request: CanvasInspectorRequest, modelIds: ReadonlySet
   return modelIds.has(nodeId) ? nodeId : null;
 }
 
+function requestedSource(
+  request: CanvasInspectorRequest,
+  catalogue: ReturnType<typeof projectCanvasExplorerModels>
+) {
+  if (typeof request === 'string' || request.kind !== 'canonical-node') return false;
+  return catalogue.some((item) => item.id === request.nodeId && item.resourceKind === 'source');
+}
+
 export function useCanvasModelBrowser({
   canvasId,
   workspaceScope,
@@ -136,6 +144,11 @@ export function useCanvasModelBrowser({
     ) => {
       if (currentOwner.current !== owner) return false;
       const tab = model.active ? readCanvasModelTab(canvasId) : null;
+      if (preferredTab === 'overview' && requestedSource(request, catalogue)) {
+        if (tab?.browsingDisabled || catalogueUnavailable) return false;
+        revealCanvas();
+        return onInspect(request, preferredTab);
+      }
       const editorView = tab?.view;
       const view = requestedView ?? editorView ?? mode;
       const nodeId = requestedModelId(request, model.modelIds);
@@ -156,6 +169,8 @@ export function useCanvasModelBrowser({
     [
       owner,
       canvasId,
+      catalogue,
+      catalogueUnavailable,
       mode,
       language,
       model.active,
@@ -241,7 +256,9 @@ export function useCanvasModelBrowser({
   };
   return {
     scopeKey: model.scopeKey,
-    modelCatalogue: catalogue.filter((item) => model.modelIds.has(item.id)),
+    explorerItems: catalogue.filter(
+      (item) => item.resourceKind === 'source' || model.modelIds.has(item.id)
+    ),
     onBrowse,
     cataloguePresentation,
     mode,
