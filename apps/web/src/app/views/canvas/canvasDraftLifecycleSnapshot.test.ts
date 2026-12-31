@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDraftSession } from './canvasDraftSession';
 import { readNewCanvasCardPositions } from './canvasNodePlacement';
-import { normalizeProjectCanvasDraft } from './canvasProjectCanvasLifecycle';
+import {
+  buildDraftWithCreatedProjectCanvas,
+  buildDraftWithSelectedProjectCanvas,
+} from './canvasProjectCanvasLifecycle';
 import {
   buildCurrentDraftPayload,
   isCurrentDraftProjectable,
@@ -24,7 +27,7 @@ function buildNode(overrides: Partial<CanonicalNode> & Pick<CanonicalNode, 'id'>
 }
 
 describe('canvas draft lifecycle snapshot', () => {
-  it('retains the required publication when editing the Flow', () => {
+  it('keeps only the active publication policy when editing a saved Flow', () => {
     const nodes = ['a', 'b'].map((id) => buildNode({ id, pluginId: 'dvt' }));
     const canvas = {
       id: 'sales',
@@ -33,26 +36,50 @@ describe('canvas draft lifecycle snapshot', () => {
       publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
       publicationStages: [['a'], ['b']],
     };
-    const snapshot = (visibleNodeIds: string[]): ReturnType<typeof buildCurrentDraftPayload> =>
+    const snapshot = (
+      visibleNodeIds: string[],
+      baseline: ReturnType<typeof buildCurrentDraftPayload> | null = null,
+      document: Parameters<typeof buildCurrentDraftPayload>[2]['canvas'] = canvas
+    ): ReturnType<typeof buildCurrentDraftPayload> =>
       buildCurrentDraftPayload(
         { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } },
         {
           syncState: 'editing',
           draftRevision: 'rev-1',
-          baseline: { record: null },
+          baseline: {
+            record: baseline
+              ? { draft: baseline, revision: 'rev-1', savedAt: '2026-12-31T00:00:00Z' }
+              : null,
+          },
           workingSet: { visibleNodeIds, visibleEdges: [], pendingExplicitNodeIds: [] },
           localNodeCatalog: {},
         },
-        { canvas, baseline: null },
+        { canvas: document, baseline },
         { canonicalNodes: nodes, canonicalEdges: [] }
       );
     const payload = snapshot(['a', 'b']);
     expect(payload.canvas).toEqual(canvas);
-    const removed = snapshot(['a']);
+    const project = buildDraftWithCreatedProjectCanvas({
+      currentDraft: payload,
+      command: { kind: 'project', title: 'Inventory' },
+    });
+    const baseline = WorkspaceGraphAuthoringDraftSchema.parse(
+      buildDraftWithSelectedProjectCanvas({ currentDraft: project, canvasId: canvas.id })
+    );
+    expect(snapshot(['a', 'b'], baseline).canvas).toEqual(canvas);
+
+    const removed = WorkspaceGraphAuthoringDraftSchema.parse(snapshot(['a'], baseline));
+    expect(removed.nodeIds).toEqual(['a']);
     expect(removed.canvas.publicationStages).toEqual([['a']]);
     expect(removed.canvas).not.toHaveProperty('publicationRequirements');
-    expect(WorkspaceGraphAuthoringDraftSchema.parse(removed).nodeIds).toEqual(['a']);
-    expect(normalizeProjectCanvasDraft(payload).canvases?.[0]?.canvas).toEqual(canvas);
+    expect(removed.canvases?.[0]?.canvas).toEqual(removed.canvas);
+    expect(removed.canvases?.[1]).toEqual(baseline.canvases?.[1]);
+
+    const empty = WorkspaceGraphAuthoringDraftSchema.parse(snapshot([], baseline));
+    expect(empty.canvas).not.toHaveProperty('publicationStages');
+    expect(empty.canvas).not.toHaveProperty('publicationRequirements');
+    const cleared = { id: 'sales', kind: 'project', title: 'Sales' };
+    expect(snapshot(['a', 'b'], baseline, cleared).canvas).toEqual(cleared);
   });
 
   it('distinguishes hidden configuration from visible links by both endpoints', () => {
