@@ -2,26 +2,7 @@
 export function replaceNativeEditorText(editor: string, value: string): void {
   cy.get(editor).find('.view-lines').click(80, 9);
   cy.get(editor).find('textarea.inputarea').should('be.focused');
-  const selectAll = {
-    key: 'a',
-    code: 'KeyA',
-    windowsVirtualKeyCode: 65,
-    nativeVirtualKeyCode: 65,
-  };
-  cy.then(async () => {
-    await Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.dispatchKeyEvent',
-      params: {
-        ...selectAll,
-        type: 'rawKeyDown',
-        modifiers: Cypress.platform === 'darwin' ? 4 : 2,
-      },
-    });
-    await Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.dispatchKeyEvent',
-      params: { ...selectAll, type: 'keyUp', modifiers: 0 },
-    });
-  });
+  pressEditorShortcut('a');
   pressNativeKey('Delete');
   cy.get(editor)
     .find('.view-lines')
@@ -34,9 +15,44 @@ export function replaceNativeEditorText(editor: string, value: string): void {
   );
 }
 
+/** Use native select-all and undo so Monaco retains the editor's undo stack. */
+export function pressEditorShortcut(key: 'a' | 'z'): void {
+  const virtualKey = key.toUpperCase().charCodeAt(0);
+  const shortcut = {
+    key,
+    code: `Key${key.toUpperCase()}`,
+    windowsVirtualKeyCode: virtualKey,
+    nativeVirtualKeyCode: virtualKey,
+  };
+  cy.then(async () => {
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: {
+        ...shortcut,
+        type: 'rawKeyDown',
+        modifiers: Cypress.platform === 'darwin' ? 4 : 2,
+      },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { ...shortcut, type: 'keyUp', modifiers: 0 },
+    });
+  });
+}
+
 /** Send complete native keys when Chromium's default action needs more than Cypress supplies. */
 export function pressNativeKey(
-  key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown' | 'Delete',
+  key:
+    | 'Enter'
+    | 'Space'
+    | 'Escape'
+    | 'Home'
+    | 'End'
+    | 'ArrowUp'
+    | 'ArrowDown'
+    | 'ArrowLeft'
+    | 'Delete'
+    | 'Backspace',
   modifiers: Readonly<{ alt?: boolean; shift?: boolean }> = {}
 ): void {
   const keyCode = {
@@ -45,9 +61,11 @@ export function pressNativeKey(
     Escape: 27,
     Home: 36,
     End: 35,
+    ArrowLeft: 37,
     ArrowUp: 38,
     ArrowDown: 40,
     Delete: 46,
+    Backspace: 8,
   }[key];
   const nativeKey = key === 'Space' ? ' ' : key;
   const textByKey: Partial<Record<typeof key, string>> = { Enter: '\r', Space: ' ' };

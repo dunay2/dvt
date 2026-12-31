@@ -13,7 +13,17 @@ import {
   modelSqlSource,
   renamedModelSqlSource,
 } from '../../support/modelSqlProjection';
-import { replaceNativeEditorText } from '../../support/nativeKeyboard';
+import {
+  pressEditorShortcut,
+  pressNativeKey,
+  replaceNativeEditorText,
+} from '../../support/nativeKeyboard';
+import {
+  browserPoint,
+  moveBrowserPointer,
+  pressBrowserPointer,
+  releaseBrowserPointer,
+} from '../../support/relationalWorkbench/browserPointer';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -39,6 +49,30 @@ const physicalSql = 'SELECT customers.country FROM public.customers';
 type ModelSqlJourney = ReturnType<typeof stubModelSqlAuthoring> & { writesBefore: number };
 
 describe('Model SQL authoring', () => {
+  it('keeps the caret, Backspace and undo aligned with a quote before a comma', () => {
+    const { model, prefix } = stubModelSqlAuthoring();
+    selectModel(model);
+    waitForE2eApiCall(`${prefix}/sql-context`, 'GET');
+    const field = 'staged_sales_lines.customer_id';
+    const line = `${panel} .monaco-editor .view-line`;
+    replaceModelSql(`SELECT\n  ${field}",\n  staged_sales_lines.order_id`);
+    cy.get(line).eq(1).should('contain.text', `${field}",`);
+    cy.document().then((doc) => doc.fonts.ready);
+    pressNativeKey('ArrowUp');
+    pressNativeKey('End');
+    clickBeforeComma(line);
+    pressNativeKey('Backspace');
+    cy.get(line).eq(1).should('contain.text', `${field},`);
+    pressEditorShortcut('z');
+    cy.get(line).eq(1).should('contain.text', `${field}",`);
+    pressNativeKey('End');
+    pressNativeKey('ArrowLeft');
+    pressNativeKey('Backspace');
+    cy.get(line).eq(1).should('contain.text', `${field},`);
+    // Let the next test navigate without triggering the unsaved draft guard.
+    cy.get(`${panel} [aria-label="Discard SQL changes"]`).click();
+  });
+
   it('docks the same SQL draft beside or below its graph and restores the independent sheet', () => {
     const { model, prefix } = stubModelSqlAuthoring(false, undefined, ['workspace:sql:execute']);
     selectModel(model);
@@ -246,7 +280,9 @@ function selectModel(model: ModelSqlJourney['model']): void {
   });
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
   cy.get('#shell-canvas-navigation').click();
-  cy.get('[data-slot="canvas-explorer-panel"]:visible input[type="search"]').type(model.name);
+  cy.get('[data-slot="canvas-explorer-catalogue-search"]:visible')
+    .should('have.length', 1)
+    .type(model.name);
   cy.get(`[data-slot="canvas-explorer-panel"]:visible [data-element-id="${model.id}"]`)
     .click()
     .should('have.attr', 'aria-pressed', 'true');
@@ -277,9 +313,10 @@ function assertSqlViewRetainsSelection(model: ModelSqlJourney['model']): void {
   );
   cy.get('[data-slot="left-navigation-nav"] [data-active="true"]').should('have.length', 1);
   cy.get(panel).should('be.visible');
-  cy.get(
-    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]'
-  ).should('have.value', model.name);
+  cy.get('[data-slot="comparison-explorer"] [data-slot="canvas-explorer-catalogue-search"]').should(
+    'have.value',
+    model.name
+  );
   cy.get('[data-slot="canvas-model-main-tab"][aria-selected="true"]').should(
     'have.text',
     model.name
@@ -424,6 +461,37 @@ function generateSemanticModel(journey: ModelSqlJourney): void {
 function editSqlWithPreviousResults(): void {
   replaceModelSql(physicalSql);
   cy.contains('[data-slot="canvas-model-data"]', 'Previous results').should('be.visible');
+}
+
+/** Measure the rendered comma independently of Monaco's cached column positions. */
+function clickBeforeComma(lineSelector: string): void {
+  cy.get(lineSelector)
+    .eq(1)
+    .then(($line) => {
+      const line = $line[0]!;
+      const doc = line.ownerDocument;
+      const text = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT).lastChild() as Text;
+      const comma = doc.createRange();
+      comma.setStart(text, text.length - 1);
+      comma.setEnd(text, text.length);
+      expect(comma.toString()).to.equal(',');
+      const glyph = comma.getBoundingClientRect();
+      const bounds = line.getBoundingClientRect();
+      const point = browserPoint(line, { x: (glyph.left - bounds.left) / bounds.width });
+      cy.get(`${panel} .monaco-editor .cursors-layer .cursor`)
+        .first()
+        .should(($cursor) => {
+          expect(
+            $cursor[0]!.getBoundingClientRect().left,
+            'End places the caret past the comma'
+          ).to.be.closeTo(glyph.right, 1);
+        });
+      cy.then(async () => {
+        await moveBrowserPointer(point);
+        await pressBrowserPointer(point);
+        await releaseBrowserPointer(point);
+      });
+    });
 }
 
 function replaceModelSql(nextSql: string): void {

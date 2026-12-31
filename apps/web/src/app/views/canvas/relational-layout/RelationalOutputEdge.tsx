@@ -23,16 +23,16 @@ export function RelationalOutputEdge({
 }>): JSX.Element | null {
   const markerId = useId().replaceAll(':', '');
   if (output == null || producer == null) return null;
-  const path = relationalEdgePath({
+  const edge = {
     key: 'model-output',
     parentLocator: CANVAS_RELATIONAL_OUTPUT_POSITION_ID,
-    role: 'primary',
+    role: 'primary' as const,
     ordinal: 0,
     fromX: producer.x + producer.width,
     fromY: producer.y + producer.height / 2,
     toX: output.x - 10,
     toY: output.y + output.height / 2,
-  });
+  };
   return (
     <g>
       <defs>
@@ -42,7 +42,7 @@ export function RelationalOutputEdge({
       </defs>
       <path
         data-slot="canvas-relational-output-edge"
-        d={path}
+        d={relationalEdgePath(edge)}
         fill="none"
         stroke="var(--status-info)"
         strokeWidth="1.5"
@@ -52,7 +52,7 @@ export function RelationalOutputEdge({
         <RelationalEdgeAction
           connection={{ producer: producer.node.relationId!, consumer: null, port: 0 }}
           slot="canvas-relational-output-edge-action"
-          path={path}
+          edge={edge}
           removeLabel={removeLabel}
           onSelect={onSelect}
           onDisconnect={onDisconnect}

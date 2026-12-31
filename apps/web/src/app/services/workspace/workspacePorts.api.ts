@@ -1,34 +1,22 @@
 /** Owned concern: adapt workspace capability ports to protected API rails. */
 import {
-  CanvasAuthoringAuthorityResolutionSchema,
   ImportSourceObjectsResultV2Schema,
   SourceObjectCatalogResponseSchema,
   SourceDataSampleResponseSchema,
   TestWarehouseConnectionResultSchema,
   WarehouseConnectionListSchema,
   WarehouseConnectionSchema,
-  WorkspaceDirectoryPageSchema,
   parseWorkspaceGraphDraftReadResponse,
 } from '@dvt/contracts';
 
 import type {
-  FileContent,
   IWarehouseSourceImportPort,
   IWarehouseSourceDataSampleQueryPort,
   IWorkspaceAdminReadPort,
   IWorkspaceDiffQueryPort,
-  IWorkspaceFileContentCommandPort,
-  IWorkspaceFileHistoryQueryPort,
-  IWorkspaceFileVersionCommandPort,
-  WorkspaceFileVersionScope,
-  IWorkspaceFileDirectoryQueryPort,
-  IWorkspaceFilesQueryPort,
   IWorkspaceGraphSnapshotQueryPort,
   PostgresTransformSqlDiagnostic,
   PostgresTransformSqlValidationResult,
-  SaveWorkspaceFileContentInput,
-  WorkspaceFileEntry,
-  WorkspaceFileSaveReceipt,
   WorkspaceGraphSnapshot,
 } from '../../ports/workspace';
 import type { FrontendOperabilitySink } from '../../ports/frontendOperability';
@@ -41,8 +29,6 @@ import {
 import {
   WorkspaceApiCapabilityUnsupportedError,
   WarehouseSourceDataSampleQueryError,
-  WorkspaceFileLoadError,
-  WorkspaceFileRevisionConflictError,
   type WorkspaceApiUnsupportedCapability,
   type WorkspaceApiUnsupportedRail,
 } from './workspaceErrors';
@@ -50,13 +36,6 @@ import {
   buildWorkspaceDiffChangesEndpoint,
   readWorkspaceDiffChangesScope,
 } from './workspaceDiffChangesHttp';
-import {
-  buildWorkspaceFileContentEndpoint,
-  buildWorkspaceFilesEndpoint,
-  readWorkspaceFilesScope,
-  WORKSPACE_FILES_HTTP_ERROR_REASON,
-} from './workspaceFilesHttp';
-import { buildWorkspaceFileHistoryEndpoint } from './workspaceFileHistoryHttp';
 import {
   buildWorkspaceGraphDraftEndpoint,
   createRequestFailedApiError,
@@ -66,25 +45,6 @@ import {
 } from './workspaceGraphDraftHttp';
 import { requestSourceRebind } from './warehouseSourceRebindHttp';
 import { projectWorkspaceGraphDraftReadResponseSnapshot } from './workspaceGraphDraftSnapshotProjection';
-
-function isWorkspaceFileNotFoundApiError(error: ApiError): boolean {
-  if (!isWorkspaceHttpErrorEnvelope(error.responseBody)) {
-    return false;
-  }
-
-  return (
-    error.responseBody.error.type === 'not_found' &&
-    error.responseBody.error.reason === WORKSPACE_FILES_HTTP_ERROR_REASON.fileNotFound
-  );
-}
-
-function isWorkspaceFileRevisionConflictApiError(error: ApiError): boolean {
-  return (
-    isWorkspaceHttpErrorEnvelope(error.responseBody) &&
-    error.responseBody.error.type === 'conflict' &&
-    error.responseBody.error.reason === WORKSPACE_FILES_HTTP_ERROR_REASON.revisionConflict
-  );
-}
 
 async function getWorkspaceGraphSnapshot(apiClient: ApiClient): Promise<WorkspaceGraphSnapshot> {
   const endpoint = buildWorkspaceGraphDraftEndpoint(readWorkspaceGraphDraftScope());
@@ -135,44 +95,6 @@ export function createApiWorkspaceDiffQueryPort(apiClient: ApiClient): IWorkspac
         buildWorkspaceDiffChangesEndpoint(readWorkspaceDiffChangesScope())
       ),
   };
-}
-
-export function createApiWorkspaceFileHistoryQueryPort(
-  apiClient: ApiClient
-): IWorkspaceFileHistoryQueryPort {
-  return {
-    getFileHistory: async (path, before, scope) =>
-      apiClient.getJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope), { before })
-      ),
-    getFileVersionContent: async (path, revision, scope) =>
-      apiClient.getJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope), { revision })
-      ),
-  };
-}
-
-export function createApiWorkspaceFileVersionCommandPort(
-  apiClient: ApiClient
-): IWorkspaceFileVersionCommandPort {
-  return {
-    commitFileVersion: async ({ path, scope, ...request }) =>
-      apiClient.postJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope)),
-        request
-      ),
-  };
-}
-
-function requireFileHistoryScope(expected?: WorkspaceFileVersionScope): WorkspaceFileVersionScope {
-  const actual = readWorkspaceFilesScope();
-  if (!expected) return actual;
-  for (const key of ['tenantId', 'projectId', 'environmentId'] as const) {
-    if (expected[key] !== actual[key]) {
-      throw new Error('Workspace file version request belongs to a retired scope');
-    }
-  }
-  return actual;
 }
 
 export function createApiWorkspaceAdminReadPort(): IWorkspaceAdminReadPort {
@@ -429,66 +351,4 @@ function rethrowSourceDataSampleError(error: unknown): never {
   const reason = reasons[error.responseBody.error.reason as keyof typeof reasons];
   if (reason == null) throw error;
   throw new WarehouseSourceDataSampleQueryError(reason);
-}
-
-export function createApiWorkspaceFileDirectoryQueryPort(
-  apiClient: ApiClient
-): IWorkspaceFileDirectoryQueryPort {
-  return {
-    listDirectoryPage: async (request, scope) => {
-      const result = await apiClient.getJson<unknown>(buildWorkspaceFilesEndpoint(scope, request));
-      return WorkspaceDirectoryPageSchema.parse(result);
-    },
-  };
-}
-
-export function createApiWorkspaceFilesQueryPort(apiClient: ApiClient): IWorkspaceFilesQueryPort {
-  return {
-    listFiles: () =>
-      apiClient.getJson<WorkspaceFileEntry[]>(
-        buildWorkspaceFilesEndpoint(readWorkspaceFilesScope())
-      ),
-    getFileContent: async (path) => {
-      try {
-        const file = await apiClient.getJson<FileContent>(
-          buildWorkspaceFileContentEndpoint(path, readWorkspaceFilesScope())
-        );
-        return file.authoringAuthority === undefined
-          ? file
-          : {
-              ...file,
-              authoringAuthority: CanvasAuthoringAuthorityResolutionSchema.parse(
-                file.authoringAuthority
-              ),
-            };
-      } catch (error) {
-        if (error instanceof ApiError && isWorkspaceFileNotFoundApiError(error)) {
-          throw new WorkspaceFileLoadError('not_found', path);
-        }
-
-        throw error;
-      }
-    },
-  };
-}
-
-export function createApiWorkspaceFileContentCommandPort(
-  apiClient: ApiClient
-): IWorkspaceFileContentCommandPort {
-  return {
-    saveFileContent: async (input) => {
-      const { path, ...request } = input;
-      try {
-        return await apiClient.postJson<
-          Omit<SaveWorkspaceFileContentInput, 'path'>,
-          WorkspaceFileSaveReceipt
-        >(buildWorkspaceFileContentEndpoint(path, readWorkspaceFilesScope()), request);
-      } catch (error) {
-        if (error instanceof ApiError && isWorkspaceFileRevisionConflictApiError(error)) {
-          throw new WorkspaceFileRevisionConflictError(path);
-        }
-        throw error;
-      }
-    },
-  };
 }

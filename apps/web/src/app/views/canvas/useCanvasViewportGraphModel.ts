@@ -1,6 +1,6 @@
 /** Owned concern: project semantic authoring truth into React Flow viewport state only. */
 import { useEdgesState, useNodesState, type Edge } from '@xyflow/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 
 import { getPluginPortMap } from '../../plugins/registry';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
@@ -73,15 +73,14 @@ function useNodeProjection({
   frozenNodeIds = emptyFrozenIds,
 }: UseCanvasViewportGraphModelArgs) {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
-  const presentationByNodeId = useCanvasNodePresentations({
-    nodes: [...canonicalNodesById.values()],
-    edges: [
-      ...[...canonicalEdgeBySignature.values()].filter(
-        (edge) => !visibleNodeIds.includes(edge.sourceId) || !visibleNodeIds.includes(edge.targetId)
-      ),
-      ...visibleEdges,
-    ],
-  });
+  const graph = useMemo(() => {
+    const visible = new Set(visibleNodeIds);
+    const hiddenEdges = [...canonicalEdgeBySignature.values()].filter(
+      (edge) => !visible.has(edge.sourceId) || !visible.has(edge.targetId)
+    );
+    return { nodes: [...canonicalNodesById.values()], edges: [...hiddenEdges, ...visibleEdges] };
+  }, [canonicalNodesById, canonicalEdgeBySignature, visibleNodeIds, visibleEdges]);
+  const presentationByNodeId = useCanvasNodePresentations(graph);
   const portCompatibilityByNodeId = useMemo(
     () =>
       buildCanvasConnectionCompatibilityByNodeId({
@@ -127,38 +126,38 @@ function useDocumentGraph(
   const { persistedNodePositions } = projection;
   const initialNodes = useMemo(() => projectViewportNodes(projection), [projection]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  const [owner, setOwner] = useState(canvasId);
-  if (owner !== canvasId) {
-    setOwner(canvasId);
-    setNodes(initialNodes);
-    setEdges(initialEdges);
-  }
-
-  const baseline = useRef({ canvasId, persistedNodePositions });
-  useEffect(() => {
-    const previous = baseline.current;
-    baseline.current = { canvasId, persistedNodePositions };
-    if (previous.canvasId !== canvasId) return;
-    setNodes((current) => {
-      const next = reconcileViewportNodes(initialNodes, current, previous.persistedNodePositions);
-      return viewportNodesEqual(current, next) ? current : next;
-    });
-  }, [canvasId, initialNodes, persistedNodePositions, setNodes]);
-
-  useEffect(() => {
-    setEdges((current) =>
-      canvasViewportEdgesEqual(current, initialEdges) ? current : initialEdges
+  const [localEdges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  // React Flow measures its controlled list during layout. Adopt each document
+  // revision before that layout, including edits that keep the same card count.
+  const [revision, setRevision] = useState({ canvasId, initialNodes, persistedNodePositions });
+  const switched = revision.canvasId !== canvasId;
+  const sameNodes = useMemo(
+    () => viewportNodesEqual(revision.initialNodes, initialNodes),
+    [revision.initialNodes, initialNodes]
+  );
+  if (switched || !sameNodes) {
+    setRevision({ canvasId, initialNodes, persistedNodePositions });
+    if (switched) setEdges(initialEdges);
+    // A command may have already placed a new card at the drop point.
+    setNodes(
+      switched
+        ? initialNodes
+        : reconcileViewportNodes(initialNodes, nodes, revision.persistedNodePositions)
     );
-  }, [initialEdges, edges, setEdges]);
-
-  // A delayed working set must supply both collections on its first frame.
-  // Never replace a live editing queue from inside render.
-  const adopting = (nodes.length === 0) !== (initialNodes.length === 0);
+  }
+  // Connection commands and React Flow selection can arrive in either order.
+  // Show only the document's edges and align the local buffer before the next gesture.
+  const edges = useMemo(
+    () => (canvasViewportEdgesEqual(localEdges, initialEdges) ? localEdges : initialEdges),
+    [localEdges, initialEdges]
+  );
+  useLayoutEffect(() => {
+    if (localEdges !== edges) setEdges(edges);
+  }, [localEdges, edges, setEdges]);
 
   return {
-    nodes: adopting ? initialNodes : nodes,
-    edges: adopting ? initialEdges : edges,
+    nodes,
+    edges,
     setNodes,
     setEdges,
     onNodesChange,

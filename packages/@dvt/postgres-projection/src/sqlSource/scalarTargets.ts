@@ -14,7 +14,7 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-import { combineSqlSources } from './relations.js';
+import { combineSqlSources } from './joins.js';
 import type { SqlTargetSelection } from './selection.js';
 
 type Targets = Readonly<{ scope: SqlScope; computed: ReadonlyMap<number, SqlTargetSelection> }>;

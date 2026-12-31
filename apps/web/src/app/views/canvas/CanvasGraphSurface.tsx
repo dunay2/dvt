@@ -9,7 +9,7 @@ import {
 } from '@xyflow/react';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import { resolveCanvasViewportInteraction } from './canvasViewportInteraction';
-import { MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM } from './canvasViewportBounds';
+import { MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM } from '@dvt/contracts';
 import { CANVAS_FIT_VIEW_OPTIONS } from './useCanvasViewportLifecycle';
 import styles from './CanvasViewportSurfaceView.module.css';
 import interactionStyles from './canvasViewportInteraction.module.css';

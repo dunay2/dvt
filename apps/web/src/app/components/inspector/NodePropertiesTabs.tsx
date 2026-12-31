@@ -2,18 +2,11 @@
 import { useState, type ReactNode } from 'react';
 
 import type { InspectorPanelContribution } from '../../plugins/contracts/PluginManifest';
-import { resolveString } from '../../plugins/contracts/PluginManifest';
 import { PluginContributionBoundary } from '../../plugins/PluginContributionBoundary';
 import { inspectorVisualClasses } from './inspectorVisualTokens';
 import type { CanonicalNode } from '../../types/canonical';
-import { Badge } from '../ui/badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../ui/dropdown-menu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { Tabs, TabsContent } from '../ui/tabs';
+import { NodePropertyTabsNavigation, resolveNodePropertySlots } from './NodePropertyTabsNavigation';
 import { cn } from '../ui/utils';
 import { NodePropertySectionView } from './NodePropertySectionView';
 import type { NodePropertyTableCellRenderContext } from './NodePropertyTable';
@@ -21,7 +14,6 @@ import { SourceColumnsPanel } from './SourceColumnsPanel';
 import { SourceInputsOutputsPanel } from './SourceInputsOutputsPanel';
 import { isInspectorSource } from './nodePropertyTopologyRows';
 import type { NodePropertiesReadModel, NodePropertySection } from './nodePropertiesContracts';
-import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { GraphNodeColumn } from '../../plugins/graph/graphNodeColumnContracts';
 
 export type NodePropertiesTabsProps = Readonly<{
@@ -51,44 +43,6 @@ export type NodePropertiesTabsProps = Readonly<{
   onHide: () => void;
 }>;
 
-const PRIMARY_NODE_WORKBENCH_SECTION_IDS = new Set<NodePropertySection['id']>([
-  'general',
-  'columns',
-  'inputs-outputs',
-  'tests',
-  'code',
-]);
-
-function isPrimarySection(section: NodePropertySection): boolean {
-  return PRIMARY_NODE_WORKBENCH_SECTION_IDS.has(section.id);
-}
-
-function resolvePrimarySections({
-  sections,
-  primarySectionIds,
-}: Readonly<{
-  sections: readonly NodePropertySection[];
-  primarySectionIds?: readonly NodePropertySection['id'][];
-}>): readonly NodePropertySection[] {
-  if (primarySectionIds == null) {
-    return sections.filter(isPrimarySection);
-  }
-
-  const sectionById = new Map(sections.map((section) => [section.id, section]));
-  return primarySectionIds.flatMap((sectionId): readonly NodePropertySection[] => {
-    const section = sectionById.get(sectionId);
-    return section == null ? [] : [section];
-  });
-}
-
-function renderTabBadge(section: NodePropertySection): JSX.Element | null {
-  return section.tableRows.length > 0 ? (
-    <Badge variant="secondary" className={inspectorVisualClasses.contextPanelTabBadge}>
-      {section.tableRows.length}
-    </Badge>
-  ) : null;
-}
-
 export function NodePropertiesTabs(props: NodePropertiesTabsProps): JSX.Element {
   const {
     model,
@@ -102,7 +56,6 @@ export function NodePropertiesTabs(props: NodePropertiesTabsProps): JSX.Element 
     moreLabel,
     onActiveTabChange,
   } = props;
-  const applicationLanguage = useApplicationLanguageStore((state) => state.language);
   const [sourceColumnDetail, setSourceColumnDetail] = useState<{
     nodeId: string;
     name: string;
@@ -117,27 +70,6 @@ export function NodePropertiesTabs(props: NodePropertiesTabsProps): JSX.Element 
   if (detail.reset) setSourceColumnDetail(null);
   const detailColumnName = detail.columnName;
   const slots = resolveNodePropertySlots(slotPrefix);
-  const primarySections = resolvePrimarySections({
-    sections: model.sections,
-    primarySectionIds,
-  });
-  const primarySectionIdsSet = new Set(primarySections.map((section) => section.id));
-  const overflowSections = model.sections.filter(
-    (section) => !primarySectionIdsSet.has(section.id)
-  );
-  const overflowItems = [
-    ...overflowSections.map((section) => ({
-      id: section.id,
-      label: section.label,
-      count: section.tableRows.length,
-    })),
-    ...panels.map((panel) => ({
-      id: panel.id,
-      label: resolveString(panel.label, applicationLanguage),
-      count: 0,
-    })),
-  ];
-  const activeOverflowItem = overflowItems.find((item) => item.id === activeTab);
 
   return (
     <Tabs
@@ -153,9 +85,10 @@ export function NodePropertiesTabs(props: NodePropertiesTabsProps): JSX.Element 
         slots={slots}
         detailColumnName={detailColumnName}
         surface={surface}
-        primarySections={primarySections}
-        overflowItems={overflowItems}
-        activeOverflowItem={activeOverflowItem}
+        model={model}
+        panels={panels}
+        activeTab={activeTab}
+        primarySectionIds={primarySectionIds}
         moreLabel={moreLabel}
         onActiveTabChange={onActiveTabChange}
       />
@@ -190,120 +123,6 @@ export function NodePropertiesTabs(props: NodePropertiesTabsProps): JSX.Element 
         );
       })}
     </Tabs>
-  );
-}
-
-function resolveNodePropertySlots(slotPrefix: string | undefined) {
-  return slotPrefix == null
-    ? {
-        root: 'node-inspector-core-tabs',
-        list: 'node-inspector-core-tabs-list',
-        tabPrefix: 'node-inspector-tab',
-        moreTrigger: 'node-inspector-more-trigger',
-        moreItemPrefix: 'node-inspector-more-item',
-        sectionPrefix: 'node-inspector',
-        code: 'node-inspector-code',
-      }
-    : {
-        root: `${slotPrefix}-tabs`,
-        list: `${slotPrefix}-tabs-list`,
-        tabPrefix: `${slotPrefix}-tab`,
-        moreTrigger: `${slotPrefix}-more-trigger`,
-        moreItemPrefix: `${slotPrefix}-more-item`,
-        sectionPrefix: slotPrefix,
-        code: `${slotPrefix}-code`,
-      };
-}
-
-function NodePropertyTabsNavigation({
-  slots,
-  detailColumnName,
-  surface,
-  primarySections,
-  overflowItems,
-  activeOverflowItem,
-  moreLabel,
-  onActiveTabChange,
-}: Pick<NodePropertiesTabsProps, 'moreLabel' | 'onActiveTabChange'> &
-  Readonly<{
-    slots: ReturnType<typeof resolveNodePropertySlots>;
-    detailColumnName: string | null;
-    surface: 'inspector' | 'workbench';
-    primarySections: readonly NodePropertySection[];
-    overflowItems: readonly { id: string; label: string; count: number }[];
-    activeOverflowItem: { id: string; label: string } | undefined;
-  }>) {
-  return (
-    <div
-      data-slot={slots.list}
-      hidden={detailColumnName != null}
-      className={cn(
-        inspectorVisualClasses.contextPanelFlatTabsList,
-        detailColumnName != null && 'hidden',
-        surface === 'workbench' && 'flex-nowrap overflow-hidden'
-      )}
-    >
-      <TabsList
-        data-slot={`${slots.list}-tablist`}
-        className={cn(
-          'flex h-auto shrink-0 justify-start gap-x-3 rounded-none bg-transparent p-0',
-          surface === 'workbench'
-            ? inspectorVisualClasses.contextPanelWorkbenchTabScroll
-            : 'w-full flex-wrap'
-        )}
-      >
-        {primarySections.map((section) => (
-          <TabsTrigger
-            key={section.id}
-            value={section.id}
-            data-slot={`${slots.tabPrefix}-${section.id}`}
-            className={inspectorVisualClasses.contextPanelFlatTabTrigger}
-          >
-            {section.label}
-            {renderTabBadge(section)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {overflowItems.length > 0 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              data-slot={slots.moreTrigger}
-              className={cn(
-                inspectorVisualClasses.contextPanelFlatTabTrigger,
-                'shrink-0',
-                activeOverflowItem != null && 'border-(--focus-ring) text-slate-50'
-              )}
-            >
-              {activeOverflowItem == null ? moreLabel : `${moreLabel}: ${activeOverflowItem.label}`}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="border-slate-700 bg-slate-950 text-slate-50"
-          >
-            {overflowItems.map((item) => (
-              <DropdownMenuItem
-                key={item.id}
-                data-slot={`${slots.moreItemPrefix}-${item.id}`}
-                onSelect={() => onActiveTabChange(item.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.count > 0 ? (
-                  <Badge
-                    variant="secondary"
-                    className={inspectorVisualClasses.contextPanelTabBadge}
-                  >
-                    {item.count}
-                  </Badge>
-                ) : null}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </div>
   );
 }
 

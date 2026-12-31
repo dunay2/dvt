@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Target plan inspection is separate from row sampling, plan preview and implicit remeasurement. */
 import { act } from 'react';
-import { fireEvent } from '@testing-library/dom';
+import { fireEvent, getByRole } from '@testing-library/dom';
 import {
   CanvasPostgresPlanEvidenceSchema,
   canvasPostgresPlanSubject,
@@ -60,8 +60,35 @@ async function click(slot: string): Promise<void> {
 }
 const panel = (): Element | null => document.querySelector('[data-slot="canvas-sql-plans"]');
 
+function delayedHistory(
+  plans: ReturnType<typeof mount>
+): (rows: CanvasPostgresPlanEvidence[]) => void {
+  let complete!: (rows: CanvasPostgresPlanEvidence[]) => void;
+  plans.list.mockReturnValue(
+    new Promise<CanvasPostgresPlanEvidence[]>((resolve) => {
+      complete = resolve;
+    })
+  );
+  return complete;
+}
+
 describe('PostgreSQL plan inspection', () => {
   setupWorkbenchTest();
+  it('keeps the same named dialog and close action while PostgreSQL estimates arrive', async () => {
+    const plans = mount();
+    const complete = delayedHistory(plans);
+    await click('canvas-sql-compare');
+    const dialog = getByRole(document.body, 'dialog', { name: 'PostgreSQL plan' });
+    const close = getByRole(dialog, 'button', { name: 'Close' });
+    expect(getByRole(dialog, 'status')).toBeTruthy();
+    await act(async () => complete([saved()]));
+    expect(panel()).toBe(dialog);
+    expect(getByRole(dialog, 'table')).toBeTruthy();
+    expect(getByRole(dialog, 'button', { name: 'Close' })).toBe(close);
+    await act(async () => close.click());
+    expect(panel()).toBeNull();
+    expect(plans.record).not.toHaveBeenCalled();
+  });
   it('obtains an original-only plan on demand and refreshes by explicit intent', async () => {
     const plans = mount();
     expect(plans.list).not.toHaveBeenCalled();
@@ -99,12 +126,7 @@ describe('PostgreSQL plan inspection', () => {
   });
   it('revokes an outstanding intent before an empty history response can record a stale plan', async () => {
     const plans = mount();
-    let complete!: (rows: unknown[]) => void;
-    plans.list.mockReturnValue(
-      new Promise((resolve) => {
-        complete = resolve;
-      })
-    );
+    const complete = delayedHistory(plans);
     await click('canvas-sql-compare');
     expect(panel()?.querySelector('[role=status]')).not.toBeNull();
     act(() => root.render(<div>Another model</div>));

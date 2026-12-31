@@ -39,7 +39,7 @@ export function useCanvasModelNavigation({
 }>) {
   const [pendingNavigation, setPendingNavigation] = useState<NavigationTarget | null>(null);
   const routeNavigation = useRef<CanvasModelBlockedNavigation | null>(null);
-  const afterClose = useRef<(() => void) | undefined>(undefined);
+  const departure = useRef<{ continue: () => void; stay?: (() => void) | undefined } | null>(null);
   const [appliedForNavigation, setAppliedForNavigation] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const { applying: busy, run, cancel, isApplying } = useCanvasDraftCommandLifetime();
@@ -54,7 +54,7 @@ export function useCanvasModelNavigation({
     [workbench]
   );
   const clearDecision = useCallback(() => {
-    afterClose.current = undefined;
+    departure.current = null;
     routeNavigation.current = null;
     cancel();
     setPendingNavigation(null);
@@ -64,7 +64,7 @@ export function useCanvasModelNavigation({
   const navigate = useCallback(
     (target: NavigationTarget) => {
       const route = routeNavigation.current;
-      const continuation = afterClose.current ?? onClose;
+      const continuation = departure.current?.continue ?? onClose;
       clearDecision();
       if (target === 'route') route?.proceed();
       else continuation();
@@ -73,8 +73,10 @@ export function useCanvasModelNavigation({
   );
   const stay = useCallback(() => {
     const route = routeNavigation.current;
+    const onStay = departure.current?.stay;
     clearDecision();
     route?.reset();
+    onStay?.();
   }, [clearDecision]);
 
   const acceptApply = (result: CanvasRelationalTreeApplyResult, target: NavigationTarget) => {
@@ -124,8 +126,12 @@ export function useCanvasModelNavigation({
     );
   }, [awaitingSave, copy.saveFailed, navigate, pendingNavigation, preparePreview, run]);
 
-  const requestNavigation = (continuation?: () => void, showDecision?: () => void) => {
-    afterClose.current = continuation;
+  const requestNavigation = (
+    continuation?: () => void,
+    showDecision?: () => void,
+    onStay?: () => void
+  ) => {
+    departure.current = continuation ? { continue: continuation, stay: onStay } : null;
     const needsApply = workbench.current?.hasUnappliedChanges === true;
     if (needsApply || needsDraftSave) {
       setPendingNavigation('canvas');

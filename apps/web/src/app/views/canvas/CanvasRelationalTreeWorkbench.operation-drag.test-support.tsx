@@ -58,7 +58,7 @@ export async function renderOperationWorkbench(
         ref={ref}
         transformNode={target}
         nodes={[...sources, target]}
-        edges={sources.map((source) => edge(source.id))}
+        edges={sources.map((source) => ({ ...edge(source.id), targetId: target.id }))}
         copy={COPY}
         authoring={{ canEditNode: true, onApplyNodeDraft }}
       />

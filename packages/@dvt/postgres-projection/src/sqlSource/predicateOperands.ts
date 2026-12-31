@@ -7,54 +7,27 @@ import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 import { isoDateEpochDay } from '../postgresDateLiteral.js';
+import { resolvePostgresFieldType } from '../postgresInputType.js';
 import {
   buildPostgresScalarCast,
   postgresCastTypeName,
   resolvePostgresScalarCast,
 } from '../postgresScalarCast.js';
 
+import { builtinTypeName } from './castTypeName.js';
 import {
   integerText,
   sourceBudget,
   sourceError,
-  sqlList,
   sqlObject,
   type SqlCompilationState,
   type SqlNameScope,
 } from './context.js';
 import { predicateLiteral } from './predicateExpressions.js';
-import { resolveSourceOrdinal, sourceFieldExpression, sqlIdentifier } from './references.js';
+import { resolveSourceOrdinal, sourceFieldExpression } from './references.js';
 import { readLiteral } from './scalarLiteral.js';
 
 export type PredicateContext = Readonly<{ state: SqlCompilationState; scope: SqlNameScope }>;
-
-function builtinTypeName(type: PostgresAstNode): string | undefined {
-  if (sqlList(type['arrayBounds']).length > 0) return;
-  if (type['setof'] === true || type['pct_type'] === true) return;
-  const names = sqlList(type['names']).map(sqlIdentifier);
-  const name = builtinIdentifier(names);
-  if (!name) return;
-  const modifiers = sqlList(type['typmods']);
-  if (!modifiers.length) return name;
-  return decimalTypeName(name, modifiers);
-}
-
-function builtinIdentifier(names: readonly string[]): string | undefined {
-  if (names.length === 1) return names[0];
-  if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
-  return undefined;
-}
-
-function decimalTypeName(name: string, modifiers: readonly unknown[]): string | undefined {
-  if (name !== 'numeric' && name !== 'decimal') return;
-  if (modifiers.length > 2) return;
-  const values = modifiers.map((modifier) =>
-    integerText(sqlObject(sqlObject(modifier)['A_Const']))
-  );
-  if (values.every((value) => typeof value === 'string' && /^\d+$/.test(value)))
-    return `${name}(${values.join(',')})`;
-  return undefined;
-}
 
 function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   if (node['A_Const'] == null) return;
@@ -67,11 +40,34 @@ function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   return undefined;
 }
 
+export function isSqlNullConstant(node: PostgresAstNode): boolean {
+  if (node['A_Const'] == null) return false;
+  const constant = sqlObject(node['A_Const']);
+  if (constant['isnull'] !== true) return false;
+  const otherFact = Object.keys(constant).some((key) => key !== 'isnull' && key !== 'location');
+  if (otherFact || Object.keys(node).length !== 1)
+    return sourceError('unsupported_sql', 'A NULL literal cannot contain another value.', node);
+  return true;
+}
+
+const bigintNames = new Set(['int8', 'bigint']);
+const integerNames = new Set(['int4', 'integer', ...bigintNames]);
+function exactNull(name: string, node: PostgresAstNode): Expression_Literal['literalType'] {
+  const type = resolvePostgresFieldType(name, true);
+  if (integerNames.has(name) || type.kind.case === 'decimal') return { case: 'null', value: type };
+  return sourceError(
+    'unsupported_sql',
+    'A numeric NULL requires a built-in integer or fixed precision decimal type.',
+    node
+  );
+}
+
 function typedConstant(
   name: string,
   arg: PostgresAstNode
 ): Expression_Literal['literalType'] | undefined {
-  if (name === 'bigint' || name === 'int8') {
+  if (isSqlNullConstant(arg)) return exactNull(name, arg);
+  if (bigintNames.has(name)) {
     const value = bigintLiteral(arg);
     if (value !== undefined) return { case: 'i64', value };
   }
@@ -87,7 +83,14 @@ function typedConstant(
   return { case: 'date', value: day };
 }
 
-function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number): Expression {
+type OperandReader = (ctx: PredicateContext, node: PostgresAstNode, depth: number) => Expression;
+
+function castOperand(
+  ctx: PredicateContext,
+  node: PostgresAstNode,
+  depth: number,
+  read: OperandReader
+): Expression {
   const cast = sqlObject(node['TypeCast']);
   const name = builtinTypeName(sqlObject(cast['typeName']));
   if (name == null)
@@ -98,8 +101,18 @@ function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number
     sourceBudget(ctx.state);
     return predicateLiteral(constant);
   }
-  const input = operand(ctx, arg, depth + 1);
+  const input = read(ctx, arg, depth + 1);
   const from = postgresCastTypeName(deriveExpressionSchema(input, ctx.scope.schema).type);
+  return applyOperandCast(input, from, name, node);
+}
+
+function applyOperandCast(
+  input: Expression,
+  from: string | undefined,
+  name: string,
+  node: PostgresAstNode
+): Expression {
+  if (from === 'bigint' && bigintNames.has(name)) return input;
   const target = from == null ? null : resolvePostgresScalarCast(from, name);
   if (target == null)
     return sourceError(
@@ -110,14 +123,19 @@ function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number
   return buildPostgresScalarCast(input, target.type);
 }
 
-export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0): Expression {
+export function operand(
+  ctx: PredicateContext,
+  node: PostgresAstNode,
+  depth = 0,
+  readCastArg: OperandReader = operand
+): Expression {
   const { state, scope } = ctx;
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'Cast nesting exceeds the source profile.', node);
-  const aggregateOrdinal = scope.aggregateOrdinals?.get(node);
-  if (aggregateOrdinal != null) return sourceFieldExpression(aggregateOrdinal);
-  if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth);
+  const groupedOrdinal = scope.groupedOrdinals?.get(node);
+  if (groupedOrdinal != null) return sourceFieldExpression(groupedOrdinal);
+  if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth, readCastArg);
   if (Object.hasOwn(node, 'ColumnRef'))
     return sourceFieldExpression(resolveSourceOrdinal(state, scope, node));
   if (Object.hasOwn(node, 'A_Const')) return predicateLiteral(readLiteral(node));

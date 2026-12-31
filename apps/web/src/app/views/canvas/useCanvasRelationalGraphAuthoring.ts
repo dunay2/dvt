@@ -80,10 +80,6 @@ export function useCanvasRelationalGraphAuthoring(
         staged.clearSelection();
         return occurrences.drop(id);
       },
-      add: (id: string) => {
-        staged.clearSelection();
-        occurrences.add(id);
-      },
       select: (id: string) => {
         staged.clearSelection();
         occurrences.select(id);

@@ -80,7 +80,12 @@ describe('Protected explicit Sink Preview intent', () => {
       ok: true,
       review: {
         outputs: [{ id: sink.id }, { id: alternate.id }],
-        selected: { id: sink.id, model: transform.name, target: 'analytics.orders' },
+        selected: {
+          id: sink.id,
+          modelId: transform.id,
+          model: transform.name,
+          target: 'analytics.orders',
+        },
       },
     });
     if (!result.ok) throw new Error(result.cause);

@@ -395,7 +395,7 @@ function verifyNarrowWorksheet(): void {
 function verifyExplorerFocus(): void {
   const toggle = '#sql-worksheet-explorer-toggle';
   cy.get(
-    '[data-slot="sql-worksheet"] [data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]'
+    '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]'
   ).focus();
   cy.press(Cypress.Keyboard.Keys.SPACE);
   cy.get(toggle).should('be.focused').and('have.attr', 'aria-expanded', 'false');

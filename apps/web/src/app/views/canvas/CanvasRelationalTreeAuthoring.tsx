@@ -1,8 +1,9 @@
 /** Own the authoring toolbar, viewport and inspector against the existing workbench session. */
+import { CanvasModelInspectorDock } from './CanvasModelInspectorDock';
 import { CanvasRelationalTreeDraftViewport } from './CanvasRelationalTreeDraftViewport';
 import { CanvasRelationalTreeOperationShelf } from './CanvasRelationalTreeOperationShelf';
 import { CanvasRelationalTreeAuthoringTemplate } from './CanvasRelationalTreeAuthoring.templates';
-import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
+import type { CanvasModelOutputInspectorState } from './useModelOutputSelection';
 import { CanvasDraftModelOutputInspector } from './CanvasDraftModelOutputInspector';
 import { useCanvasRelationalDraftProjection } from './useCanvasRelationalDraftProjection';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
@@ -84,11 +85,11 @@ export function CanvasRelationalTreeAuthoring({
           projection={projection}
           sourceOutputFieldsByRelationId={sourceOutputFieldsByRelationId}
           onExpandRelation={expand}
-          onOpenOutput={() => modelOutput.setOpen(true)}
+          onOpenOutput={modelOutput.inspect}
         />
       }
       inspector={
-        <>
+        <CanvasModelInspectorDock projection={projection.projection}>
           <CanvasRelationalOperationDraftInspector
             data={data}
             actions={actions}
@@ -110,7 +111,7 @@ export function CanvasRelationalTreeAuthoring({
               onClose={closeOutput}
             />
           ) : null}
-        </>
+        </CanvasModelInspectorDock>
       }
     />
   );

@@ -20,13 +20,17 @@ import {
   createApiWarehouseSourceDataSampleQueryPort,
   createApiWorkspaceAdminReadPort,
   createApiWorkspaceDiffQueryPort,
-  createApiWorkspaceFileContentCommandPort,
-  createApiWorkspaceFileDirectoryQueryPort,
-  createApiWorkspaceFileHistoryQueryPort,
-  createApiWorkspaceFileVersionCommandPort,
-  createApiWorkspaceFilesQueryPort,
   createApiWorkspaceGraphSnapshotQueryPort,
 } from './workspacePorts.api';
+import {
+  createApiWorkspaceFileContentCommandPort,
+  createApiWorkspaceFileDirectoryQueryPort,
+  createApiWorkspaceFilesQueryPort,
+} from './workspaceFiles.api';
+import {
+  createApiWorkspaceFileHistoryQueryPort,
+  createApiWorkspaceFileVersionCommandPort,
+} from './workspaceFileHistory.api';
 
 export type {
   WorkspaceGraphSnapshot,

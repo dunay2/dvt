@@ -64,7 +64,7 @@ export function readOutputAlias(item: PostgresAstNode): string | null {
   return alias;
 }
 
-function assertOutputNames(selected: readonly SqlTargetSelection[]): void {
+export function assertOutputNames(selected: readonly SqlTargetSelection[]): void {
   const count = selected.length;
   const withinLimit = count > 0 && count <= 512;
   if (withinLimit && new Set(selected.map((field) => field.name)).size === count) return;

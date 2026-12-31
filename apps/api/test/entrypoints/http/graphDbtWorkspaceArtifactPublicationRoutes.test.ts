@@ -59,6 +59,41 @@ const APPLIED: GraphDbtWorkspaceArtifactPublicationResult = {
 };
 
 describe('graphDbtWorkspaceArtifactPublicationRoutes', () => {
+  const nativeModel = {
+    name: 'ventas',
+    canvasId: 'orders-canvas',
+    transformNodeId: 'm1',
+    draftRevision: 'rev-2',
+    semanticPlanSha256: 'a'.repeat(64),
+    sqlSha256: 'b'.repeat(64),
+    provenanceSha256: 'c'.repeat(64),
+  };
+  const nativeRequest = {
+    method: 'POST' as const,
+    url: `/workspace/dbt/graph-artifacts/publications?${SCOPE_QUERY}`,
+    payload: { nativeModel },
+  };
+  it('requires graph, file read and file write for a bound native model', async () => {
+    const { app, execute, authorize } = buildApp();
+    const response = await app.inject(nativeRequest);
+    expect(response.statusCode).toBe(200);
+    expect(authorize.mock.calls.map((call) => call[1].action.name)).toEqual(
+      expect.arrayContaining(['workspace:files:save', 'workspace:files:view'])
+    );
+    expect(authorize).toHaveBeenCalledTimes(3);
+    expect(execute).toHaveBeenCalledWith({
+      scope: SCOPE,
+      context: expect.objectContaining({ principal: principal() }),
+      nativeModel,
+    });
+  });
+
+  it('refuses a missing file read grant before resolving a native projection', async () => {
+    const { app, execute } = buildApp({ denyFileRead: true });
+    const response = await app.inject(nativeRequest);
+    expect(response.statusCode).toBe(403);
+    expect(execute).not.toHaveBeenCalled();
+  });
   it('publishes one contract-valid artifact set with file-save authority', async () => {
     const { app, execute, authorize } = buildApp();
 
@@ -94,29 +129,18 @@ describe('graphDbtWorkspaceArtifactPublicationRoutes', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('does not execute without a bearer token', async () => {
-    const { app, execute } = buildApp({ authenticated: false });
-
+  it.each([
+    { missing: 'a bearer token', options: { authenticated: false }, status: 401 },
+    { missing: 'file-save authority', options: { authorized: false }, status: 403 },
+  ])('does not execute without $missing', async ({ options, status }) => {
+    const { app, execute } = buildApp(options);
     const response = await app.inject({
       method: 'POST',
       url: `/workspace/dbt/graph-artifacts/publications?${SCOPE_QUERY}`,
       payload: REQUEST,
     });
 
-    expect(response.statusCode).toBe(401);
-    expect(execute).not.toHaveBeenCalled();
-  });
-
-  it('does not execute without file-save authority', async () => {
-    const { app, execute } = buildApp({ authorized: false });
-
-    const response = await app.inject({
-      method: 'POST',
-      url: `/workspace/dbt/graph-artifacts/publications?${SCOPE_QUERY}`,
-      payload: REQUEST,
-    });
-
-    expect(response.statusCode).toBe(403);
+    expect(response.statusCode).toBe(status);
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -148,6 +172,7 @@ function buildApp(
     execute?: ReturnType<typeof vi.fn>;
     authenticated?: boolean;
     authorized?: boolean;
+    denyFileRead?: boolean;
   }> = {}
 ): {
   app: ReturnType<typeof Fastify>;
@@ -165,7 +190,8 @@ function buildApp(
         : { ok: true, principal: principal() }
     );
   const authorize = vi.fn().mockImplementation((_principal, requestedScope) =>
-    input.authorized === false
+    input.authorized === false ||
+    (input.denyFileRead && requestedScope.action.name === 'workspace:files:view')
       ? { ok: false, reason: 'ACTION_NOT_GRANTED' }
       : {
           ok: true,

@@ -29,15 +29,18 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/DvtRelationalOperationInputs.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitAuthoringGroup.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitAuthoringIdentity.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitBoundedExtension.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityAdmission.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityCatalog.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityCatalogSchema.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityIdentity.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitFieldBindingHierarchy.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitFunctionInvocation.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitLiteralRow.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitLiteralRowValues.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPlanBinary.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPlanFieldPolicy.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPostgresNumeric.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProducerReference.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProductNeeds.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProfile.v1.ts`
@@ -45,6 +48,8 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitRelationCommon.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitSemanticDocument.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardCandidates.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardGroups.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardSelection.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitSupportedCapabilities.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtTransformAuthoringAuthority.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtTransformResultTarget.v1.ts`

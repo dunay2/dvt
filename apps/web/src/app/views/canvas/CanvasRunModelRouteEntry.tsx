@@ -4,6 +4,8 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { WorksheetFlowEntry } from './WorksheetFlowEntry';
+import type { WorksheetFlowContext } from './useWorksheetFlowEntry';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { RunModelReturn } from '../runs/RunModelReturn';
 import { useSessionContext } from '../../services/AppServicesContext';
@@ -19,16 +21,13 @@ import {
 
 const WAITING_FOR_CANVAS = new Set<CanvasRouteState>(['loading_backend', 'loading_graph']);
 
-type Props = Readonly<{
-  activeModelId?: string | null | undefined;
-  inspectedNodeId?: string | undefined;
-  canvasId: string | null;
-  state: CanvasRouteState;
-  nodes: readonly CanonicalNode[];
-  modelIds: ReadonlySet<string>;
-  openModel: (id: string) => void;
-  inspect: CanvasInspectorCommand;
-}>;
+type Props = WorksheetFlowContext &
+  Readonly<{
+    activeModelId?: string | null | undefined;
+    inspectedNodeId?: string | undefined;
+    nodes: readonly CanonicalNode[];
+    inspect: CanvasInspectorCommand;
+  }>;
 function ResolveRunModel({
   params,
   canvasId,
@@ -94,6 +93,7 @@ function ResolveRunModel({
 function RoutedRunModel(props: Props) {
   const [params] = useSearchParams();
   const canViewRun = useAuthorizationStore((state) => state.userPermissions.canViewRun);
+  if (params.has('fromWorksheet')) return <WorksheetFlowEntry {...props} />;
   const target = readCanvasModelDestination(params);
   if (!target) return null;
   const activeModelId = target.file ? props.inspectedNodeId : props.activeModelId;

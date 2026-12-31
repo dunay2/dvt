@@ -2,9 +2,9 @@
 import { create, equals } from '@bufbuild/protobuf';
 import {
   AggregateRel_MeasureSchema,
+  AggregateFunctionSchema,
   AggregateFunction_AggregationInvocation,
   AggregationPhase,
-  Expression_WindowFunctionSchema,
   type AggregateRel,
   type Expression_WindowFunction,
   type Expression,
@@ -16,10 +16,8 @@ import {
 } from '@dvt/contracts';
 import {
   resolveFunctionReference,
-  createSumFunction,
-  sumOverload,
+  resolvePostgresSum,
   inspectFunctionProfile,
-  postgresDefaultWindowBounds,
 } from '@dvt/postgres-projection';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
@@ -27,7 +25,7 @@ import { sourceFieldType } from './canvasSourceRelation';
 
 type FunctionIdentity = Readonly<{ urn: string; name: string }>;
 const COUNT = { urn: 'extension:io.substrait:functions_aggregate_generic', name: 'count' };
-const ROW_NUMBER = { urn: 'extension:io.substrait:functions_arithmetic', name: 'row_number' };
+const rankingUrn = 'extension:io.substrait:functions_arithmetic';
 const phase = AggregationPhase.INITIAL_TO_RESULT;
 const invocation = AggregateFunction_AggregationInvocation.ALL;
 
@@ -85,45 +83,34 @@ export const countFunction = {
 
 export const sumFunction = {
   create(plan: Plan, operand: Expression, type: Type) {
-    const overload = sumOverload(type);
-    if (overload == null) throw new Error('SUM requires an admitted numeric operand.');
-    const reference = ensure(
-      plan,
-      {
-        urn: 'extension:io.substrait:functions_arithmetic',
-        name: overload.signature,
-      },
-      'aggregate-function'
-    );
-    return createSumFunction(reference, operand, type);
+    const binding = resolvePostgresSum(type);
+    if (!binding) throw new Error('SUM requires an admitted numeric operand.');
+    return binding.create(ensure(plan, binding.identity, 'aggregate-function'), operand);
   },
-  matches(plan: Plan, aggregate: AggregateRel): boolean {
+  matches(plan: Plan, aggregate: AggregateRel, type: Type, ordinal: number): boolean {
     const measure = aggregate.measures[0];
-    if (measure?.measure == null || measure.filter != null) return false;
-    const profile = inspectFunctionProfile(plan, measure.measure);
-    return profile.ok && profile.value.identity.name.startsWith('sum:');
+    const fn = measure?.measure;
+    const binding = resolvePostgresSum(type);
+    if (!fn || measure.filter) return false;
+    if (!binding) return false;
+    if (!identifies(plan, fn.functionReference, binding.identity)) return false;
+    const operand = dvtSubstraitExpression.field(ordinal);
+    return equals(AggregateFunctionSchema, fn, binding.create(fn.functionReference, operand));
   },
 };
 
-export const rowNumberFunction = {
+export const rankingNames = ['row_number', 'rank', 'dense_rank'] as const;
+export type RankingName = (typeof rankingNames)[number];
+
+export const rankingFunction = {
   resultType: () => sourceFieldType('i64', true),
-  ensure: (plan: Plan) => ensure(plan, ROW_NUMBER, 'window-function'),
-  matches(plan: Plan, fn: Expression_WindowFunction): boolean {
-    return (
-      identifies(plan, fn.functionReference, ROW_NUMBER) &&
-      equals(
-        Expression_WindowFunctionSchema,
-        fn,
-        create(Expression_WindowFunctionSchema, {
-          functionReference: fn.functionReference,
-          phase,
-          invocation,
-          outputType: this.resultType(),
-          partitions: fn.partitions,
-          sorts: fn.sorts,
-          ...postgresDefaultWindowBounds,
-        })
-      )
-    );
+  ensure(plan: Plan, name: RankingName) {
+    if (!rankingNames.includes(name)) throw new Error('Unsupported ranking function.');
+    return ensure(plan, { urn: rankingUrn, name }, 'window-function');
+  },
+  read(plan: Plan, fn: Expression_WindowFunction): RankingName | undefined {
+    const profile = inspectFunctionProfile(plan, fn);
+    if (!profile.ok || profile.value.identity.urn !== rankingUrn) return;
+    return rankingNames.find((name) => name === profile.value.identity.name);
   },
 };

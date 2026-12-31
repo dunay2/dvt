@@ -370,7 +370,10 @@ describe('Semantic dataset Transform', () => {
       });
     cy.get(card).click();
     editWorkbenchInspector(inspector);
-    cy.get(inspector).find('[data-slot="canvas-derived-output-trigger"]').should('be.visible');
+    cy.get(inspector)
+      .find('[data-slot="canvas-derived-output-trigger"]')
+      .scrollIntoView()
+      .should('be.visible');
     cy.get(inspector)
       .find('[data-slot="canvas-derived-output"]')
       .then(($outputs) => {

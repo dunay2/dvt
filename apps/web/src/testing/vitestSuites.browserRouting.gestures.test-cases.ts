@@ -142,7 +142,7 @@ export function registerBrowserRoutingGestures(): void {
       expect(body).not.toContain('force: true');
     });
 
-    it('fits the outer Canvas before hovering and requesting a Model Preview', () => {
+    it('checks the existing frame and pointer access before requesting a Model Preview', () => {
       const ast = browserModules.get(resolve('cypress/support/relationalWorkbench/navigation.ts'))!;
       const declaration = ast.statements.find(
         (statement) =>
@@ -150,8 +150,15 @@ export function registerBrowserRoutingGestures(): void {
       );
       expect(declaration).toBeDefined();
       const body = declaration!.getText(ast).replace(/\s+/gu, ' ');
-      expect(body).toContain("cy.get('.react-flow__controls-fitview').click()");
-      expect(body.indexOf('controls-fitview')).toBeLessThan(body.indexOf('hoverWorkbenchCard'));
+      expect(body).toContain('expectWorkbenchCardInFrame(nodeId)');
+      expect(body).toContain('expectPointerAccess($shell[0]!)');
+      expect(body).toContain('hoverWorkbenchCard(card)');
+      expect(body.indexOf('expectWorkbenchCardInFrame')).toBeLessThan(
+        body.indexOf('expectPointerAccess')
+      );
+      expect(body.indexOf('expectPointerAccess')).toBeLessThan(body.indexOf('hoverWorkbenchCard'));
+      expect(body).not.toMatch(/controls-fitview|fitView\s*\(/u);
+      expect(body).toContain('scrollBehavior: false');
       expect(body).not.toContain('force: true');
     });
     it('proves active and withdrawn toast hit-testing before normal receipt close', () => {

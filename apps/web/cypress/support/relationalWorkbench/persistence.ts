@@ -1,6 +1,8 @@
 /** Owned concern: assert saved canonical documents and bind controlled samples to their revision. */
 import { asIsoUtcString } from '@dvt/contracts';
+import { deriveSubstraitSchemas, type IndexedRelation } from '@dvt/substrait-analysis';
 
+import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls, stubE2eApi } from '../e2eApiStub';
 
 export const semanticWrites = (targetNodeId: string): ReturnType<typeof getE2eApiCalls> =>
@@ -23,6 +25,36 @@ export function semanticDocumentFromWrite(
   const transform = body.draft.nodes.find((node) => node.id === targetNodeId);
   return (transform?.metadata?.transformAuthoring as { semanticDocument?: unknown } | undefined)
     ?.semanticDocument;
+}
+
+type Document = ReturnType<typeof decodeDvtSubstraitSemanticDocument>;
+
+type JoinRelation = Extract<IndexedRelation['relation']['relType'], { case: 'join' }>;
+type SavedJoin = Readonly<{
+  id: string;
+  outputs: IndexedRelation['fields'];
+  structure: {
+    inputs: IndexedRelation['inputs'];
+    condition: JoinRelation['value']['expression'];
+    reads: readonly { relationId: string; relation: IndexedRelation['relation'] }[];
+  };
+}>;
+export function savedJoin(document: Document, relationId?: string): SavedJoin {
+  const { index } = deriveSubstraitSchemas(document);
+  const id = relationId ?? index.rootId;
+  const join = index.relations.get(id)!;
+  if (join.relation.relType.case !== 'join') throw new Error('Expected saved JOIN');
+  const outputs = document.sidecar.fields
+    .filter((field) => field.relationId === id && field.parentFieldId == null)
+    .sort((left, right) => left.outputOrdinal - right.outputOrdinal);
+  const reads = [...index.relations.values()]
+    .filter((relation) => relation.relation.relType.case === 'read')
+    .map(({ binding, relation }) => ({ relationId: binding.relationId, relation }));
+  return {
+    id,
+    outputs,
+    structure: { inputs: join.inputs, condition: join.relation.relType.value.expression, reads },
+  };
 }
 
 export function stubSavedWorkbenchSample(): void {

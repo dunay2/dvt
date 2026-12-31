@@ -17,6 +17,18 @@ import {
 
 export function registerBrowserRoutingOwnership(): void {
   describe('browser consumer ownership', () => {
+    it('routes inspector navigation to the controlled provenance scenario', () => {
+      const inspector = resolveWebVitestChangedSuitePlan([
+        'apps/web/cypress/support/canvasInspectorNavigation.ts',
+      ]);
+      expect(inspector.browserCommands).toMatchObject([
+        {
+          capability: 'controlled',
+          specPaths: ['apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
+        },
+      ]);
+    });
+
     it('routes the real native keyboard support closure through both complete consumer baselines', () => {
       // A shared input adapter omitted from routing made otherwise admitted shell changes fail closed.
       const helperPath = 'apps/web/cypress/support/nativeKeyboard.ts';
@@ -29,6 +41,7 @@ export function registerBrowserRoutingOwnership(): void {
         .map((path) => `apps/web/${path.slice(resolve('.').length + 1).replaceAll('\\', '/')}`)
         .sort();
       const expectedConsumers = [
+        ['controlled', 'apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-join-preview-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-sink-publication-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-happy-path-draggable.cy.ts'],
@@ -49,11 +62,13 @@ export function registerBrowserRoutingOwnership(): void {
         ['available', 'apps/web/cypress/e2e/dbt/dbt-model-navigation-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/dbt/dbt-model-sql-reapplication-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/dbt/dbt-project-file-projection-live.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/runs/runs-runtime-contract.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/canvas-workbench-screen-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-context-menu.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/sql/sql-worksheet.cy.ts'],
       ] as const;
       expect(consumers).toEqual(expectedConsumers.map(([, consumer]) => consumer).sort());
@@ -134,7 +149,11 @@ export function registerBrowserRoutingOwnership(): void {
         'canvas-source-identity-live',
         'canvas-source-import-live-clean',
       ].map((name) => `apps/web/cypress/e2e/canvas/${name}.cy.ts`);
-      expected.push('apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts');
+      expected.push(
+        'apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts',
+        'apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts',
+        'apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts'
+      );
       expect(consumers).toEqual(
         expected.map((path) => resolve(path.replace('apps/web/', ''))).sort()
       );

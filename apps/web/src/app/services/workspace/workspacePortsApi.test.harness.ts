@@ -6,11 +6,16 @@ import {
   createApiWarehouseSourceDataSampleQueryPort,
   createApiWorkspaceAdminReadPort,
   createApiWorkspaceDiffQueryPort,
-  createApiWorkspaceFileContentCommandPort,
-  createApiWorkspaceFileHistoryQueryPort,
-  createApiWorkspaceFilesQueryPort,
   createApiWorkspaceGraphSnapshotQueryPort,
 } from './workspacePorts.api';
+import {
+  createApiWorkspaceFileContentCommandPort,
+  createApiWorkspaceFilesQueryPort,
+} from './workspaceFiles.api';
+import {
+  createApiWorkspaceFileHistoryQueryPort,
+  createApiWorkspaceFileVersionCommandPort,
+} from './workspaceFileHistory.api';
 import type { FrontendOperabilitySink } from '../../ports/frontendOperability';
 import { createApiWorkspacePluginCatalogQueryPort } from './workspacePluginCatalog.api';
 import { createApiClientHarness } from './workspaceApiClient.test.harness';
@@ -28,6 +33,7 @@ export function createApiWorkspacePortHarness(
     workspaceGraphSnapshotQuery: createApiWorkspaceGraphSnapshotQueryPort(apiClient),
     workspaceFilesQuery: createApiWorkspaceFilesQueryPort(apiClient),
     workspaceFileHistoryQuery: createApiWorkspaceFileHistoryQueryPort(apiClient),
+    workspaceFileVersionCommand: createApiWorkspaceFileVersionCommandPort(apiClient),
     workspaceDiffQuery: createApiWorkspaceDiffQueryPort(apiClient),
     workspacePluginCatalogQuery: createApiWorkspacePluginCatalogQueryPort(apiClient),
     workspaceAdminRead: createApiWorkspaceAdminReadPort(),

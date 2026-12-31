@@ -66,10 +66,10 @@ function buildDeniedDraftReadResponse(
   });
 }
 
-function stubDraftReadResponse(response: DraftReadScenario): void {
+function stubDraftReadResponse(response: () => DraftReadScenario): void {
   stubE2eApi('GET', '/workspace/graph/draft', ({ url }) => {
     assertDraftReadScope(url);
-    return response;
+    return response();
   });
 }
 
@@ -79,7 +79,7 @@ function stubUnexpectedDraftSave(): void {
   });
 }
 
-function visitCanvasWithDraftRead(response: DraftReadScenario): void {
+function visitCanvasWithDraftRead(response: () => DraftReadScenario): void {
   stubShellBootstrapApis();
   stubRuntimeCapabilities();
   stubE2eJsonApi('GET', '/workspace/context', {
@@ -133,7 +133,7 @@ function assertCanvasButtonVisible(copyKey: CanvasDraftAccessCopyKey): void {
       window.navigator.language || window.document.documentElement.lang
     );
 
-    cy.contains('button', copy[copyKey]).should('be.visible').and('be.enabled');
+    cy.contains('button', copy[copyKey]).should('be.visible').and('be.enabled').as('recoverAccess');
   });
 }
 
@@ -168,19 +168,38 @@ describe('Canvas draft access posture', () => {
 
   for (const { scenario, statusCode, reason, title, action } of deniedReads) {
     it(scenario, () => {
-      visitCanvasWithDraftRead({ statusCode, body: buildDeniedDraftReadResponse(reason) });
+      let read: DraftReadScenario = { statusCode, body: buildDeniedDraftReadResponse(reason) };
+      visitCanvasWithDraftRead(() => read);
       assertCanvasCopyVisible(title);
       assertCanvasButtonVisible(action);
       assertDraftSyncedCopyIsHidden();
       assertUnsafeCanvasCommandsAreDisabled();
+
+      if (reason === 'unauthenticated') {
+        cy.then(() => {
+          read = { statusCode: 200, body: buildCanvasDraftReadResponse(E2E_WORKSPACE_SESSION) };
+        });
+        cy.get('@recoverAccess').click();
+        cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+        cy.get('[data-slot="canvas-recovery-banner"]').should('not.exist');
+      } else {
+        cy.get('@recoverAccess').click();
+        cy.get('[data-slot="shell-workspace-scope-trigger"]').should('have.focus');
+      }
+      cy.then(() => {
+        expect(getE2eApiCalls('/workspace/graph/draft', 'GET')).to.have.length(
+          reason === 'unauthenticated' ? 2 : 1
+        );
+        expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+      });
     });
   }
 
   it('keeps inspection visible and graph mutation disabled for read-only drafts', () => {
-    visitCanvasWithDraftRead({
+    visitCanvasWithDraftRead(() => ({
       statusCode: 200,
       body: buildCanvasDraftReadResponse(E2E_WORKSPACE_SESSION, { readOnly: true }),
-    });
+    }));
 
     cy.get('[data-slot="canvas-readonly-state"]').should('be.visible');
     cy.get('.react-flow').should('be.visible');

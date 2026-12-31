@@ -55,7 +55,9 @@ describe('Model SQL panel', () => {
     await waitFor(() => expect(dataHost.textContent).toContain('SQL_ROW_3944'));
     expect(queryByRole(container, 'alert')).toBeNull();
     const toolbar = dataHost.querySelector('[data-slot="data-grid-toolbar"]')!;
-    const refresh = getByRole(dataHost, 'button', { name: 'Refresh preview' });
+    const refresh = getByRole(dataHost, 'button', {
+      name: 'Refresh preview · Orders with clients · SQL results',
+    });
     expect(getByRole(dataHost, 'searchbox').closest('[data-slot="data-grid-toolbar"]')).toBe(
       toolbar
     );

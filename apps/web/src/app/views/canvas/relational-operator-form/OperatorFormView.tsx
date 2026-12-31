@@ -33,7 +33,7 @@ export function OperatorFormView({
       />
       {form.error ? (
         <p role="alert" className="text-amber-400">
-          {copy.invalid}
+          {tool.id === 'filter' ? copy.invalidFilter : copy.invalid}
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
@@ -56,7 +56,7 @@ export function OperatorFormView({
         </button>
         <button
           type="submit"
-          disabled={form.busy}
+          disabled={form.busy || form.incomplete}
           className="rounded bg-blue-600 px-3 py-2 text-white"
         >
           {copy.done}

@@ -1,0 +1,112 @@
+/* One reserved width for the inputs and the inspected object. */
+.surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.dock {
+  --model-dock-width: clamp(20rem, 38%, 30rem);
+  position: relative;
+  display: flex;
+  flex: 0 0 min(var(--model-dock-width), 52%);
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--border-subtle);
+  background: var(--surface-panel);
+}
+
+/* Explicit editing modes widen the same dock. The graph keeps its own coordinate system. */
+.dock:has(
+  :where([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]):not(
+    [data-state='inactive'] *,
+    [hidden] *
+  )
+) {
+  flex-basis: min(44rem, max(26rem, 72%), 100%);
+}
+
+.dock:has(
+  [data-slot='join-predicate-formula']
+    [data-formula-expanded='true']:not([data-state='inactive'] *, [hidden] *)
+) {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 0;
+}
+
+.dock:has(
+    [data-slot='join-predicate-formula']
+      [data-formula-expanded='true']:not([data-state='inactive'] *, [hidden] *)
+  )
+  .inputs {
+  display: none;
+}
+
+@container model-editor (max-width: 600px) {
+  .dock {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+.inputs {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 2rem;
+  max-height: 40%;
+  overflow: auto;
+  padding-inline: var(--spacing);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.properties {
+  display: grid;
+  place-items: center;
+  width: var(--shell-control-height);
+  height: var(--shell-control-height);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.properties:enabled:hover,
+.properties:focus-visible {
+  color: var(--text-strong);
+  background: var(--surface-selected);
+}
+
+.inspector {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.inspector > :is([data-canvas-inspector], [data-slot='canvas-staged-operation-inspector']) {
+  width: 100%;
+  border-inline-start: 0;
+}
+
+.inspector:has(> [data-slot='canvas-model-output-inspector'])
+  > :not([data-slot='canvas-model-output-inspector']) {
+  display: none;
+}
+
+.dock:not(:has(.inspector > :not([hidden]))) .inputs {
+  max-height: 100%;
+}
+
+.dock:not(:has(.inspector > :not([hidden]))):has(
+    [data-slot='canvas-model-inputs'] button[aria-expanded='false']
+  ) {
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 2);
+  inset-inline-end: calc(var(--spacing) * 2);
+  width: min(15rem, 52%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}

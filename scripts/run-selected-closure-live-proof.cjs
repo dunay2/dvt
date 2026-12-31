@@ -43,7 +43,10 @@ const {
   startLocalProtectedRuntimeAuth,
 } = require('./run-dev-stack.auth.cjs');
 const { allocateFreePort, buildTemporalApiEnv } = require('./run-dev-stack.temporal.cjs');
-const { seedPcv1PostgresProofData } = require('./run-dev-stack.postgres-seed.cjs');
+const {
+  seedPcv1PostgresProofData,
+  seedAnalyticalWorksheet,
+} = require('./run-dev-stack.postgres-seed.cjs');
 
 const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const DEFAULT_API_PORT = 3300;
@@ -58,6 +61,8 @@ const DEFAULT_SPEC_RELATIVE_PATH =
   'apps/web/cypress/e2e/canvas/canvas-dvt-terminal-transform-preview-live.cy.ts';
 // Only the isolated package exercise uses this reviewed local macro.
 const PACKAGE_PROOF_SPEC = '/repo/apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts';
+const ANALYTICAL_WORKSHEET_SPEC =
+  '/repo/apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts';
 const REVIEWED_TEST_PACKAGE = {
   name: 'raven_metrics',
   version: '1.0.0',
@@ -615,23 +620,24 @@ function buildLiveProofTemporalWorkerEnv(apiEnv, sourceEnv = process.env) {
   };
 }
 
-async function seedSelectedClosureLocalWarehouseProof(
-  apiEnv,
-  deps = {
-    seedLocalPostgresProofData,
-    seedPcv1PostgresProofData,
-    log: console.log,
-  }
-) {
+async function seedSelectedClosureLocalWarehouseProof(apiEnv, options = {}) {
   const databaseUrl = readNonEmptyEnv(apiEnv.DATABASE_URL);
-
   if (!databaseUrl) {
     throw new Error('Selected-closure live proof requires DATABASE_URL before source seeding.');
   }
-
+  const deps = {
+    log: console.log,
+    seedLocalPostgresProofData,
+    seedPcv1PostgresProofData,
+    seedAnalyticalWorksheet,
+    ...options,
+  };
   deps.log('[selected-closure-live] Seeding local Postgres proof source data');
   await deps.seedLocalPostgresProofData(databaseUrl);
   await deps.seedPcv1PostgresProofData(databaseUrl);
+  if (options.specPaths?.includes(ANALYTICAL_WORKSHEET_SPEC)) {
+    await deps.seedAnalyticalWorksheet(databaseUrl);
+  }
 }
 
 async function runCypress(args, runtime, processHandles, deps = {}) {
@@ -747,7 +753,7 @@ async function main() {
     if (!hasExternallyManagedAnalyzerProfile) {
       await prepareLiveProofDbtAnalyzerProfile(apiEnv);
     }
-    await seedSelectedClosureLocalWarehouseProof(apiEnv);
+    await seedSelectedClosureLocalWarehouseProof(apiEnv, { specPaths });
 
     prepareLiveProofServerDependencies();
     if (temporalWorkerRuntime === 'available') {

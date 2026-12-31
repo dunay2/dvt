@@ -1,6 +1,7 @@
 /** Owned concern: controlled, ordered sort-key inputs; no draft mutation. */
 import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { DvtSubstraitSortDirection, DvtSubstraitSortKey } from '@dvt/postgres-projection';
+import { SortDirectionSelect } from './SortDirectionSelect';
+import type { DvtSubstraitSortKey } from '@dvt/postgres-projection';
 import type { CanvasRelationalOperatorTool } from './OperatorTool';
 import type { OperatorFormCopy } from './operatorFormCopy';
 
@@ -38,27 +39,13 @@ export function SortKeyFields({
               </option>
             ))}
           </select>
-          <select
-            aria-label={`${copy.direction} ${index + 1}`}
+          <SortDirectionSelect
+            label={`${copy.direction} ${index + 1}`}
             value={key.direction}
-            onChange={(event) =>
-              onChange(
-                keys.map((item, i) =>
-                  i === index
-                    ? {
-                        ...item,
-                        direction: Number(event.target.value) as DvtSubstraitSortDirection,
-                      }
-                    : item
-                )
-              )
+            onChange={(direction) =>
+              onChange(keys.map((item, i) => (i === index ? { ...item, direction } : item)))
             }
-          >
-            <option value={SortField_SortDirection.ASC_NULLS_FIRST}>ASC · NULLS FIRST</option>
-            <option value={SortField_SortDirection.ASC_NULLS_LAST}>ASC · NULLS LAST</option>
-            <option value={SortField_SortDirection.DESC_NULLS_FIRST}>DESC · NULLS FIRST</option>
-            <option value={SortField_SortDirection.DESC_NULLS_LAST}>DESC · NULLS LAST</option>
-          </select>
+          />
           <button
             type="button"
             className="mt-1 rounded border border-(--border-subtle) px-2"

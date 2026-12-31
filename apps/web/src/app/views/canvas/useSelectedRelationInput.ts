@@ -20,6 +20,7 @@ export function useSelectedRelationInput(
   const analysis = useContext(CanvasRelationAnalysisContext);
   const [settled, setSettled] = useState<SelectedRelationInput | null>(null);
   useEffect(() => {
+    if (intent === 'edit' && relationId == null) return;
     if (analysis?.document == null || analysis.error != null) return;
     const cancellation = new AbortController();
     const resolve = async () => {

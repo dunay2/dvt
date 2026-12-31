@@ -10,12 +10,33 @@
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { z } from 'zod';
 
+import { CanvasPostgresPlanSubjectSchema } from '../canvas/CanvasPostgresPlanEvidence.v1.js';
+
 const NonBlankStringSchema = z.string().trim().min(1);
 const Sha256HexStringSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 const GraphDbtArtifactPathSchema = NonBlankStringSchema.max(4_096);
 export const GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX = '-- dvt:graph-draft-content-sha256=';
 const GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PATTERN =
   /^-- dvt:graph-draft-content-sha256=([a-f0-9]{64})\r?\n([\s\S]*)$/u;
+
+export function createGraphDraftMarkedDbtModelSql(payload: string): string {
+  return `${GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX}${sha256HexUtf8(payload)}\n${payload}`;
+}
+
+/** Keep the same configuration bytes for both graph publication modes. */
+export function buildDbtProjectYaml(projectName: string): string {
+  return [
+    `name: ${projectName}`,
+    "version: '1.0.0'",
+    'config-version: 2',
+    '',
+    'profile: default',
+    '',
+    'model-paths:',
+    '  - models',
+    '',
+  ].join('\n');
+}
 
 export type GraphDbtModelDivergenceMarker = Readonly<{
   contentSha256: string;
@@ -119,6 +140,41 @@ export const PublishGraphDbtWorkspaceArtifactsRequestSchema = z
       });
     }
   });
+
+/** Model names are also unquoted PostgreSQL identifiers and portable directory names. */
+export const GraphDbtNativeNameSchema = z
+  .string()
+  .max(63)
+  .regex(/^[a-z_][a-z0-9_]*$/u)
+  .refine((value) => !/^(?:schema|con|aux|nul|prn|com[1-9]|lpt[1-9])$/u.test(value));
+export function nativeDbtArtifactPaths(name: string): Readonly<{
+  configuration: string;
+  model: string;
+  schema: string;
+}> {
+  const directory = 'models/' + GraphDbtNativeNameSchema.parse(name) + '/';
+  return {
+    configuration: 'dbt_project.yml',
+    model: directory + name + '.sql',
+    schema: directory + 'schema.yml',
+  };
+}
+export const GraphDbtNativeModelSchema = CanvasPostgresPlanSubjectSchema.omit({
+  relationId: true,
+  readableSqlSha256: true,
+})
+  .extend({ name: GraphDbtNativeNameSchema, canvasId: NonBlankStringSchema.max(256) })
+  .strict();
+export type GraphDbtNativeModel = z.infer<typeof GraphDbtNativeModelSchema>;
+
+/** The native variant carries a reviewed selection only. Legacy proposals remain strict. */
+export const GraphDbtWorkspacePublicationInputSchema = z.union([
+  PublishGraphDbtWorkspaceArtifactsRequestSchema,
+  z.object({ nativeModel: GraphDbtNativeModelSchema }).strict(),
+]);
+export type GraphDbtWorkspacePublicationInput = z.infer<
+  typeof GraphDbtWorkspacePublicationInputSchema
+>;
 
 const GraphDbtWorkspaceArtifactPublishedWriteSchema = z
   .object({

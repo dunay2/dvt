@@ -74,8 +74,6 @@ export function importLivePostgresSource(
   expectedAuthority: ExpectedSourceImportAuthority = { kind: 'graph-draft' },
   connectionNameSuffix = ''
 ): void {
-  const databaseName = livePostgresDatabaseName();
-  const sourceObjectId = `relation/${databaseName}/public/source_1`;
   cy.contains('[role="dialog"]', 'Add source', { timeout: 20_000 }).should('be.visible');
   createLivePostgresConnection(connectionNameSuffix);
   cy.contains('[role="dialog"] button', 'Test connection').should('be.enabled').click();
@@ -97,6 +95,12 @@ export function importLivePostgresSource(
     return;
   }
 
+  selectPostgresSource();
+}
+
+function selectPostgresSource(): void {
+  const databaseName = livePostgresDatabaseName();
+  const sourceObjectId = `relation/${databaseName}/public/source_1`;
   cy.contains('[role="tab"]', 'Browse').click();
   cy.get('[data-slot="source-import-object-search"]', { timeout: 20_000 })
     .should('be.visible')
@@ -152,6 +156,10 @@ export function importLivePostgresSource(
   cy.contains('[role="dialog"]', 'Selected sources').should('be.visible');
   cy.contains('[role="dialog"]', `${databaseName}.public.source_1`).should('be.visible');
 
+  confirmSourceMetadata(sourceObjectId);
+}
+
+function confirmSourceMetadata(sourceObjectId: string): void {
   cy.contains('[role="tab"]', 'Metadata').click();
   cy.contains('[role="dialog"]', 'order_id', { timeout: 20_000 })
     .scrollIntoView()
@@ -220,7 +228,7 @@ export function placeRegisteredSource(
       ...(body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record.draft.nodeIds,
     ];
   });
-  const selector = `[data-slot="canvas-workspace-surface"] [data-element-id="${id}"]:visible`;
+  const selector = `[data-slot="comparison-explorer"] [data-element-id="${id}"]:visible`;
   const dataTransfer = new DataTransfer();
   cy.get(selector).should('have.attr', 'draggable', 'true').trigger('dragstart', { dataTransfer });
   cy.get('[data-testid="canvas-viewport"] .react-flow__pane').then(($pane) => {

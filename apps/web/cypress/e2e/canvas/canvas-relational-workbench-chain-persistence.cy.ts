@@ -144,7 +144,21 @@ describe('Workbench chain-persistence', () => {
     cy.get(joinHeader).should('have.length', 1);
     cy.get(compactInputs).should('have.length', 4);
     cy.get('[data-slot="canvas-join-compact-stage"]').should('have.length', 2);
-    cy.contains('[data-slot="canvas-join-compact-stage"]', 'LEFT JOIN').click();
+    cy.get('[data-compact-join][data-selected="true"]').should(($card) => {
+      const card = $card[0]!.getBoundingClientRect();
+      const viewport = $card.closest('[data-slot="canvas-relational-tree-draft-viewport"]')[0]!;
+      const toolbar = viewport.parentElement!.querySelector(
+        '[data-slot="canvas-relational-tree-zoom-controls"]'
+      )!;
+      expect(card.top).to.be.at.least(viewport.getBoundingClientRect().top);
+      expect(card.bottom, 'the full JOIN is above the zoom controls').to.be.at.most(
+        toolbar.getBoundingClientRect().top
+      );
+    });
+    cy.contains('[data-slot="canvas-join-compact-stage"]', 'LEFT JOIN')
+      .scrollIntoView()
+      .should('be.visible')
+      .click();
     cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'LEFT JOIN');
     cy.get(compactToggle).click();
     cy.get(joinHeader).should('have.length', 3);
@@ -172,6 +186,32 @@ describe('Workbench chain-persistence', () => {
     cy.contains(joinHeader, 'LEFT JOIN').should('exist');
   });
 
+  const pendingWrite = (): ReturnType<typeof getE2eApiCalls>[number] | undefined =>
+    getE2eApiCalls('/workspace/graph/draft', 'PUT')
+      .reverse()
+      .find((call) => {
+        const { draft } = call.body as { draft: WorkspaceGraphAuthoringDraft };
+        return draft.nodes.some(
+          (node) => node.id === 'join-transform' && node.metadata?.relationalAuthoringDraft != null
+        );
+      });
+
+  function refreshSource(
+    draft: WorkspaceGraphAuthoringDraft,
+    sourceId: string,
+    change: 'reorder' | 'rename'
+  ): void {
+    const producer = draft.nodes.find((node) => node.id === sourceId)!;
+    const columns = producer.metadata!.columns as Array<{ name: string }>;
+    // The stateful transport now returns refreshed source metadata, without touching the saved Read.
+    if (change === 'reorder') columns.reverse();
+    else columns[0]!.name = 'renamed_customer_id';
+    const workspace = draft.canvases?.find((canvas) => canvas.canvas.id === draft.activeCanvasId);
+    const scopedProducer = workspace?.nodes.find((node) => node.id === producer.id);
+    if (scopedProducer?.metadata != null) scopedProducer.metadata.columns = columns;
+    WorkspaceGraphAuthoringDraftSchema.parse(draft);
+  }
+
   for (const change of ['reorder', 'rename'] as const) {
     it(`preserves a saved pending Read or explicitly rejects incompatible provenance (${change})`, () => {
       cy.viewport(1440, 900);
@@ -181,16 +221,6 @@ describe('Workbench chain-persistence', () => {
       cy.get('[data-slot="canvas-relational-tree-apply"]').click();
       let savedOccurrence: unknown;
       let writeCount = 0;
-      const pendingWrite = (): ReturnType<typeof getE2eApiCalls>[number] | undefined =>
-        getE2eApiCalls('/workspace/graph/draft', 'PUT')
-          .reverse()
-          .find((call) => {
-            const { draft } = call.body as { draft: WorkspaceGraphAuthoringDraft };
-            return draft.nodes.some(
-              (node) =>
-                node.id === 'join-transform' && node.metadata?.relationalAuthoringDraft != null
-            );
-          });
       cy.wrap(null).should(() => {
         expect(pendingWrite(), 'Apply persists the incomplete authoring snapshot').not.to.equal(
           undefined
@@ -206,17 +236,7 @@ describe('Workbench chain-persistence', () => {
         );
         expect(pending.sources).to.have.length(1);
         savedOccurrence = structuredClone(pending.sources[0]);
-        const producer = draft.nodes.find((node) => node.id === pending.sources[0]!.sourceNodeId)!;
-        const columns = producer.metadata!.columns as Array<{ name: string }>;
-        // The stateful transport now returns refreshed source metadata, without touching the saved Read.
-        if (change === 'reorder') columns.reverse();
-        else columns[0]!.name = 'renamed_customer_id';
-        const workspace = draft.canvases?.find(
-          (canvas) => canvas.canvas.id === draft.activeCanvasId
-        );
-        const scopedProducer = workspace?.nodes.find((node) => node.id === producer.id);
-        if (scopedProducer?.metadata != null) scopedProducer.metadata.columns = columns;
-        WorkspaceGraphAuthoringDraftSchema.parse(draft);
+        refreshSource(draft, pending.sources[0]!.sourceNodeId, change);
       });
       cy.get('[data-slot="canvas-model-tab-close"]').click();
       revisitWorkbenchCanvas();

@@ -287,6 +287,7 @@ test('classifies current command file paths without broad script-directory assum
     'disposable-postgres-database',
     'live-cypress-invocation',
     'live-governed-project',
+    'verify-analytical-worksheet',
   ]) {
     assert.equal(classifyScriptFilePath(`scripts/${helper}.cjs`).domain, 'dev-local');
   }

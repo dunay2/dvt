@@ -10,7 +10,7 @@ export const canvasViewExecutionCopyEs = {
   planGraphDbtCompilationFailedMessage:
     'La previsualización se detuvo porque la compilación nativa de DBT no validó los modelos generados. Revisa el SQL del modelo y la configuración del destino.',
   previewProvenanceTransformPathRequiredMessage:
-    'Para ver la vista previa de este Flow, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
+    'Revisa las entradas del modelo final. Conecta sus fuentes y comprueba la salida antes de preparar la vista previa.',
   runNoPlanMessage: 'Prepara una vista previa antes de ejecutar.',
   runPreviewStaleMessage: 'El lienzo ha cambiado. Prepara otra vista previa antes de ejecutar.',
   runPlanRefUnavailableMessage:
