@@ -21,6 +21,7 @@ async function main(): Promise<void> {
 
   const monitor = new TemporalWorkerMonitor({
     serviceName: env.SERVICE_NAME,
+    activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
     logger,
     enabledCapabilities: [
       ...(env.DVT_TEMPORAL_DBT_ENABLED ? [DBT_STEP_REQUIRED_CAPABILITY] : []),

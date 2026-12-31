@@ -17,7 +17,14 @@ import {
 
 export function registerBrowserRoutingOwnership(): void {
   describe('browser consumer ownership', () => {
-    it('routes inspector navigation to the controlled provenance scenario', () => {
+    it('routes publication, inspector and explorer changes to their actual runtimes', () => {
+      for (const path of [
+        'apps/web/cypress/e2e/canvas/canvas-dvt-flow-publication-live.cy.ts',
+        'apps/web/cypress/e2e/canvas/canvas-dvt-dependent-publication-live.cy.ts',
+        'apps/web/cypress/support/dependentPublicationDraft.ts',
+      ]) {
+        expect(resolveWebVitestChangedSuitePlan([path]).browserCommands).toEqual([liveCommand]);
+      }
       const inspector = resolveWebVitestChangedSuitePlan([
         'apps/web/cypress/support/canvasInspectorNavigation.ts',
       ]);
@@ -26,6 +33,13 @@ export function registerBrowserRoutingOwnership(): void {
           capability: 'controlled',
           specPaths: ['apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts'],
         },
+      ]);
+      const explorer = resolveWebVitestChangedSuitePlan([
+        'apps/web/cypress/support/workbenchExplorer.ts',
+      ]);
+      expect(explorer.browserCommands).toMatchObject([
+        { capability: 'controlled', specPaths: WEB_CYPRESS_SPECS.controlled },
+        liveCommand,
       ]);
     });
 

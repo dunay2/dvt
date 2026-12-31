@@ -5,6 +5,7 @@ import { act } from 'react';
 
 import { mockExecutionPlan } from '../../../testing/fixtures/mockDbtData';
 import { RunStartReceiptUnavailableError } from '../../ports/runs';
+import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import type { PlanViewModel } from '../../types/plans';
 import { canvasViewCopy } from './copy';
 import {
@@ -25,7 +26,6 @@ async function renderRunStartHarness(
     runsService?: ReturnType<typeof createRunsServiceMock>;
     currentPlan?: PlanViewModel | null;
     executionEnvironmentId?: string;
-    showBottomDrawer?: () => void;
   } = {}
 ): Promise<{
   runsService: ReturnType<typeof createRunsServiceMock>;
@@ -41,7 +41,6 @@ async function renderRunStartHarness(
     canonicalNodes: buildCanonicalNodes(),
     canonicalEdges: buildCanonicalEdges(),
     executionEnvironmentId: args.executionEnvironmentId,
-    showBottomDrawer: args.showBottomDrawer,
   });
 
   await harness.render();
@@ -197,14 +196,21 @@ describe('useCanvasExecutionActions successful run start', () => {
     }
   );
 
-  it('reveals operations through one command after an admitted Run without owning its geometry', async () => {
-    // Starting a Run used to overwrite a user-sized drawer with a hard-coded height.
-    const showBottomDrawer = vi.fn();
-    const started = await renderRunStartHarness({ showBottomDrawer });
-    harness = started.harness;
-    await harness.clickStartRun();
-    expect(showBottomDrawer).toHaveBeenCalledOnce();
-    expect(showBottomDrawer).toHaveBeenCalledWith();
-    expect(harness.onRunStarted).toHaveBeenCalledOnce();
+  it.each([false, true])('navigates once with drawer visibility still %s', async (visible) => {
+    const layout = useUiLayoutStore.getState();
+    try {
+      layout.showBottomDrawer(319);
+      if (!visible) layout.hideBottomDrawer();
+      const started = await renderRunStartHarness();
+      harness = started.harness;
+      await harness.clickStartRun();
+      expect(harness.onRunStarted).toHaveBeenCalledOnce();
+      expect(useUiLayoutStore.getState()).toMatchObject({
+        bottomDrawerVisible: visible,
+        bottomDrawerHeight: 319,
+      });
+    } finally {
+      useUiLayoutStore.setState(layout);
+    }
   });
 });

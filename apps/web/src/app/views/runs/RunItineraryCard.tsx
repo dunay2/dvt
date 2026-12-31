@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { RunControlActions } from '../../components/runs/RunControlActions';
 import { Button } from '../../components/ui/button';
 import type { MaterializationEvidence, RunSnapshot } from '../../ports/runs';
-import { publicationTargetRows } from '../../services/runs/publicationTargetRows';
 import type { RunWorkspaceViewModel } from '../../services/runs/runWorkspaceModel';
 import { useRunListOrigin } from './runListOrigin';
 import { runResultsHref } from './runDetailNavigation';
@@ -41,34 +40,38 @@ export function RunItineraryCard({
 function PublishedResult({ snapshot, evidence }: Summary) {
   const { copy, language } = useRunStatesCopy();
   const { state } = useRunListOrigin();
-  const receipt = snapshot.publication;
-  if (snapshot.status !== 'completed') return null;
-  const target = receipt
-    ? `${receipt.target.schema}.${receipt.target.relation}`
-    : evidence?.sinkTable;
-  if (!target) return null;
-  const rows = receipt ? publicationTargetRows(receipt) : evidence?.rowsWritten;
-  return (
-    <div className={styles.result}>
+  const targets = publishedTargets(snapshot, evidence);
+  return targets.map(({ target, rows }, index) => (
+    <div key={target} className={styles.result}>
       <Database aria-hidden="true" />
       <div className={styles.target}>
         <span>{copy.dvtPublicationTargetLabel}</span>
         <strong>{target}</strong>
       </div>
-      {rows != null && (
-        <div className={styles.count}>
-          <span>{receipt ? copy.targetRowsLabel : copy.rowsWrittenLabel}</span>
-          <strong>{rows.toLocaleString(language)}</strong>
-        </div>
-      )}
-      <Button size="sm" variant="outline" asChild>
-        <Link state={state} to={runResultsHref(snapshot.runId)}>
-          {copy.resultsLink}
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      </Button>
+      <div className={styles.count}>
+        <span>{snapshot.publications?.length ? copy.targetRowsLabel : copy.rowsWrittenLabel}</span>
+        <strong>{rows.toLocaleString(language)}</strong>
+      </div>
+      {index === 0 ? (
+        <Button size="sm" variant="outline" asChild>
+          <Link state={state} to={runResultsHref(snapshot.runId)}>
+            {copy.resultsLink}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      ) : null}
     </div>
-  );
+  ));
+}
+
+function publishedTargets(snapshot: RunSnapshot, evidence?: MaterializationEvidence) {
+  if (snapshot.publications?.length)
+    return snapshot.publications.map(({ target, rowsInTarget }) => ({
+      target: `${target.schema}.${target.relation}`,
+      rows: rowsInTarget,
+    }));
+  if (snapshot.status !== 'completed' || !evidence) return [];
+  return [{ target: evidence.sinkTable, rows: evidence.rowsWritten }];
 }
 
 function RunFacts({ snapshot, evidence }: Summary) {
@@ -136,13 +139,14 @@ function RunActions({
 }: Readonly<{ snapshot: RunSnapshot; controls: RunControlCommandController }>) {
   const { copy } = useRunStatesCopy();
   if (!snapshot.controls) return null;
-  const receipt = snapshot.publication;
+  const targets =
+    snapshot.planSummary?.sinkTables ?? publishedTargets(snapshot).map((item) => item.target);
   return (
     <div className={styles.actions}>
-      {snapshot.controls.recover.available && receipt && (
+      {snapshot.controls.recover.available && targets.length > 0 && (
         <p>
           <strong>
-            {snapshot.environment} · {receipt.target.schema}.{receipt.target.relation}
+            {snapshot.environment} · {targets.join(', ')}
           </strong>{' '}
           {copy.repeatPublication}
         </p>

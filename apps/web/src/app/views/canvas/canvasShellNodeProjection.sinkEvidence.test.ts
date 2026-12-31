@@ -10,7 +10,7 @@ it.each([false, true])(
   'updates only the published Sink with target rows (verified %s)',
   (verified) => {
     const snapshot = createRunPublicationSnapshot();
-    const evidence = snapshot.publication!;
+    const evidence = snapshot.publications![0]!;
     const nodes: Node<DbtNodeData>[] = ['sink-1', 'sink-2'].map((id) => ({
       id,
       position: { x: 0, y: 0 },
@@ -37,12 +37,14 @@ it.each([false, true])(
       runSnapshot: verified
         ? {
             ...snapshot,
-            publication: {
-              ...evidence,
-              publication: { ...evidence.publication, outcome: 'verified-existing' },
-              rowsInTarget: 3,
-              rowsWritten: 0,
-            },
+            publications: [
+              {
+                ...evidence,
+                publication: { ...evidence.publication, outcome: 'verified-existing' },
+                rowsInTarget: 3,
+                rowsWritten: 0,
+              },
+            ],
           }
         : snapshot,
     });

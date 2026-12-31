@@ -5,7 +5,8 @@
  * @consequence Inspection cannot enter the guarded placement command.
  * @version 1.0.0
  */
-import { useImportedSourceFocus } from './useImportedSourceFocus';
+import { ImportedSourceFocus } from './useImportedSourceFocus';
+import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
 import { useMemo, useRef, type ReactNode, type DragEvent } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { CanonicalNode } from '../../../types/canonical';
@@ -76,7 +77,8 @@ export function CanvasGraphExplorer({
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const browser = useCanvasModelBrowserPresentation();
   const inspect = browser?.mode == null ? onInspectNode : browser.onSelect;
-  const cataloguePresentation = browser?.cataloguePresentation;
+  const localPresentation = useCanvasExplorerCatalogPresentation(catalogueScopeKey);
+  const cataloguePresentation = browser?.cataloguePresentation ?? localPresentation;
   const rootRef = useRef<HTMLDivElement>(null);
   const definitions = useMemo(
     function projectExplorerDefinitions() {
@@ -111,7 +113,21 @@ export function CanvasGraphExplorer({
     modelCompositionScope,
     sqlReferenceScopeKey,
   });
-  useImportedSourceFocus(rootRef, catalogue, importedSourceIds, onImportFocusComplete);
+  const imported = importedSourceIds.find((id) => definitions.some((item) => item.id === id));
+  const elements = buildCanvasGraphExplorerElements({
+    projectFiles,
+    items,
+    presentation: cataloguePresentation,
+    onImport,
+    connections,
+    onInspectNode: inspect,
+    onDragStart: dragResource,
+    modelCompositionScope,
+    sqlReferenceScopeKey,
+    canCreateInstances: canPlaceSource && referencePlacementScope == null,
+    inspectorTarget,
+    catalogueScopeKey,
+  });
   return (
     <CanvasExplorer
       rootRef={rootRef}
@@ -120,20 +136,19 @@ export function CanvasGraphExplorer({
       workspaceTask={workspaceTask}
       projectFiles={projectFiles}
       activityRail={activityRail}
-      elements={buildCanvasGraphExplorerElements({
-        projectFiles,
-        items,
-        presentation: cataloguePresentation,
-        onImport,
-        connections,
-        onInspectNode: inspect,
-        onDragStart: dragResource,
-        modelCompositionScope,
-        sqlReferenceScopeKey,
-        canCreateInstances: canPlaceSource && referencePlacementScope == null,
-        inspectorTarget,
-        catalogueScopeKey,
-      })}
+      elements={(enabled) => (
+        <>
+          {typeof elements === 'function' ? elements(enabled) : elements}
+          {enabled && imported && (
+            <ImportedSourceFocus
+              root={rootRef}
+              id={imported}
+              presentation={cataloguePresentation}
+              complete={onImportFocusComplete}
+            />
+          )}
+        </>
+      )}
     >
       {children}
     </CanvasExplorer>

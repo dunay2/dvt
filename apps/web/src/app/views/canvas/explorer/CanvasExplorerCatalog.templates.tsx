@@ -23,7 +23,6 @@ export function CanvasExplorerSection({
   title,
   count,
   countSlot,
-  fixed,
   slot,
   open,
   onOpenChange,
@@ -34,7 +33,6 @@ export function CanvasExplorerSection({
   title: string;
   count?: number;
   countSlot?: string;
-  fixed?: boolean;
   slot: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,18 +56,14 @@ export function CanvasExplorerSection({
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={styles.categoryHeader}>
           <h4 className={styles.categoryHeading} aria-label={title}>
-            {fixed ? (
-              <span className={styles.heading}>{label}</span>
-            ) : (
-              <CollapsibleTrigger
-                className={styles.sectionToggle}
-                aria-label={title}
-                aria-controls={id}
-              >
-                <ChevronDown aria-hidden="true" />
-                {label}
-              </CollapsibleTrigger>
-            )}
+            <CollapsibleTrigger
+              className={styles.sectionToggle}
+              aria-label={title}
+              aria-controls={id}
+            >
+              <ChevronDown aria-hidden="true" />
+              {label}
+            </CollapsibleTrigger>
           </h4>
           {action}
         </div>
@@ -90,7 +84,10 @@ export function CanvasExplorerSearch({
   empty = false,
 }: Readonly<{
   label: string;
-  slot?: 'canvas-explorer-catalogue-search' | 'canvas-model-input-search';
+  slot?:
+    | 'canvas-explorer-catalogue-search'
+    | 'canvas-model-input-search'
+    | 'canvas-explorer-source-search';
   value: string;
   onChange: (value: string) => void;
   clearLabel?: string;
@@ -134,6 +131,65 @@ export function CanvasExplorerSearch({
   );
 }
 
+type SourceRows = Readonly<{
+  sources: readonly CanvasExplorerItem[];
+  presentation: CanvasExplorerCatalogPresentation;
+  copy: CanvasExplorerCopy;
+  disabled?: boolean;
+  onSelect: (id: string) => void;
+  onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
+  countKnown: boolean;
+  inline: boolean;
+  sourceError?: ReactNode;
+}>;
+
+export function CanvasExplorerSources({
+  sources,
+  presentation,
+  countKnown,
+  inline,
+  sourceError,
+  ...rowControls
+}: SourceRows): JSX.Element {
+  const { copy } = rowControls;
+  const { expandedIds, onToggleDetails } = presentation;
+  const rows = { ...rowControls, expandedIds, onToggleDetails };
+  return (
+    <ExplorerResources panel="data">
+      <CanvasExplorerSection
+        title={copy.sources}
+        count={countKnown ? sources.length : undefined}
+        countSlot="canvas-explorer-source-count"
+        slot="canvas-explorer-sources"
+        open={presentation.sourcesOpen}
+        onOpenChange={presentation.onSourcesOpenChange}
+      >
+        {!inline && (
+          <CanvasExplorerSearch
+            slot="canvas-explorer-source-search"
+            label={copy.searchSources}
+            value={presentation.sourceQuery}
+            onChange={presentation.onSourceQuery}
+            clearLabel={copy.clearSources}
+            empty={sources.length === 0}
+          />
+        )}
+        {sourceError}
+        <CanvasExplorerResourceRows items={sources} {...rows} />
+        {!inline && sources.length === 0 && <p className={styles.empty}>{copy.noMatches}</p>}
+      </CanvasExplorerSection>
+    </ExplorerResources>
+  );
+}
+
+function visibleRowCount(
+  inline: boolean,
+  models: readonly CanvasExplorerItem[],
+  sources: readonly CanvasExplorerItem[]
+): number {
+  return models.length + (inline ? sources.length : 0);
+}
+
 export function CanvasExplorerListTemplate({
   models,
   sources,
@@ -146,30 +202,26 @@ export function CanvasExplorerListTemplate({
   pending,
   hasItems,
   hasSources,
+  inline,
+  sourceError,
   ...rowControls
-}: Readonly<{
-  models: readonly CanvasExplorerItem[];
-  sources: readonly CanvasExplorerItem[];
-  presentation: CanvasExplorerCatalogPresentation;
-  copy: CanvasExplorerCopy;
-  disabled?: boolean;
-  onSelect: (id: string) => void;
-  onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  connections?: ReactNode;
-  flows?: ReactNode;
-  matchesFlow?: boolean;
-  status?: ReactNode;
-  countKnown: boolean;
-  pending: boolean;
-  hasItems: boolean;
-  hasSources: boolean;
-}>): JSX.Element {
+}: SourceRows &
+  Readonly<{
+    models: readonly CanvasExplorerItem[];
+    connections?: ReactNode;
+    flows?: ReactNode;
+    matchesFlow?: boolean;
+    status?: ReactNode;
+    pending: boolean;
+    hasItems: boolean;
+    hasSources: boolean;
+  }>): JSX.Element {
   const { copy } = rowControls;
   const { query, onQuery, expandedIds, onToggleDetails } = presentation;
   const rows = { ...rowControls, expandedIds, onToggleDetails };
   const modelCount = countKnown ? models.length : undefined;
   const emptyLabel = query.trim() ? copy.noMatches : copy.empty;
-  const showEmpty = countKnown && !matchesFlow && sources.length === 0 && models.length === 0;
+  const showEmpty = countKnown && !matchesFlow && visibleRowCount(inline, models, sources) === 0;
   return (
     <>
       {connections}
@@ -182,18 +234,18 @@ export function CanvasExplorerListTemplate({
           empty={showEmpty}
         />
         {flows}
-        {hasSources ? (
-          <CanvasExplorerSection
-            title={copy.sources}
-            count={countKnown ? sources.length : undefined}
-            countSlot="canvas-explorer-source-count"
-            slot="canvas-explorer-sources"
-            open={presentation.sourcesOpen}
-            onOpenChange={presentation.onSourcesOpenChange}
-          >
-            <CanvasExplorerResourceRows items={sources} {...rows} />
-          </CanvasExplorerSection>
-        ) : null}
+      </ExplorerResources>
+      {hasSources && (
+        <CanvasExplorerSources
+          sources={sources}
+          presentation={presentation}
+          countKnown={countKnown}
+          inline={inline}
+          sourceError={sourceError}
+          {...rowControls}
+        />
+      )}
+      <ExplorerResources>
         <CanvasExplorerSection
           title={copy.models}
           count={modelCount}

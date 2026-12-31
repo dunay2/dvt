@@ -53,7 +53,7 @@ export function resolveModelOrigin(
   params: URLSearchParams
 ) {
   const { status, runId } = snapshot;
-  if (!canInspectRunResult(status) && status !== 'failed') return null;
+  if (!canInspectRunResult(status, snapshot.publications) && status !== 'failed') return null;
   const link = projectRunModelLinks(snapshot, scope).find(
     (entry) => entry.modelId === params.get('model')
   );

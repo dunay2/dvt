@@ -14,6 +14,7 @@ import {
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 import { readLiveGraphDraft } from './liveProtectedRuntime';
+import { openExplorerPanel } from './workbenchExplorer';
 
 function toStableYamlIdentifierPart(part: string): string {
   const normalized = part
@@ -228,6 +229,7 @@ export function placeRegisteredSource(
       ...(body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record.draft.nodeIds,
     ];
   });
+  openExplorerPanel('connections');
   const selector = `[data-slot="comparison-explorer"] [data-element-id="${id}"]:visible`;
   const dataTransfer = new DataTransfer();
   cy.get(selector).should('have.attr', 'draggable', 'true').trigger('dragstart', { dataTransfer });

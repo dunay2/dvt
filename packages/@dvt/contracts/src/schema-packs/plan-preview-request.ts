@@ -2,11 +2,14 @@ import { z } from 'zod';
 
 import { DbtModelSqlSelectionSchema } from '../contracts/dbt-project/DbtModelPreviewSql.v1.js';
 import { RunParameterOverridesSchema } from '../contracts/dbt-project/RunParameters.v1.js';
+import { DVT_POSTGRES_MAX_PUBLICATIONS } from '../contracts/engine/DvtPostgresRunBindings.v1.js';
 import { ExecutionSelectionSchema } from '../contracts/planner/ExecutionSelection.v1.js';
+import { ConcurrencyPolicySchema } from '../contracts/planner/PlannerPolicyVocabulary.v2.js';
 import {
   DvtProtectedWorkspaceGraphProvenanceSchema,
   NonDvtPlanPreviewProvenanceSchema,
 } from '../contracts/planner/PlanPreviewProvenance.v1.js';
+import type { DvtPreviewConcurrency } from '../contracts/planner/TransformationFlowPreview.v1.js';
 
 import { NonBlankStringSchema, RunContextSchema } from './common.js';
 import { PreviewProfileSchema } from './plan-preview-profile.js';
@@ -24,9 +27,21 @@ const ProtectedDvtPreviewRequestSchema = z
   .object({
     ...CommonPreviewRequestShape,
     provenance: DvtProtectedWorkspaceGraphProvenanceSchema,
+    concurrency: ConcurrencyPolicySchema.refine(
+      (policy): policy is DvtPreviewConcurrency => policy.kind !== 'unbounded',
+      'Protected publications require a finite concurrency limit.'
+    ),
     graphSource: z.never().optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ selection, concurrency }) => {
+      const count = selection.nodeIds.length;
+      if (count > DVT_POSTGRES_MAX_PUBLICATIONS) return false;
+      return concurrency.kind === 'sequential' || concurrency.maxParallel <= count;
+    },
+    { path: ['concurrency'], message: 'The limit must fit the selected publication set.' }
+  );
 
 const ExternalGraphPreviewRequestSchema = z
   .object({

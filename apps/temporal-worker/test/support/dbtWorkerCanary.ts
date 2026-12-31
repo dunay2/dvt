@@ -158,6 +158,7 @@ function startCanaryHost(
   });
   const monitor = new TemporalWorkerMonitor({
     serviceName: env.SERVICE_NAME,
+    activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
     logger: { info() {}, error() {} },
     enabledCapabilities: ['executor.dbt'],
   });
