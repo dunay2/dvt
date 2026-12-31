@@ -16,6 +16,7 @@ describe('TemporalWorker OperationalServer', () => {
   it('serves healthz, readyz and metrics', async () => {
     const monitor = new TemporalWorkerMonitor({
       serviceName: 'dvt-temporal-worker',
+      activitySlots: 3,
       logger: { info() {}, error() {} },
       enabledCapabilities: ['executor.dbt', 'executor.object-file-postgres-load'],
     });
@@ -52,6 +53,7 @@ describe('TemporalWorker OperationalServer', () => {
     expect(healthz.statusCode).toBe(200);
     expect(JSON.parse(healthz.body)).toMatchObject({
       ok: true,
+      activitySlots: 3,
       dbtEnabled: true,
       capabilities: ['executor.dbt', 'executor.object-file-postgres-load'],
       runStateCircuitState: 'open',
@@ -59,10 +61,12 @@ describe('TemporalWorker OperationalServer', () => {
     expect(readyz.statusCode).toBe(200);
     expect(JSON.parse(readyz.body)).toMatchObject({
       ready: true,
+      activitySlots: 3,
       dbtEnabled: true,
       runStateCircuitState: 'open',
     });
     expect(metrics.body).toContain('dvt_temporal_worker_ready 1');
+    expect(metrics.body).toContain('dvt_temporal_worker_activity_slots 3');
     expect(metrics.body).toContain(
       'dvt_temporal_worker_capability_enabled{capability="executor.object-file-postgres-load"} 1'
     );

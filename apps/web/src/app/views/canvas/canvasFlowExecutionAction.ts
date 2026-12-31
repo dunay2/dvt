@@ -11,7 +11,12 @@ type Inputs = Readonly<{
   onReviewPreviewOutput?: () => void;
 }>;
 
-function recoveryLabel(count: number, copy: CanvasViewCopy) {
+function recoveryLabel(
+  count: number,
+  copy: CanvasViewCopy,
+  review: PlanRunReadinessReadModel['outputReview']
+) {
+  if (review?.missing?.length) return copy.previewReviewPlan;
   if (count === 0) return copy.previewReviewInputs;
   return count === 1 ? copy.previewReviewPlan : copy.previewChooseOutputAction;
 }
@@ -22,24 +27,41 @@ function outputDecision({ activeModelId, planRunReadiness }: Inputs, copy: Canva
   if (count != null) {
     return {
       reason: 'choose' as const,
-      label: recoveryLabel(count, copy),
+      label: recoveryLabel(count, copy, outputReview),
       detail: planRunReadiness.summary,
     };
   }
-  const output = outputReview?.selected;
-  if (!output || !activeModelId) return undefined;
-  if ([output.id, output.modelId].includes(activeModelId)) return undefined;
+  if (!outputReview || !activeModelId) return undefined;
+  return selectedDestination(outputReview, activeModelId, copy);
+}
+
+function selectedDestination(
+  outputReview: NonNullable<PlanRunReadinessReadModel['outputReview']>,
+  activeModelId: string,
+  copy: CanvasViewCopy
+) {
+  if (
+    outputReview.selected.some(
+      (item) => item.id === activeModelId || item.modelId === activeModelId
+    )
+  )
+    return undefined;
+  const names = outputReview.selected.map((item) => item.name).join(', ');
   return {
     reason: 'different' as const,
-    label: copy.previewReviewDestination.replace('{output}', () => output.name),
-    detail: copy.previewDifferentModel.replace('{output}', () => output.name),
+    label: copy.previewReviewDestination.replace('{output}', () => names),
+    detail: copy.previewDifferentModel.replace('{output}', () => names),
   };
 }
 
 function describeDestination(inputs: Inputs, copy: CanvasViewCopy) {
   const output = inputs.planRunReadiness.outputReview;
   if (!inputs.canPlan || !output) return undefined;
-  return output.selected.name + ' → ' + describePlanScope(output, copy).targets;
+  return (
+    output.selected.map((item) => item.name).join(', ') +
+    ' → ' +
+    describePlanScope(output, copy).targets
+  );
 }
 
 export function resolveFlowExecutionReview(inputs: Inputs, copy: CanvasViewCopy) {

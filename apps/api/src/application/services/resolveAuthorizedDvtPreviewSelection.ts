@@ -1,13 +1,16 @@
 /**
- * Owned concern: resolve one protected DVT Canvas selection to a server-owned
- * operational workload without accepting graph semantics from the browser.
+ * Owned concern: bind protected Flow selections to their authorized server-side projections.
  */
 import type {
   DvtProtectedWorkspaceGraphProvenance,
   ExecutionSelection,
   GenericGraphSourceV1,
 } from '@dvt/contracts';
-import { DVT_REJECTIONS, type DvtOperationalRejection } from '@dvt/contracts';
+import {
+  DVT_POSTGRES_MAX_PUBLICATIONS,
+  DVT_REJECTIONS,
+  type DvtOperationalRejection,
+} from '@dvt/contracts';
 import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
@@ -18,6 +21,7 @@ import type {
   DvtPostgresTargetProjectionPublisher,
   DvtPostgresTargetProjectionPublishInput,
 } from './dvtPostgresTargetProjectionPublisher.js';
+import { projectPostgresPublications } from './postgres/postgresPlanPublications.js';
 import type {
   ExecutableSubgraphSelectionRejection,
   ResolveAuthorizedExecutableSubgraphService,
@@ -45,7 +49,7 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
     private readonly deps: {
       readonly graphDraftResolver: Pick<
         ResolveAuthorizedExecutableSubgraphService,
-        'executeWithAuthorizedDraft'
+        'executeWithAuthorizedDraft' | 'deriveRoot'
       >;
       readonly targetProjectionPublisher: Pick<DvtPostgresTargetProjectionPublisher, 'publish'>;
       readonly workloadProjector: Pick<DvtOperationalWorkloadProjector, 'project'>;
@@ -69,11 +73,11 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       phase = 'target-projection';
       const selection = externalProducers == null ? input : { ...input, externalProducers };
       const publication = await this.deps.targetProjectionPublisher.publish(selection);
-      if (!publication.ok) return reject(publication);
+      if (!publication.ok) return publication;
       return { ok: true as const, selection, targetProjection: publication.value };
     } catch {
       this.deps.onProjectionFailure?.({ requestId: context.requestId, phase });
-      return reject(DVT_REJECTIONS.previewTargetProjectionFailed);
+      return { ok: false as const, ...DVT_REJECTIONS.previewTargetProjectionFailed };
     }
   }
 
@@ -89,6 +93,8 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       return reject(DVT_REJECTIONS.previewScopeIncomplete);
     }
 
+    if (input.selection.nodeIds.length > DVT_POSTGRES_MAX_PUBLICATIONS)
+      return reject(DVT_REJECTIONS.runWorkloadCountInvalid);
     const resolved = await this.deps.graphDraftResolver.executeWithAuthorizedDraft(
       { selection: input.selection },
       context
@@ -101,25 +107,31 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       return reject(DVT_REJECTIONS.previewCanvasMismatch);
     }
 
-    const prepared = await this.prepareProjection(
-      {
-        scope,
-        draft: authorizedDraft.draft,
-        selectedNodeIds: resolved.value.nodeIds,
-        selectedEdgeIds: resolved.value.edgeIds,
-      },
-      context
+    const workload = await projectPostgresPublications(
+      resolved.value,
+      (root) => this.deps.graphDraftResolver.deriveRoot(authorizedDraft.draft, root),
+      async (branch) => {
+        const prepared = await this.prepareProjection(
+          {
+            scope,
+            draft: authorizedDraft.draft,
+            selectedNodeIds: branch.nodeIds,
+            selectedEdgeIds: branch.edgeIds,
+          },
+          context
+        );
+        if (!prepared.ok) return prepared;
+        return this.deps.workloadProjector.project({
+          ...prepared.selection,
+          draftRevision: authorizedDraft.revision,
+          canvasId: input.provenance.canvasId,
+          targetProjection: prepared.targetProjection,
+        });
+      }
     );
-    if (!prepared.ok) return prepared;
-
-    const workload = this.deps.workloadProjector.project({
-      ...prepared.selection,
-      draftRevision: authorizedDraft.revision,
-      canvasId: input.provenance.canvasId,
-      targetProjection: prepared.targetProjection,
-    });
     if (!workload.ok) {
-      return reject(workload);
+      const { ok: _ok, ...rejection } = workload;
+      return reject(rejection);
     }
 
     const workloadNodeIds = workload.graphSource.nodes.map((node) => node.nodeId);
@@ -129,7 +141,7 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
         graphSource: workload.graphSource,
         nodeIds: workloadNodeIds,
         decisionScopeNodeIds: workloadNodeIds,
-        requestedRootNodeIds: [...input.selection.nodeIds],
+        requestedRootNodeIds: workloadNodeIds,
       },
     };
   }
