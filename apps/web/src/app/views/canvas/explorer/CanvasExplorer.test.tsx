@@ -2,7 +2,7 @@
 /** Owned concern: prove explorer disclosure preserves the graph and local panel state. */
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { fireEvent, screen } from '@testing-library/dom';
+import { fireEvent, screen, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { useUiLayoutStore } from '../../../stores/uiLayoutStore';
@@ -65,7 +65,7 @@ describe('Flow explorer', () => {
     act(() => {
       fireEvent.change(search, { target: { value: 'orders' } });
     });
-    const connections = screen.getByRole('button', { name: 'Explore connections' });
+    const connections = screen.getByRole('button', { name: 'Explore connections and sources' });
     act(() => {
       connections.click();
     });
@@ -73,12 +73,106 @@ describe('Flow explorer', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.getByText('Connections are unavailable in this workspace.')).toBeTruthy();
     act(() => {
-      screen.getByRole('button', { name: 'Explore models and sources' }).click();
+      screen.getByRole('button', { name: 'Explore flows and models' }).click();
     });
     expect(screen.getByRole('searchbox')).toBe(search);
     expect(search.value).toBe('orders');
     expect(screen.getByLabelText('Draft')).toBe(editor);
     expect([editor.selectionStart, editor.selectionEnd]).toEqual([7, 9]);
+  });
+
+  it('keeps imported sources below connections with independent filters and one definition', () => {
+    const source: CanonicalNode = {
+      id: 'sales',
+      name: 'Staged sales lines',
+      pluginId: 'dvt',
+      kind: 'dvt:source',
+      role: 'input',
+      status: 'idle',
+      tags: [],
+    };
+    const inspect = vi.fn();
+    const imported = vi.fn();
+    const graph = (ids: string[] = []): JSX.Element => (
+      <CanvasGraphExplorer
+        catalogueScopeKey="tenant/project/dev"
+        onInspectNode={inspect}
+        catalogue={[source]}
+        canPlaceSource
+        importedSourceIds={ids}
+        onImportFocusComplete={imported}
+      >
+        <input aria-label="Graph" />
+      </CanvasGraphExplorer>
+    );
+    render(graph());
+    const pane = screen.getByLabelText('Graph');
+    const project = screen.getByRole<HTMLInputElement>('searchbox');
+    const data = screen.getByRole('button', { name: 'Explore connections and sources' });
+    expect(screen.queryByRole('heading', { name: 'Sources' })).toBeNull();
+    act(() => {
+      fireEvent.change(project, { target: { value: 'orders' } });
+      data.click();
+    });
+    const heading = screen.getByRole('heading', { name: 'Sources' });
+    const connections = screen.getByRole('heading', { name: 'Connections' });
+    expect(
+      connections.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Models' })).toBeNull();
+    const filter = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search sources…' });
+    expect(filter.value).toBe('');
+    act(() => {
+      screen.getByRole('button', { name: 'Connections' }).click();
+    });
+    expect(
+      screen.queryByText('Connections are unavailable in this workspace.')?.closest('[hidden]')
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sources' })).toBe(heading);
+    act(() => {
+      fireEvent.change(filter, { target: { value: 'sales lines' } });
+    });
+    const row = screen.getByRole('button', { name: 'Staged sales lines' });
+    expect(row.getAttribute('draggable')).toBe('true');
+    expect(container.querySelectorAll('[data-element-id="sales"]')).toHaveLength(1);
+    expect(inspect).not.toHaveBeenCalled();
+    act(() => {
+      row.click();
+    });
+    expect(inspect).toHaveBeenCalledExactlyOnceWith({ kind: 'canonical-node', nodeId: 'sales' });
+    act(() => {
+      fireEvent.change(filter, { target: { value: 'unrelated' } });
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Sources' })).getByText('No matching resources.')
+    ).toBeTruthy();
+    act(() => {
+      screen.getByRole('button', { name: 'Sources' }).click();
+    });
+    act(() => {
+      screen.getByRole('button', { name: 'Explore flows and models' }).click();
+    });
+    expect(screen.getByRole('searchbox')).toBe(project);
+    expect(project.value).toBe('orders');
+    act(() => {
+      data.click();
+    });
+    expect(filter.value).toBe('unrelated');
+    expect(screen.getByRole('button', { name: 'Sources' }).getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    act(() => {
+      screen.getByRole('button', { name: 'Explore flows and models' }).click();
+    });
+    act(() => {
+      root.render(graph(['sales']));
+    });
+    expect(data.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Staged sales lines' })).toBeTruthy();
+    expect(imported).toHaveBeenCalledOnce();
+    expect(project.value).toBe('orders');
+    expect(screen.getByLabelText('Graph')).toBe(pane);
+    expect(inspect).toHaveBeenCalledOnce();
   });
 
   it('resets the panel when switching workspace and omits unavailable reads', () => {
@@ -92,15 +186,13 @@ describe('Flow explorer', () => {
     expect(screen.queryByRole('button', { name: 'Runs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Files and Git' })).toBeNull();
     act(() => {
-      screen.getByRole('button', { name: 'Explore connections' }).click();
+      screen.getByRole('button', { name: 'Explore connections and sources' }).click();
     });
     act(() => {
       root.render(view('tenant/project/prod'));
     });
     expect(
-      screen
-        .getByRole('button', { name: 'Explore models and sources' })
-        .getAttribute('aria-pressed')
+      screen.getByRole('button', { name: 'Explore flows and models' }).getAttribute('aria-pressed')
     ).toBe('true');
     expect(screen.getByLabelText('Graph')).toBe(graph);
   });
