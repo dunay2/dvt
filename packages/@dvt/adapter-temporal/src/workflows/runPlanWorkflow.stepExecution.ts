@@ -29,6 +29,7 @@ import { buildGatewayContext } from './workflowGatewayHelpers.js';
 
 export async function executeLayerSteps(args: {
   layer: ReadonlyArray<WorkflowStep>;
+  onNativeCancellation: (completed: LayerStepExecution[]) => Promise<void>;
   maxInFlight?: number;
   planRef: WorkflowPlanRef;
   downstreamStepIdsByGatewayStepId: Record<string, string[]>;
@@ -72,8 +73,22 @@ export async function executeLayerSteps(args: {
   }
   // Never let a publication failure or cancellation abandon admitted activities.
   await Promise.all(active);
-  if (failure !== undefined) throw failure.error;
+  if (failure !== undefined) {
+    await propagateLayerFailure(failure.error, results, args.onNativeCancellation);
+  }
   return results;
+}
+
+async function propagateLayerFailure(
+  error: unknown,
+  results: LayerStepExecution[],
+  onNativeCancellation: (completed: LayerStepExecution[]) => Promise<void>
+): Promise<never> {
+  if (isCancellation(error)) {
+    const completed = results.filter(({ result }) => result.status === 'COMPLETED');
+    if (completed.length > 0) await onNativeCancellation(completed);
+  }
+  throw error;
 }
 
 async function emitStepStarted(

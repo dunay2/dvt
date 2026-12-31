@@ -17,17 +17,30 @@ import {
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
+type Sources = DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
+export type Publication = Readonly<{
+  stepId: string;
+  relation: string;
+  sql: string;
+  sourceSchemas: Sources;
+  dependsOn: string[];
+  requiredPublications?: string[];
+  expectedPredecessorToken: string;
+}>;
+export type SqlArtifact = { storageUri: string; sha256: string; sizeBytes: number };
+type Projected = Publication & { artifact: SqlArtifact };
+
 export interface DvtPostgresPlanFixtureInput {
   readonly tenantId: string;
   readonly projectId: string;
   readonly environmentId: string;
-  readonly relation: string;
-  readonly sqlArtifact: { storageUri: string; sha256: string; sizeBytes: number };
+  readonly publications: readonly Projected[];
+  readonly maxInFlight: number;
 }
 
 export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInput): ExecutionPlan {
-  const steps = postgresSteps(input);
-  const inputHashSha256 = digest(`dvt-postgres:${input.sqlArtifact.sha256}:${input.relation}`);
+  const steps = input.publications.map((publication) => postgresStep(input, publication));
+  const inputHashSha256 = digest(jcsCanonicalize({ steps, maxInFlight: input.maxInFlight }));
   const planId = digest(
     jcsCanonicalize({
       metadata: { planVersion: CURRENT_EXECUTION_PLAN_VERSION, inputHashSha256 },
@@ -53,7 +66,10 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
   });
 }
 
-function postgresSteps(input: DvtPostgresPlanFixtureInput): ExecutionPlan['steps'] {
+function postgresStep(
+  input: DvtPostgresPlanFixtureInput,
+  { relation, stepId, dependsOn, sourceSchemas, artifact, requiredPublications }: Projected
+): ExecutionPlan['steps'][number] {
   const semanticPlanSha256 = digest('semantic:select-order');
   const schemaDigestSha256 = createDvtPostgresOutputSchemaDigestV1({
     schemaVersion: 'dvt-postgres-output-schema.v1',
@@ -61,61 +77,61 @@ function postgresSteps(input: DvtPostgresPlanFixtureInput): ExecutionPlan['steps
     constraints: [],
     indexes: [],
   });
-  return [
-    {
-      stepId: 'transform-orders',
-      kind: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
-      dependsOn: [],
-      stepTypeConfig: DvtOperationalRunWorkloadV1Schema.parse({
-        schemaVersion: 'dvt-operational-workload.v1',
-        executionIntent: 'run',
-        scope: {
-          tenantId: input.tenantId,
-          projectId: input.projectId,
-          environmentId: input.environmentId,
-        },
-        graph: {
-          draftRevision: 'revision-service-1',
-          canvasId: 'canvas-service',
-          selectedNodeIds: ['source-orders', 'transform-orders'],
-          selectedEdgeIds: ['source-transform'],
-        },
-        semantics: [
-          {
-            transformNodeId: 'transform-orders',
-            semanticPlanSha256,
-            profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
-          },
-        ],
-        targetProjection: {
-          profileId: DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
-          toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
+  return {
+    stepId,
+    kind: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
+    dependsOn,
+    stepTypeConfig: DvtOperationalRunWorkloadV1Schema.parse({
+      schemaVersion: 'dvt-operational-workload.v1',
+      executionIntent: 'run',
+      ...(requiredPublications ? { requiredPublications } : {}),
+      concurrency: { maxInFlight: input.maxInFlight },
+      scope: {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        environmentId: input.environmentId,
+      },
+      graph: {
+        draftRevision: 'revision-service-1',
+        canvasId: 'canvas-service',
+        selectedNodeIds: ['source-orders', stepId],
+        selectedEdgeIds: ['source-' + stepId],
+      },
+      semantics: [
+        {
+          transformNodeId: stepId,
           semanticPlanSha256,
-          schemaDigestSha256,
-          sourceSchemas: [],
-          artifact: {
-            artifactKind: 'compiled-sql',
-            ...input.sqlArtifact,
-            encoding: 'utf-8',
-          },
+          profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
         },
-        connectionRef: connectionRef(),
-        output: {
-          kind: 'transform-result',
-          nodeId: 'transform-orders',
-          disposition: 'table',
-          target: {
-            schemaVersion: 'dvt-transform-result-target.v1',
-            connectionRef: connectionRef(),
-            schema: 'public',
-            relation: input.relation,
-          },
-          publicationPolicy: 'postgres-stable-table-publication.v1',
+      ],
+      targetProjection: {
+        profileId: DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
+        toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
+        semanticPlanSha256,
+        schemaDigestSha256,
+        sourceSchemas,
+        artifact: {
+          artifactKind: 'compiled-sql',
+          ...artifact,
+          encoding: 'utf-8',
         },
-        publicationBoundaries: [],
-      }),
-    },
-  ];
+      },
+      connectionRef: connectionRef(),
+      output: {
+        kind: 'transform-result',
+        nodeId: stepId,
+        disposition: 'table',
+        target: {
+          schemaVersion: 'dvt-transform-result-target.v1',
+          connectionRef: connectionRef(),
+          schema: 'public',
+          relation,
+        },
+        publicationPolicy: 'postgres-stable-table-publication.v1',
+      },
+      publicationBoundaries: [],
+    }),
+  };
 }
 
 export function digest(value: Uint8Array | string): string {

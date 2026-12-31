@@ -119,7 +119,7 @@ export type GetRunStatusResult = RunOperationalTruthDto & {
   readonly snapshotStaleness: RunSnapshotStaleness;
   readonly executor?: TransformationExecutor;
   readonly materialization?: MaterializationEvidence;
-  readonly publication?: DvtPostgresPublicationEvidence;
+  readonly publications?: readonly DvtPostgresPublicationEvidence[];
   readonly provenance?: RunProvenanceChain;
   readonly diagnostics?: RunDiagnostics;
 };

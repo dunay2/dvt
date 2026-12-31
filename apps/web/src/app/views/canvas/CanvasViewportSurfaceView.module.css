@@ -114,7 +114,6 @@
 .outputRow svg {
   flex: none;
 }
-.outputRow select,
 .outputName {
   min-inline-size: 0;
   max-inline-size: min(27rem, 78cqi);
@@ -122,24 +121,13 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.outputRow select {
-  color: var(--text-strong);
-  background: var(--surface-panel);
-  padding-inline: calc(var(--spacing) * 2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-.outputRow button,
-.outputRow select {
+.outputRow button {
   block-size: var(--shell-control-height);
   font-size: inherit;
 }
 .outputRow button:last-child {
   max-inline-size: 100%;
   flex: none;
-}
-.outputRow select:focus-visible {
-  outline: 2px solid var(--focus-ring);
 }
 .planState,
 .outputLabel,

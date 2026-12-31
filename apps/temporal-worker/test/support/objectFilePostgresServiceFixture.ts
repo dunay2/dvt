@@ -122,6 +122,7 @@ export async function withObjectFilePostgresServiceFixture(
     });
     const monitor = new TemporalWorkerMonitor({
       serviceName: env.SERVICE_NAME,
+      activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
       logger: { info() {}, error() {} },
       enabledCapabilities: [LOAD_OBJECT_FILE_TO_POSTGRES_REQUIRED_CAPABILITY],
     });
