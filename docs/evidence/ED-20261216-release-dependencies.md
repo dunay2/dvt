@@ -23,6 +23,9 @@ code_refs:
   - apps/web/src/app/views/canvas/modelVersions/modelVersionTargets.ts
   - apps/web/src/app/views/canvas/modelVersions/modelVersion.ts
   - packages/@dvt/postgres-projection/src/postgresInstanceSource.ts
+  - packages/@dvt/postgres-projection/src/relationalSql/groupedSelectInputs.ts
+  - packages/@dvt/postgres-projection/src/sqlSource/comparisonOperands.ts
+  - packages/@dvt/postgres-projection/src/substrait-profile/roundedRatio.ts
   - packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts
   - packages/@dvt/contracts/src/contracts/entities/EntityModel.v1.ts
   - packages/@dvt/contracts/src/contracts/local-data/LocalDataWorkbench.v1.ts
@@ -67,6 +70,9 @@ evidence:
     - pnpm test:contracts
     - pnpm traceability:adr0
     - pnpm arch:deps
+    - pnpm ci:code:static
+    - pnpm --filter @dvt/contracts test
+    - pnpm --filter @dvt/postgres-projection test
     - node --test tools/ci/contracts-package-governance.test.mjs
     - pnpm verify:prepush
 ---
@@ -217,3 +223,13 @@ rejection of mismatched metadata. Keep external producers independent.
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision
 on the governing issue.
+
+### Root compilation after the December 31 promotion
+
+The [main build](https://github.com/dunay2/dvt/actions/runs/53037630894/job/164229257040)
+reported TS7030 in four functions. The package builds and root compiler
+use different configurations. The root check requires an explicit result
+when no dbt blocker, transparent input, lossless cast or share scale is
+found. Each function returns `undefined` on that path. The correction in
+[#4623](https://github.com/dunay2/dvt/issues/4623) preserves the existing
+admission rules. Run the root static gate and both package suites together.

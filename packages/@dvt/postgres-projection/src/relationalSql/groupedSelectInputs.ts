@@ -27,7 +27,7 @@ function transparentInput(
   const id = entry.inputs[0]!;
   if (forwardsAllFields(entry.relation, schemas.get(id)!.length)) return inputs.get(id);
   const input = inputs.get(id)!;
-  if (repeatedOrder(entry, input)) return input;
+  return repeatedOrder(entry, input) ? input : undefined;
 }
 
 const blockOperators = new Set(['read', 'join', 'aggregate', 'sort', 'project']);
