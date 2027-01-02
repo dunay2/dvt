@@ -3,9 +3,7 @@
  * Why: a finite rejection branch diagnoses refusal without exposing private capture text.
  * Corner: child braces cannot close parents; root-only EOF remains terminated, never complete.
  */
-import { findNodeAtLocation, getNodeValue, parseTree, type ParseError } from 'jsonc-parser';
-
-import { assertCaptureSyntax, ChromiumProjectionError } from './chromiumCaptureSyntax';
+import { ChromiumProjectionError, readChromiumCapture } from './chromiumCaptureSyntax';
 
 export {
   captureSyntaxReasons,
@@ -28,10 +26,34 @@ type NetworkEvent = Readonly<{
 
 export { projectChromiumProcessLog } from './chromiumProcessLogProjection';
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+function asObject(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown> | null;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return asObject(value) ?? {};
+}
+
+const publicPaths = new Set([
+  '/session',
+  '/capabilities',
+  '/healthz',
+  '/workspace/context',
+  '/workspace/graph/draft',
+]);
+const routePrefixes = new Map([
+  ['/workspace/files/', '/workspace/files/:path'],
+  ['/workspace/dbt/', '/workspace/dbt/:operation'],
+]);
+
+function publicRoute(path: string): string {
+  const compiledCss = /^\/assets\/(?:index|Canvas|RunsView)-[A-Za-z0-9_-]{8}\.css$/u.test(path);
+  if (publicPaths.has(path) || compiledCss) return path;
+  for (const [prefix, route] of routePrefixes) {
+    if (path.startsWith(prefix)) return route;
+  }
+  return '/other';
 }
 
 function safeRoute(value: unknown): Readonly<{ origin: string; route: string }> | null {
@@ -43,25 +65,7 @@ function safeRoute(value: unknown): Readonly<{ origin: string; route: string }> 
       !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
     )
       return null;
-    const exact = [
-      '/session',
-      '/capabilities',
-      '/healthz',
-      '/workspace/context',
-      '/workspace/graph/draft',
-    ];
-    const compiledCss = /^\/assets\/(?:index|Canvas|RunsView)-[A-Za-z0-9_-]{8}\.css$/u.test(
-      url.pathname
-    );
-    const route =
-      exact.includes(url.pathname) || compiledCss
-        ? url.pathname
-        : url.pathname.startsWith('/workspace/files/')
-          ? '/workspace/files/:path'
-          : url.pathname.startsWith('/workspace/dbt/')
-            ? '/workspace/dbt/:operation'
-            : '/other';
-    return { origin: url.origin, route };
+    return { origin: url.origin, route: publicRoute(url.pathname) };
   } catch {
     return null;
   }
@@ -76,8 +80,7 @@ function readResponseStatus(kind: string, headers: unknown): number | undefined 
 }
 
 function safeInteger(value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) return;
-  return value;
+  return Number.isSafeInteger(value) ? Number(value) : undefined;
 }
 
 function eventNames(kinds: Record<string, unknown>): ReadonlyMap<number, string> {
@@ -98,84 +101,55 @@ function matchingString(value: unknown, pattern: RegExp): string | undefined {
 
 function eventDetails(event: Record<string, unknown>, kind: string): Partial<NetworkEvent> {
   const params = record(event.params);
-  return {
-    ...networkEventFacts(event, params),
-    ...httpEventFacts(kind, params),
+  const dependency = safeInteger(record(params.source_dependency).id);
+  const facts = {
+    dependencySourceId: dependency !== undefined && dependency >= 0 ? dependency : undefined,
+    phase: safeInteger(event.phase),
+    netError: safeInteger(params.net_error),
+    time: matchingString(event.time, /^\d+(?:\.\d+)?$/u),
+    method: matchingString(params.method, /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/u),
+    statusCode: readResponseStatus(kind, params.headers),
+    ...safeRoute(params.url),
   };
-}
-
-function networkEventFacts(
-  event: Record<string, unknown>,
-  params: Record<string, unknown> | null
-): Partial<NetworkEvent> {
-  const dependency = safeInteger(record(params?.source_dependency)?.id);
-  const phase = safeInteger(event.phase);
-  const netError = safeInteger(params?.net_error);
-  const time = matchingString(event.time, /^\d+(?:\.\d+)?$/u);
-  return {
-    ...sourceDependency(dependency),
-    ...(phase === undefined ? {} : { phase }),
-    ...(netError === undefined ? {} : { netError }),
-    ...(time === undefined ? {} : { time }),
-  };
-}
-
-function sourceDependency(id: number | undefined): Partial<NetworkEvent> {
-  if (id === undefined || id < 0) return {};
-  return { dependencySourceId: id };
-}
-
-function httpEventFacts(
-  kind: string,
-  params: Record<string, unknown> | null
-): Partial<NetworkEvent> {
-  const method = matchingString(params?.method, /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/u);
-  const statusCode = readResponseStatus(kind, params?.headers);
-  return {
-    ...(method === undefined ? {} : { method }),
-    ...(statusCode === undefined ? {} : { statusCode }),
-    ...safeRoute(params?.url),
-  };
+  return Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined));
 }
 
 function projectEvent(entry: unknown, names: ReadonlyMap<number, string>): NetworkEvent | null {
   const event = record(entry);
-  if (event === null || typeof event.type !== 'number')
-    throw new ChromiumProjectionError('eventShape');
-  const sourceId = safeInteger(record(event.source)?.id);
+  if (typeof event.type !== 'number') throw new ChromiumProjectionError('eventShape');
+  const sourceId = safeInteger(record(event.source).id);
   if (sourceId === undefined) throw new ChromiumProjectionError('eventShape');
   const kind = names.get(event.type);
   if (kind === undefined) return null;
   return { ...eventDetails(event, kind), kind, sourceId };
 }
 
-function readLogShape(value: unknown): Readonly<{
-  entries: readonly unknown[];
-  kinds: Record<string, unknown>;
+type NetworkReport = Readonly<{
+  schemaVersion: 1;
+  events: readonly NetworkEvent[];
+  timeTickOffset?: string;
+}>;
+
+function readConstants(value: unknown): Readonly<{
+  names: ReadonlyMap<number, string>;
   offset: unknown;
 }> {
-  const input = record(value);
-  const constants = record(input?.constants);
-  const kinds = record(constants?.logEventTypes);
+  const constants = record(value);
+  const kinds = asObject(constants.logEventTypes);
   if (kinds === null) throw new ChromiumProjectionError('logShape');
-  return { entries: requireEvents(input?.events), kinds, offset: constants?.timeTickOffset };
+  return { names: eventNames(kinds), offset: constants.timeTickOffset };
 }
 
-function requireEvents(value: unknown): readonly unknown[] {
-  if (!Array.isArray(value) || value.length === 0) throw new ChromiumProjectionError('logShape');
-  return value;
-}
-
-export function projectChromiumNetworkLog(
-  value: unknown
-): Readonly<{ schemaVersion: 1; events: readonly NetworkEvent[]; timeTickOffset?: string }> {
-  const { entries, kinds, offset } = readLogShape(value);
-  const names = eventNames(kinds);
+function projectEvents(constants: unknown, entries: Iterable<unknown>): NetworkReport {
+  const { names, offset } = readConstants(constants);
   const events: NetworkEvent[] = [];
+  let hasEntry = false;
   for (const entry of entries) {
+    hasEntry = true;
     const event = projectEvent(entry, names);
     if (event != null) events.push(event);
   }
+  if (!hasEntry) throw new ChromiumProjectionError('logShape');
   const numericOffset = safeInteger(offset);
   const timeTickOffset = matchingString(
     numericOffset === undefined ? offset : String(numericOffset),
@@ -188,18 +162,15 @@ export function projectChromiumNetworkLog(
   };
 }
 
+export function projectChromiumNetworkLog(value: unknown): NetworkReport {
+  const input = record(value);
+  if (!Array.isArray(input.events)) throw new ChromiumProjectionError('logShape');
+  return projectEvents(input.constants, input.events);
+}
+
 export function projectChromiumNetworkCapture(
   text: string
-): ReturnType<typeof projectChromiumNetworkLog> &
-  Readonly<{ captureState: 'complete' | 'terminated' }> {
-  const errors: ParseError[] = [];
-  const root = parseTree(text, errors, { allowTrailingComma: true, disallowComments: true });
-  assertCaptureSyntax(text, root, errors);
-  return {
-    ...projectChromiumNetworkLog({
-      constants: getNodeValue(findNodeAtLocation(root, ['constants'])!),
-      events: getNodeValue(findNodeAtLocation(root, ['events'])!),
-    }),
-    captureState: errors.length === 0 ? ('complete' as const) : ('terminated' as const),
-  };
+): NetworkReport & Readonly<{ captureState: 'complete' | 'terminated' }> {
+  const { constants, entries, captureState } = readChromiumCapture(text);
+  return { ...projectEvents(constants, entries), captureState };
 }

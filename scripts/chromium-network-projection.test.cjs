@@ -6,6 +6,7 @@
 require('tsx/cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const {
   ChromiumProjectionError,
   captureSyntaxReasons,
@@ -66,6 +67,43 @@ function netlog(url = 'http://user:secret@127.0.0.1:3300/workspace/graph/draft?t
 }
 
 const completeCapture = JSON.stringify(netlog());
+
+test('large terminated captures retain every projected event under a bounded heap', () => {
+  const modulePath = require.resolve('../apps/web/cypress/node/chromiumNetworkProjection.ts');
+  const program = `
+    const assert = require('node:assert/strict');
+    const { projectChromiumNetworkCapture } = require(${JSON.stringify(modulePath)});
+    const { constants, events } = ${completeCapture};
+    const entry = JSON.stringify(events[0]);
+    const count = 60000;
+    const capture = '{"constants":' + JSON.stringify(constants) + ',"events":['
+      + (entry + ',').repeat(count - 1) + entry + ']';
+    const report = projectChromiumNetworkCapture(capture);
+    assert.equal(report.captureState, 'terminated');
+    assert.equal(report.events.length, count);
+    assert.equal(report.events.at(-1).sourceId, 7);
+    assert.equal(report.events.at(-1).route, '/workspace/graph/draft');
+  `;
+  execFileSync(process.execPath, ['--max-old-space-size=384', '-r', 'tsx/cjs', '-e', program], {
+    cwd: require('node:path').resolve(__dirname, '..'),
+    stdio: 'pipe',
+  });
+});
+
+test('projection preserves order when constants follow events and ignores nested event names', () => {
+  const { constants, events } = netlog();
+  const entries = [events[0], { ...events[0], source: { id: 8 } }];
+  const capture = JSON.stringify({ events: entries, constants, polledData: { events: [null] } });
+  assert.deepEqual(projectChromiumNetworkCapture(capture), {
+    ...projectChromiumNetworkLog({ constants, events: entries }),
+    captureState: 'complete',
+  });
+  assert.throws(
+    () => projectChromiumNetworkCapture(capture.replace('"id":8', '"id":8 invalid')),
+    /Invalid Chromium network capture/
+  );
+});
+
 test('capture syntax vocabulary is immutable at the publication boundary', () => {
   assert.equal(Object.isFrozen(captureSyntaxReasons), true);
 });
