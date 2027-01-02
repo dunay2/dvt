@@ -74,6 +74,17 @@ test('policy projection fails closed when GitHub hides bypass actors', () => {
   );
 });
 
+test('projection rejects ambiguous merge methods on the same ruleset', () => {
+  const rules = [
+    ...ruleset.rules,
+    { type: 'pull_request', parameters: { allowed_merge_methods: ['squash'] } },
+  ];
+  assert.throws(
+    () => projectReleaseMergePolicy(repository, { ...ruleset, rules }),
+    /conflicting rule definitions/u
+  );
+});
+
 test('policy update preserves unrelated rules and requires the candidate check', () => {
   const update = buildReleaseMergePolicyUpdate(repository, ruleset);
   const pullRequestRule = update.ruleset.rules.find((rule) => rule.type === 'pull_request');
@@ -82,7 +93,6 @@ test('policy update preserves unrelated rules and requires the candidate check',
   );
 
   assert.deepEqual(update.repository, {
-    allow_merge_commit: false,
     allow_rebase_merge: false,
     allow_squash_merge: true,
     squash_merge_commit_title: 'PR_TITLE',
@@ -92,6 +102,11 @@ test('policy update preserves unrelated rules and requires the candidate check',
   assert.deepEqual(requiredChecksRule.parameters.required_status_checks, [
     { context: 'All Checks Required for Merge', integration_id: 15368 },
     { context: 'Complete release candidate integrity check', integration_id: 15368 },
+    { context: 'Code Quality Required for Merge', integration_id: 15368 },
+    { context: 'Test Suite Required for Merge', integration_id: 15368 },
+    { context: 'Contracts Required for Merge', integration_id: 15368 },
+    { context: 'CodeQL analyze (javascript-typescript)', integration_id: 15368 },
+    { context: 'Dependency Review', integration_id: 15368 },
   ]);
   assert.equal(update.ruleset.target, 'branch');
   assert.equal(update.ruleset.enforcement, 'active');
@@ -159,21 +174,19 @@ test('configure command patches settings, updates the named ruleset and re-verif
   let currentRuleset = structuredClone(ruleset);
   const request = ({ method, path, body }) => {
     calls.push({ method, path, body });
-    if (method === 'GET' && path === 'repos/dunay2/dvt') return currentRepository;
-    if (method === 'GET' && path === 'repos/dunay2/dvt/rulesets') {
-      return [{ id: currentRuleset.id, name: currentRuleset.name }];
-    }
-    if (method === 'GET' && path.endsWith(`/rulesets/${currentRuleset.id}`)) {
-      return currentRuleset;
-    }
-    if (method === 'PATCH' && path === 'repos/dunay2/dvt') {
+    if (method === 'PATCH') {
       currentRepository = { ...currentRepository, ...body };
       return currentRepository;
     }
-    if (method === 'PUT' && path.endsWith(`/rulesets/${currentRuleset.id}`)) {
+    if (method === 'PUT') {
       currentRuleset = { ...currentRuleset, ...body };
       return currentRuleset;
     }
+    if (path === 'repos/dunay2/dvt') return currentRepository;
+    if (path === 'repos/dunay2/dvt/rulesets') {
+      return [{ id: currentRuleset.id, name: currentRuleset.name }];
+    }
+    if (path.endsWith(`/rulesets/${currentRuleset.id}`)) return currentRuleset;
     throw new Error(`Unexpected request: ${method} ${path}`);
   };
   const output = [];
@@ -193,6 +206,13 @@ test('configure command patches settings, updates the named ruleset and re-verif
     true
   );
   assert.equal(JSON.parse(output.at(-1)).valid, true);
+  assert.equal(currentRepository.allow_merge_commit, true);
+  assert.equal(
+    currentRuleset.rules
+      .find((rule) => rule.type === 'pull_request')
+      .parameters.allowed_merge_methods.join(','),
+    'squash'
+  );
 });
 
 test('configure command rejects concurrent ruleset drift before mutation', () => {

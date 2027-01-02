@@ -26,6 +26,11 @@ const policy = {
     requiredStatusChecks: [
       { context: 'All Checks Required for Merge', integrationId: 15368 },
       { context: 'Complete release candidate integrity check', integrationId: 15368 },
+      { context: 'Code Quality Required for Merge', integrationId: 15368 },
+      { context: 'Test Suite Required for Merge', integrationId: 15368 },
+      { context: 'Contracts Required for Merge', integrationId: 15368 },
+      { context: 'CodeQL analyze (javascript-typescript)', integrationId: 15368 },
+      { context: 'Dependency Review', integrationId: 15368 },
     ],
   },
 };

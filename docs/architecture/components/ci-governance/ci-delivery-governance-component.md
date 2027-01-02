@@ -106,7 +106,7 @@ Command/query rail:
 | `ValidateCiDeliveryGovernanceCanon`      | query   | Repository delivery governance      | `CiDeliveryGovernanceCanon` read model        | `pnpm test:ci-tools` and `CI tool contracts` workflow lane            | Fails when the plan claims an absorbed gate is still open, or when component docs lose public API, invariants, transitions, consumers, diagrams, or user stories.                  |
 | `ConfigureReleasePleasePreMajorState`    | command | Repository release governance       | `ReleasePleasePreMajorState` policy object    | `.github/workflows/release.yml` and Release Please action             | Fails when Release Please falls back to default `1.0.0` behavior or opens a PR title that violates the semantic PR title gate.                                                     |
 | `GenerateReleaseCandidate`               | command | Repository release governance       | `ReleaseCandidateIntegrityGate`               | `PORT-CI-GENERATE-RELEASE-CANDIDATE` and Release Please action        | Fails before mutation when `RELEASE_GOVERNANCE_TOKEN` is absent; `GITHUB_TOKEN` fallback and generated PRs without required workflow runs are forbidden.                           |
-| `ConfigureReleasePullRequestMergePolicy` | command | Repository release governance       | `ReleasePullRequestMergePolicy` policy object | GitHub repository settings and main ruleset                           | Fails when plain merge or rebase is allowed, squash is unavailable, or squash bodies preserve internal branch commit messages.                                                     |
+| `ConfigureReleasePullRequestMergePolicy` | command | Repository release governance       | `ReleasePullRequestMergePolicy` policy object | GitHub repository settings and main ruleset                           | Fails when main permits plain merge or rebase, squash is unavailable, or squash bodies preserve internal branch commit messages.                                                   |
 | `InspectReleasePullRequestMergePolicy`   | query   | Repository release governance       | `ReleaseMergePolicyAdapter`                   | `PORT-CI-INSPECT-RELEASE-PULL-REQUEST-MERGE-POLICY` and GitHub API    | Fails when policy identity cannot observe bypass actors or GitHub omits `bypass_actors`; unknown visibility is never equivalent to an empty bypass set.                            |
 | `AssessReleaseCandidateIntegrity`        | query   | Repository release governance       | `ReleaseCandidateIntegrity` read model        | `pnpm release:candidate:check` and the trusted candidate workflow     | Fails on stale base/head identity, multiple candidate commits, version mismatch, post-1.0 versions, unexpected files, duplicate logical notes, or merge-policy drift.              |
 | `ClassifyReleaseCandidateAuthority`      | query   | Repository release governance       | `ReleaseCandidateAuthoritySpecification`      | Trusted metadata CLI before every check-publication job               | Fails on missing identity, fork release candidates, release candidates outside `main`, or a fork product PR without a base-repository test merge SHA.                              |
@@ -146,9 +146,12 @@ Command/query rail:
 7. Generated Release Please changelog entries MUST NOT block changed-file
    markdownlint when their generated formatting differs from the repository's
    hand-authored Markdown style rules.
-8. Each merged product PR MUST contribute one logical release identity. The
-   repository therefore uses squash as its sole merge method, with the PR title
-   as the commit title and no internal commit list in the squash body.
+8. Each product PR merged into `main` MUST contribute one logical release
+   identity. The active branch ruleset for `main` MUST allow only squash, with
+   the PR title as the commit title and no internal commit list in the body.
+   The repository can allow merge commits for the synchronization PR into
+   `develop`. Configuration preserves that repository setting. Inspection
+   requires all seven release checks from GitHub Actions on `main`.
 9. The release candidate MUST descend from the exact current `main` SHA by one
    generated release commit and may change only the manifest, package version,
    and changelog. Unsupported extra-file strategies fail closed.
