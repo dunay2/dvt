@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.26.0 (2027-01-02)
+
+## What's Changed
+* fix(web): Promote the verified Raven workbench changes by @dunay2 in https://github.com/dunay2/dvt/pull/4416
+* feat(release): Promote Raven Flow and dbt publication to main in the first stage by @dunay2 in https://github.com/dunay2/dvt/pull/4607
+* feat(release): Promote Raven Flow revisions, SQL presentation and explorer navigation by @dunay2 in https://github.com/dunay2/dvt/pull/4614
+* feat(release): Promote the complete Raven Flow and dependent publication candidate by @dunay2 in https://github.com/dunay2/dvt/pull/4617
+* fix(release): Recover the published Raven baseline and explicit projection returns by @dunay2 in https://github.com/dunay2/dvt/pull/4627
+* fix(ci): Bound Chromium capture memory during native proof finalization by @dunay2 in https://github.com/dunay2/dvt/pull/4633
+* fix(ci): Validate protected main independently of develop synchronization by @dunay2 in https://github.com/dunay2/dvt/pull/4635
+
+
+**Full Changelog**: https://github.com/dunay2/dvt/compare/v0.25.0...v0.26.0
+
 ## 0.25.0 (2026-12-16)
 
 ### Raven highlights
