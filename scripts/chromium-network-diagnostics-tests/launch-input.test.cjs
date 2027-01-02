@@ -7,7 +7,7 @@ const cypressConfig = require('../../apps/web/cypress.config.ts').default;
 test('desktop launch profile preserves unrelated flags and leaves other browser families alone', () => {
   // Linux headless device defaults must not silently select the touch-only presentation branch.
   const hooks = new Map();
-  cypressConfig.e2e.setupNodeEvents((event, handler) => hooks.set(event, handler), {});
+  cypressConfig.e2e.setupNodeEvents((event, handler) => hooks.set(event, handler), { env: {} });
   const launch = {
     args: [
       '--existing',
@@ -45,7 +45,7 @@ test('desktop launch profile preserves unrelated flags and leaves other browser 
 
 test('headed Chromium and Electron retain their actual input capabilities', () => {
   const hooks = new Map();
-  cypressConfig.e2e.setupNodeEvents((event, handler) => hooks.set(event, handler), {});
+  cypressConfig.e2e.setupNodeEvents((event, handler) => hooks.set(event, handler), { env: {} });
   const prepare = hooks.get('before:browser:launch');
   for (const browser of [
     { family: 'chromium', name: 'chrome', isHeadless: false },
