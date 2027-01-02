@@ -55,4 +55,8 @@ in the shared action and the release integrity workflow.
   accepted decision, compare the code below each header with the previous
   revision and require the traceability gate before promotion.
 
+- The December 31 build exposed missing returns after package checks passed.
+  Run the root compiler with `noImplicitReturns` and check absence cases in
+  dbt admission and PostgreSQL projection before the next promotion.
+
 See the [integration evidence](../evidence/ED-20261216-release-dependencies.md).

@@ -72,5 +72,5 @@ export function roundedShareScale(
     acceptsSubtotal(types[1]),
     isShareDivisor(plan, argument(fn, 2)),
   ];
-  if (accepted.every(Boolean)) return roundedScale(witness.value, fn.outputType);
+  return accepted.every(Boolean) ? roundedScale(witness.value, fn.outputType) : undefined;
 }

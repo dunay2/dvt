@@ -70,4 +70,5 @@ export function findDbtPythonBlocker(
     const cause = causes.get(id);
     if (cause !== undefined) return cause;
   }
+  return undefined;
 }
