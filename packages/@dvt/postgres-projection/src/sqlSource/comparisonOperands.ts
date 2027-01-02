@@ -27,7 +27,7 @@ function exactIntegerCast(source: Type, target: Type): Type | undefined {
   const to = postgresCastTypeName(target);
   if (!from || !to) return;
   const cast = resolvePostgresScalarCast(from, to);
-  if (cast?.mayRejectValue === false) return cast.type;
+  return cast?.mayRejectValue === false ? cast.type : undefined;
 }
 
 function align(input: TypedOperand, target: Type, node: PostgresAstNode): TypedOperand {
