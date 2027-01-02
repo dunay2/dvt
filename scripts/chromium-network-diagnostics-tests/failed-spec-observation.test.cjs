@@ -27,7 +27,7 @@ test('failed-spec snapshot survives raw overwrite without snapshotting successfu
             assert.equal(hooks.has(event), false, 'profile and capture share one launch hook');
             hooks.set(event, handler);
           },
-          { projectRoot: path.join(workspaceRoot, 'apps/web') }
+          { projectRoot: path.join(workspaceRoot, 'apps/web'), env: {} }
         );
         const launch = hooks.get('before:browser:launch')(
           { family: 'chromium', name: 'chrome', isHeadless: true },

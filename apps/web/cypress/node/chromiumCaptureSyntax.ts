@@ -1,10 +1,5 @@
 /** Validate Chromium capture structure before projecting public evidence. */
-import {
-  findNodeAtLocation,
-  printParseErrorCode,
-  type Node as JsonNode,
-  type ParseError,
-} from 'jsonc-parser';
+import { getNodeValue, parseTree, printParseErrorCode, visit, type ParseError } from 'jsonc-parser';
 
 export const captureSyntaxReasons = Object.freeze([
   'rootMissing',
@@ -35,35 +30,94 @@ export class ChromiumProjectionError extends Error {
   }
 }
 
-export function assertCaptureSyntax(
-  text: string,
-  root: JsonNode | undefined,
-  errors: readonly ParseError[]
-): asserts root is JsonNode {
-  if (root === undefined) throw new ChromiumProjectionError('captureSyntax', 'rootMissing');
-  const events = findNodeAtLocation(root, ['events']);
-  const constants = findNodeAtLocation(root, ['constants']);
-  if (events?.type !== 'array')
-    throw new ChromiumProjectionError('captureSyntax', 'eventsNotArray');
-  if (constants?.type !== 'object')
-    throw new ChromiumProjectionError('captureSyntax', 'constantsNotObject');
-  const closedObject = (node: JsonNode): boolean =>
-    text[node.offset + node.length - 1] === '}' &&
-    (node.children ?? []).every(
-      (property) => property.offset + property.length < node.offset + node.length
-    );
-  if (!closedObject(constants))
-    throw new ChromiumProjectionError('captureSyntax', 'constantsNotClosed');
-  const invalidEvent = events.children?.find(
-    (event) => event.type !== 'object' || !closedObject(event)
+type Span = Readonly<{ start: number; end: number }>;
+
+type CaptureIndex = {
+  hasRoot: boolean;
+  keys: string[];
+  constants?: Span;
+  constantsClosed: boolean;
+  events: Span[];
+  hasEvents: boolean;
+  invalidEvent?: CaptureSyntaxReason;
+  errors: ParseError[];
+};
+
+const options = { allowTrailingComma: true, disallowComments: true };
+
+// Keep offsets until syntax is validated. Constants can follow the event array.
+function indexCapture(text: string): CaptureIndex {
+  const index: CaptureIndex = {
+    hasRoot: false,
+    hasEvents: false,
+    constantsClosed: false,
+    keys: [],
+    events: [],
+    errors: [],
+  };
+  let depth = 0;
+  let inEvents = false;
+  let recordStart = 0;
+  const isEvent = (): boolean => inEvents && depth === 2;
+  const isConstants = (): boolean => depth === 1 && index.keys.at(-1) === 'constants';
+  const rejectNonObject = (): void => {
+    if (isEvent()) index.invalidEvent ??= 'eventNotObject';
+  };
+  visit(
+    text,
+    {
+      onObjectProperty(key) {
+        if (depth === 1) index.keys.push(key);
+      },
+      onObjectBegin(offset) {
+        if (depth === 0) index.hasRoot = true;
+        if (isConstants() || isEvent()) recordStart = offset;
+        depth += 1;
+      },
+      onObjectEnd(offset, length) {
+        depth -= 1;
+        if (isConstants()) {
+          index.constants = { start: recordStart, end: offset + length };
+          index.constantsClosed = length > 0;
+        }
+        if (isEvent()) {
+          if (length === 0) index.invalidEvent ??= 'eventNotClosed';
+          index.events.push({ start: recordStart, end: offset + length });
+        }
+      },
+      onArrayBegin() {
+        rejectNonObject();
+        if (depth === 1 && index.keys.at(-1) === 'events') inEvents = true;
+        depth += 1;
+      },
+      onArrayEnd() {
+        depth -= 1;
+        if (inEvents && depth === 1) {
+          index.hasEvents = true;
+          inEvents = false;
+        }
+      },
+      onLiteralValue: rejectNonObject,
+      onError(error, offset, length) {
+        index.errors.push({ error, offset, length });
+      },
+    },
+    options
   );
-  if (invalidEvent !== undefined) {
-    throw new ChromiumProjectionError(
-      'captureSyntax',
-      invalidEvent.type !== 'object' ? 'eventNotObject' : 'eventNotClosed'
-    );
-  }
-  const invalidError = errors.find(
+  return index;
+}
+
+function requireConstants(index: CaptureIndex): Span {
+  if (index.constants === undefined)
+    throw new ChromiumProjectionError('captureSyntax', 'constantsNotObject');
+  if (!index.constantsClosed)
+    throw new ChromiumProjectionError('captureSyntax', 'constantsNotClosed');
+  return index.constants;
+}
+
+function validateSyntax(text: string, index: CaptureIndex): void {
+  if (index.invalidEvent) throw new ChromiumProjectionError('captureSyntax', index.invalidEvent);
+  const invalidError = index.errors.find(
     (error) =>
       error.offset !== text.length ||
       !['CloseBraceExpected', 'CloseBracketExpected', 'ValueExpected'].includes(
@@ -76,25 +130,42 @@ export function assertCaptureSyntax(
       invalidError.offset !== text.length ? 'interiorSyntaxError' : 'unsupportedEofError'
     );
   }
-  if (errors.length === 0) return;
-  const tail = events.children?.at(-1);
-  if (tail === undefined) throw new ChromiumProjectionError('captureSyntax', 'lastEventMissing');
-  const suffix = text.slice(tail.offset + tail.length);
-  if (!/^\s*(?:,\s*|\]\s*)?$/u.test(suffix) && !hasChromiumTrailer(text, root, events, suffix)) {
-    throw new ChromiumProjectionError('captureSyntax', 'suffixNotAdmitted');
-  }
+  if (index.errors.length > 0) validateTermination(text, index);
 }
 
-function hasChromiumTrailer(
-  text: string,
-  root: JsonNode,
-  events: JsonNode,
-  suffix: string
-): boolean {
+function validateTermination(text: string, index: CaptureIndex): void {
+  const tail = index.events.at(-1);
+  if (tail === undefined) throw new ChromiumProjectionError('captureSyntax', 'lastEventMissing');
+  const suffix = text.slice(tail.end);
+  if (/^\s*(?:,\s*|\]\s*)?$/u.test(suffix)) return;
   // Chromium writes optional polledData after closing the events array.
-  const eventsEnd = events.offset + events.length;
-  if (text[eventsEnd - 1] !== ']') return false;
-  const keys = root.children?.map((property) => property.children?.[0]?.value);
-  if (keys?.length !== 3 || keys[2] !== 'polledData') return false;
-  return /^\s*\]\s*,\s*"polledData"\s*:\s*\{/u.test(suffix);
+  const hasTrailer = index.keys.length === 3 && index.keys[2] === 'polledData';
+  if (hasTrailer && /^\s*\]\s*,\s*"polledData"\s*:\s*\{/u.test(suffix)) return;
+  throw new ChromiumProjectionError('captureSyntax', 'suffixNotAdmitted');
+}
+
+function decodeRecord(text: string, span: Span): unknown {
+  const record = parseTree(text.slice(span.start, span.end), [], options);
+  return record && getNodeValue(record);
+}
+
+function* decodeEvents(text: string, spans: readonly Span[]): Iterable<unknown> {
+  for (const span of spans) yield decodeRecord(text, span);
+}
+
+export function readChromiumCapture(text: string): Readonly<{
+  constants: unknown;
+  entries: Iterable<unknown>;
+  captureState: 'complete' | 'terminated';
+}> {
+  const index = indexCapture(text);
+  if (!index.hasRoot) throw new ChromiumProjectionError('captureSyntax', 'rootMissing');
+  if (!index.hasEvents) throw new ChromiumProjectionError('captureSyntax', 'eventsNotArray');
+  const constants = requireConstants(index);
+  validateSyntax(text, index);
+  return {
+    constants: decodeRecord(text, constants),
+    entries: decodeEvents(text, index.events),
+    captureState: index.errors.length === 0 ? 'complete' : 'terminated',
+  };
 }
