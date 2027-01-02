@@ -57,6 +57,11 @@ const validPolicy = {
     requiredStatusChecks: [
       { context: 'All Checks Required for Merge', integrationId: 15368 },
       { context: 'Complete release candidate integrity check', integrationId: 15368 },
+      { context: 'Code Quality Required for Merge', integrationId: 15368 },
+      { context: 'Test Suite Required for Merge', integrationId: 15368 },
+      { context: 'Contracts Required for Merge', integrationId: 15368 },
+      { context: 'CodeQL analyze (javascript-typescript)', integrationId: 15368 },
+      { context: 'Dependency Review', integrationId: 15368 },
     ],
   },
 };
@@ -122,16 +127,32 @@ test('normalizeReleaseEntryIdentity keeps PR identity and ignores presentation s
   assert.equal(normalizeReleaseEntryIdentity('Bug Fixes', line), 'pr:1996');
 });
 
-test('repository policy requires squash and the merge-blocking candidate check', () => {
+test('repository merge support for develop is compatible with squash-only main', () => {
   assert.deepEqual(assessRepositoryMergePolicy(validPolicy), []);
-
-  const violations = assessRepositoryMergePolicy({
+  const policy = {
     ...validPolicy,
     repository: { ...validPolicy.repository, allowMergeCommit: true },
-    mainRuleset: { ...validPolicy.mainRuleset, requiredStatusChecks: [] },
-  });
-  assert.match(violations.join('\n'), /plain merge/u);
-  assert.match(violations.join('\n'), /status check/u);
+  };
+  assert.deepEqual(assessRepositoryMergePolicy(policy), []);
+  for (const method of ['merge', 'rebase']) {
+    const mainRuleset = { ...policy.mainRuleset, allowedMergeMethods: ['squash', method] };
+    assert.match(
+      assessRepositoryMergePolicy({ ...policy, mainRuleset }).join('\n'),
+      /sole allowed/u
+    );
+  }
+});
+
+test('each of the seven checks must be required from GitHub Actions', () => {
+  const { requiredStatusChecks } = validPolicy.mainRuleset;
+  for (const check of requiredStatusChecks) {
+    const remaining = requiredStatusChecks.filter((entry) => entry !== check);
+    for (const checks of [remaining, [...remaining, { ...check, integrationId: 1 }]]) {
+      const mainRuleset = { ...validPolicy.mainRuleset, requiredStatusChecks: checks };
+      const violations = assessRepositoryMergePolicy({ ...validPolicy, mainRuleset });
+      assert.ok(violations.some((message) => message.includes(check.context)));
+    }
+  }
 });
 
 test('repository policy applies actively and strictly to main without bypass actors', () => {
@@ -143,6 +164,11 @@ test('repository policy applies actively and strictly to main without bypass act
       conditions: { refName: { include: ['refs/heads/release'], exclude: [] } },
     },
     { ...validPolicy.mainRuleset, bypassActors: [{ actorId: 1 }] },
+    { ...validPolicy.mainRuleset, bypassActors: undefined },
+    {
+      ...validPolicy.mainRuleset,
+      conditions: { refName: { include: ['~DEFAULT_BRANCH'], exclude: ['refs/heads/*'] } },
+    },
     { ...validPolicy.mainRuleset, strictRequiredStatusChecksPolicy: false },
     {
       ...validPolicy.mainRuleset,
@@ -156,6 +182,13 @@ test('repository policy applies actively and strictly to main without bypass act
       [],
       JSON.stringify(mainRuleset)
     );
+  }
+});
+
+test('a different default branch and incomplete repository visibility fail closed', () => {
+  for (const missing of [{ defaultBranch: 'develop' }, { allowMergeCommit: undefined }]) {
+    const repository = { ...validPolicy.repository, ...missing };
+    assert.notDeepEqual(assessRepositoryMergePolicy({ ...validPolicy, repository }), []);
   }
 });
 
